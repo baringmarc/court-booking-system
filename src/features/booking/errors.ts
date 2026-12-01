@@ -28,6 +28,8 @@ const CODES = [
   'invalid_amount', 'missing_method', 'missing_reason',
   // M33 (T33.1): create_booking_group above its 6-booking cap.
   'too_many_courts',
+  // M37 (T37.1): an extra with a stock limit is taken at those hours.
+  'extra_unavailable',
 ] as const
 
 export type BookingErrorCode = (typeof CODES)[number]
@@ -51,6 +53,8 @@ export function bookingErrorMessage(error: unknown) {
   if (code === 'waiver_required') return 'Please read and accept the waiver to book.'
   // The RPC says "courts", but one checkout can hold several times on one court (T33.3).
   if (code === 'too_many_courts') return TOO_MANY_RUNS_MESSAGE
+  // The server names the extra; the player can drop it and keep the time (T37.3).
+  if (code === 'extra_unavailable') return `${(error as ApiError).message} Remove it or pick another time.`
   if (code) return (error as ApiError).message
   return 'Something went wrong. Please check your connection and try again.'
 }

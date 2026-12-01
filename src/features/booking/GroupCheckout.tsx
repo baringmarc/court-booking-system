@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ErrorMessage } from '../../components/ErrorMessage'
 import { PageLoader } from '../../components/PageLoader'
@@ -9,7 +10,9 @@ import { CheckoutDetails } from './CheckoutDetails'
 import { freeRunSlots, type CheckoutRun } from './checkoutParams'
 import { groupBookingErrorMessage, isSlotGone } from './errors'
 import { guestBookingPath } from './guestLink'
-import { useAvailability, useCreateBookingGroup, usePlatformFee } from './hooks'
+import { chosenExtras, extrasAmount, extrasFor, hoursPlayedLabel, playedStretches, type Quantities } from './extras'
+import { ExtrasSection } from './ExtrasSection'
+import { useAvailability, useCreateBookingGroup, usePlatformFee, usePublicExtras } from './hooks'
 import { promoLabelsOf } from './selection'
 
 const hours = (n: number) => `${n} ${n === 1 ? 'hour' : 'hours'}`
@@ -34,12 +37,15 @@ export function GroupCheckout({ runs, settings, courts, hours: periods }: {
   const date = periodOf(runs[0])?.operating_date ?? todayInZone(tz, new Date(runs[0].start))
   const availability = useAvailability(date)
   const platformFee = usePlatformFee()
+  const venueExtras = usePublicExtras()
+  // One extras list for the whole checkout (T37.3), never in the URL.
+  const [quantities, setQuantities] = useState<Quantities>({})
   const courtOf = (id: string) => courts.find((c) => c.id === id)
   const firstCourt = courtOf(runs[0].courtId)
   const gridLink = `/book?date=${date}${firstCourt ? `&sport=${firstCourt.sport}` : ''}`
 
   if (create.isSuccess) return <PageLoader />
-  if (availability.isPending || platformFee.isPending) return <PageLoader />
+  if (availability.isPending || platformFee.isPending || venueExtras.isPending) return <PageLoader />
   if (availability.isError) return <ErrorMessage error={availability.error} onRetry={() => availability.refetch()} />
   if (platformFee.isError) return <ErrorMessage error={platformFee.error} onRetry={() => platformFee.refetch()} />
 
@@ -64,10 +70,15 @@ export function GroupCheckout({ runs, settings, courts, hours: periods }: {
   const priced = checked.map(({ run, slots }) => ({ run, slots: slots ?? [], price: (slots ?? []).reduce((sum, s) => sum + s.price, 0) }))
   const courtPrice = priced.reduce((sum, r) => sum + r.price, 0)
   const fee = platformFee.data
+  // Optional: if the extras can't be read, the checkout goes on without them.
+  const sports = runs.flatMap((r) => { const c = courtOf(r.courtId); return c ? [c.sport] : [] })
+  const extras = venueExtras.data ? extrasFor(venueExtras.data, sports) : []
+  // Display only (the server prices it): per-hour extras for the hours played, overlapping hours once.
+  const extrasTotal = extrasAmount(extras, quantities, playedStretches(runs).hours)
 
   function handleSubmit(contact: { name?: string; email?: string; phone?: string }, waiverAccepted: boolean) {
     create.mutate(
-      { items: runs.map(({ courtId, start, slots }) => ({ courtId, start, slots })), contact, waiverAccepted },
+      { items: runs.map(({ courtId, start, slots }) => ({ courtId, start, slots })), contact, waiverAccepted, extras: chosenExtras(extras, quantities) },
       {
         onSuccess: ({ bookings, guestToken }) => {
           // The lead (first) booking's page; T33.4 shows the whole group there.
@@ -105,14 +116,20 @@ export function GroupCheckout({ runs, settings, courts, hours: periods }: {
         </ul>
         <dl className="facts">
           <div><dt>Court price</dt><dd>{formatMoney(courtPrice, settings.currency)}</dd></div>
+          {extrasTotal > 0 && <div><dt>Extras</dt><dd>{formatMoney(extrasTotal, settings.currency)}</dd></div>}
           {fee > 0 && <div><dt>Booking fee</dt><dd>{formatMoney(fee, settings.currency)}</dd></div>}
-          <div><dt>Total</dt><dd>{formatMoney(courtPrice + fee, settings.currency)}</dd></div>
+          <div><dt>Total</dt><dd>{formatMoney(courtPrice + extrasTotal + fee, settings.currency)}</dd></div>
         </dl>
         <p className="muted small">
           After you reserve, we hold these times for {settings.payment_hold_minutes} minutes while you pay by GCash, Maya or bank transfer.
         </p>
         <Link to={gridLink} className="small">Change time</Link>
       </section>
+
+      {extras.length > 0 && (
+        <ExtrasSection extras={extras} quantities={quantities} currency={settings.currency} hoursPlayed={hoursPlayedLabel(runs, tz)}
+          onChange={(id, quantity) => setQuantities((q) => ({ ...q, [id]: quantity }))} />
+      )}
 
       {create.isError && (
         <div className="alert alert-error" role="alert">

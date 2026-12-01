@@ -2,8 +2,8 @@ import { FunctionsHttpError } from '@supabase/supabase-js'
 import { supabase } from '../../lib/supabase'
 import { ApiError, unwrap } from '../../lib/queryClient'
 import { parseTstzRange } from '../../lib/time'
-import { currentVenue } from '../../lib/currentVenue'
-import type { Enums, Json } from '../../lib/database.types'
+import { currentVenue, currentVenueId } from '../../lib/currentVenue'
+import type { Enums, Json, Tables } from '../../lib/database.types'
 import type { Slot, SlotStatus } from './selection'
 import type { BookingStatus } from './status'
 import { parsePlayerRefund, type PlayerRefund } from './refund'
@@ -134,7 +134,23 @@ export type NewBooking = {
   waiverAccepted?: boolean
   /** The reference code a "Same time next week" link carries (T30.4); the server ignores an unknown one. */
   rebookOfReference?: string
+  /** Extras the player added (T37.3): ids and quantities only; the server prices them. */
+  extras?: ChosenExtra[]
 }
+
+/** An extra a venue offers at checkout (T37.1). */
+export type VenueExtra = Tables<'venue_extras'>
+export type ChosenExtra = { extraId: string; quantity: number }
+
+/** The current venue's extras players can add, in the admin's order (anon reads only active rows; T37.1 RLS). */
+export async function fetchPublicExtras(): Promise<VenueExtra[]> {
+  return unwrap(await supabase.from('venue_extras').select('*').eq('venue_id', currentVenueId()).eq('active', true)
+    .order('sort_order').order('created_at').order('id'))
+}
+
+/** `{ p_extras }` for the booking RPCs, or nothing at all, so a checkout without extras calls them exactly as before. */
+const extrasArg = (extras: ChosenExtra[] | undefined) =>
+  extras && extras.length > 0 ? { p_extras: extras.map((e) => ({ extra_id: e.extraId, quantity: e.quantity })) } : {}
 
 export type CreatedBooking = { id: string; referenceCode: string; guestToken: string | null }
 
@@ -145,7 +161,7 @@ export async function fetchPlatformFee(): Promise<number> {
 }
 
 /** The price is never sent: the server computes it (SPEC §5.4). */
-export async function createBooking({ courtId, start, slots, contact, waiverAccepted, rebookOfReference }: NewBooking): Promise<CreatedBooking> {
+export async function createBooking({ courtId, start, slots, contact, waiverAccepted, rebookOfReference, extras }: NewBooking): Promise<CreatedBooking> {
   const rows = unwrap(
     await supabase.rpc('create_booking', {
       p_court_id: courtId,
@@ -156,6 +172,7 @@ export async function createBooking({ courtId, start, slots, contact, waiverAcce
       p_guest_phone: contact?.phone,
       p_waiver_accepted: waiverAccepted ?? false,
       p_rebook_of_reference: rebookOfReference || undefined,
+      ...extrasArg(extras),
     }),
   )
   const row = rows[0]
@@ -170,6 +187,8 @@ export type NewBookingGroup = {
   /** Guests: required. Logged-in players: optional overrides of their profile name/phone. */
   contact?: { name?: string; email?: string; phone?: string }
   waiverAccepted?: boolean
+  /** One extras list for the whole checkout (T37.3); the server puts it on the lead. */
+  extras?: ChosenExtra[]
 }
 
 export type CreatedBookingGroup = {
@@ -180,7 +199,7 @@ export type CreatedBookingGroup = {
 }
 
 /** One checkout of several bookings (T33.1's create_booking_group): all or none. Prices come from the server. */
-export async function createBookingGroup({ items, contact, waiverAccepted }: NewBookingGroup): Promise<CreatedBookingGroup> {
+export async function createBookingGroup({ items, contact, waiverAccepted, extras }: NewBookingGroup): Promise<CreatedBookingGroup> {
   const rows = unwrap(
     await supabase.rpc('create_booking_group', {
       p_items: items.map((i) => ({ court_id: i.courtId, start: i.start, slots: i.slots })),
@@ -188,6 +207,7 @@ export async function createBookingGroup({ items, contact, waiverAccepted }: New
       p_guest_email: contact?.email,
       p_guest_phone: contact?.phone,
       p_waiver_accepted: waiverAccepted ?? false,
+      ...extrasArg(extras),
     }),
   )
   if (!rows || rows.length === 0) throw new Error('The booking could not be created. Please try again.')

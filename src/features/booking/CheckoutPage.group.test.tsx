@@ -15,7 +15,7 @@ import {
   fetchCourts, fetchPublicSchedule, fetchVenueSettings, type CourtWithPhotos, type PublicSchedulePeriod, type VenueSettings,
 } from '../catalog/api'
 import { fetchInfoSections } from '../venue/api'
-import { createBooking, createBookingGroup, fetchAvailability, fetchPlatformFee, type Slot } from './api'
+import { createBooking, createBookingGroup, fetchAvailability, fetchPlatformFee, fetchPublicExtras, type Slot } from './api'
 import { toRunsSearch, type CheckoutRun } from './checkoutParams'
 import { CheckoutPage } from './CheckoutPage'
 import { TOO_MANY_RUNS_MESSAGE } from './selection'
@@ -31,6 +31,7 @@ vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   fetchAvailability: vi.fn(),
   fetchPlatformFee: vi.fn(),
+  fetchPublicExtras: vi.fn(),
   createBooking: vi.fn(),
   createBookingGroup: vi.fn(),
 }))
@@ -106,6 +107,7 @@ beforeEach(() => {
   vi.mocked(fetchInfoSections).mockReset().mockResolvedValue([])
   vi.mocked(fetchAvailability).mockReset().mockImplementation(async () => availability())
   vi.mocked(fetchPlatformFee).mockReset().mockResolvedValue(10)
+  vi.mocked(fetchPublicExtras).mockReset().mockResolvedValue([])
   vi.mocked(createBooking).mockReset().mockResolvedValue({ id: 'b0', referenceCode: 'CB-SINGLE', guestToken: 'tok' })
   vi.mocked(createBookingGroup).mockReset().mockResolvedValue(GROUP_RESULT)
 })

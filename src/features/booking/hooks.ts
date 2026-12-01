@@ -10,6 +10,7 @@ import {
   fetchGuestBooking,
   fetchOwnBooking,
   fetchPlatformFee,
+  fetchPublicExtras,
   requestGuestLinkEmail,
   startPaymongoCheckout,
   submitPaymentProof,
@@ -28,6 +29,12 @@ export const bookingKeys = {
   allDetails: ['booking'] as const,
   detail: (ref: string, token: string | null) => ['booking', ref.toUpperCase(), token] as const,
   platformFee: ['platform-fee'] as const,
+  extras: () => [currentVenueId(), 'extras'] as const,
+}
+
+/** The venue's extras players can add at checkout (T37.3). */
+export function usePublicExtras() {
+  return useQuery({ queryKey: bookingKeys.extras(), queryFn: fetchPublicExtras })
 }
 
 export function usePlatformFee() {
