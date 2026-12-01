@@ -112,6 +112,8 @@ export const adminKeys = {
   setup: setupStatusKey,
   statement: () => [currentVenueId(), 'admin-statement'] as const,
   schedule: () => [currentVenueId(), 'admin-schedule'] as const,
+  /** Every extra of the venue, on or off (T37.2). */
+  extras: () => [currentVenueId(), 'admin-extras'] as const,
   closureConflicts: (start: string, end: string, courtId: string | null) => [currentVenueId(), 'admin-closure-conflicts', start, end, courtId] as const,
 }
 
@@ -638,6 +640,48 @@ export async function deleteInfoSection(id: string) {
 /** Stores every info section in this order (reorder_info_sections, T11.5a). */
 export async function reorderInfoSections(ids: string[]) {
   unwrap(await supabase.rpc('reorder_info_sections', { p_ids: ids }))
+}
+
+// --- Rentals & Extras (T37.2; admin RLS on venue_extras, T37.1) -----------------------------------------------------
+
+export type VenueExtra = Database['public']['Tables']['venue_extras']['Row']
+export type VenueExtraInput = {
+  name: string
+  price: number
+  price_unit: 'per_hour' | 'per_booking'
+  /** How many exist at a time; null = no limit. */
+  stock: number | null
+  /** null = every sport. */
+  sports: Enums<'sport'>[] | null
+  active: boolean
+}
+
+/** Every extra of the current venue, on or off, in the admin's order. */
+export async function fetchVenueExtras(): Promise<VenueExtra[]> {
+  return unwrap(await supabase.from('venue_extras').select('*').eq('venue_id', currentVenueId())
+    .order('sort_order').order('created_at').order('id'))
+}
+
+/** Creates an extra (it goes last) or updates one. A used extra's name and price stay copied on its bookings. */
+export async function saveVenueExtra(id: string | null, input: VenueExtraInput) {
+  if (id) return unwrap(await supabase.from('venue_extras').update(input).eq('id', id).select('id').single())
+  const venue_id = currentVenueId()
+  const { data: last } = await supabase.from('venue_extras').select('sort_order').eq('venue_id', venue_id)
+    .order('sort_order', { ascending: false }).limit(1).maybeSingle()
+  return unwrap(await supabase.from('venue_extras')
+    .insert({ ...input, venue_id, sort_order: (last?.sort_order ?? -1) + 1 }).select('id').single())
+}
+
+/** Refused for an extra any booking used (hint extra_in_use, "Turn it off instead."). */
+export async function deleteVenueExtra(id: string) {
+  unwrap(await supabase.from('venue_extras').delete().eq('id', id))
+}
+
+/** Stores the extras in this order: sort_order 0, 1, 2… (no RPC: admins update their rows through RLS). */
+export async function reorderVenueExtras(ids: string[]) {
+  for (const [i, id] of ids.entries()) {
+    unwrap(await supabase.from('venue_extras').update({ sort_order: i }).eq('id', id).select('id').single())
+  }
 }
 
 /** Switches a built-in amenity on (a row) or off (no row). */

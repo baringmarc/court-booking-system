@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 import { guardLeaks } from './support/leaks.ts'
 import { createAdmin, logInAdmin } from './support/helpers.ts'
 
-test('T17.3 seven destinations, collapse, mobile focus and Reports compatibility', async ({ page }) => {
+test('T17.3 eight destinations, collapse, mobile focus and Reports compatibility', async ({ page }) => {
   const admin = await createAdmin()
   await logInAdmin(page, admin.email, admin.password)
   const trigger = page.getByRole('button', { name: 'Open navigation' })
@@ -38,8 +38,8 @@ test('T17.3 seven destinations, collapse, mobile focus and Reports compatibility
     await page.getByRole('button', { name: 'Expand sidebar' }).click()
   }
   const nav = page.getByRole('navigation', { name: 'Admin', exact: true })
-  await expect(nav.getByRole('link')).toHaveCount(7)
-  for (const label of ['Dashboard', 'Bookings', 'Schedule', 'Open Play', 'Courts', 'Reports', 'Settings']) {
+  await expect(nav.getByRole('link')).toHaveCount(8)
+  for (const label of ['Dashboard', 'Bookings', 'Schedule', 'Open Play', 'Rentals & Extras', 'Courts', 'Reports', 'Settings']) {
     await expect(nav.getByRole('link', { name: label, exact: true })).toBeVisible()
   }
   const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()

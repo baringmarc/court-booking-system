@@ -77,6 +77,11 @@ export default async function teardown() {
   const { error: sessionsError } = await service.from('open_play_sessions').delete().like('title', `${E2E_PREFIX}%`)
   if (sessionsError) throw sessionsError
 
+  // Tagged extras (T37.2). After the tagged bookings above: booking_extras cascades from bookings, and
+  // booking_extras → venue_extras is restrict.
+  const { error: extrasError } = await service.from('venue_extras').delete().like('name', `${E2E_PREFIX}%`)
+  if (extrasError) throw extrasError
+
   // Tagged payment accounts and their QR codes (T11.11).
   const { data: accounts } = await service.from('venue_payment_accounts').select('qr_path').like('label', `${E2E_PREFIX}%`)
   const qrPaths = (accounts ?? []).flatMap((a) => (a.qr_path ? [a.qr_path] : []))
