@@ -27,6 +27,8 @@ export type PaymentAttempt = {
   paid_with?: string | null
 }
 
+/** The `booking_extras` copy the owner and staff read through RLS (T37.5). */
+export const EXTRA_FIELDS = 'name, quantity, price, price_unit, amount, created_at'
 const PAYMENT_FIELDS = 'id, method, paid_with, amount, reference_number, submitted_at, review_status, reviewed_at, review_note'
 
 function toPaymentAttempts(value: unknown): PaymentAttempt[] {
@@ -68,6 +70,27 @@ export type BookingChange = {
   continuation_reference: string | null
   reason: string
   changed_at: string
+}
+
+/** One extra reserved with a checkout (T37.1's `booking_extras` copy), as the booking page and the admin panels list it. */
+export type BookingExtra = { name: string; quantity: number; price: number; price_unit: 'per_hour' | 'per_booking'; amount: number }
+
+/**
+ * Extras from get_guest_booking's jsonb or embedded `booking_extras` rows (T37.5): the five fields as numbers, ordered
+ * by when they were added, then name, when the rows carry `created_at` (the guest read is already in that order).
+ */
+export function toBookingExtras(value: unknown): BookingExtra[] {
+  const rows = records(value)
+  const ordered = rows.every((e) => typeof e.created_at === 'string')
+    ? [...rows].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)) || String(a.name).localeCompare(String(b.name)))
+    : rows
+  return ordered.map((e) => ({
+      name: String(e.name),
+      quantity: Number(e.quantity),
+      price: Number(e.price),
+      price_unit: e.price_unit === 'per_booking' ? 'per_booking' : 'per_hour',
+      amount: Number(e.amount),
+  }))
 }
 
 function records(value: unknown): Record<string, unknown>[] {
@@ -260,6 +283,9 @@ export type BookingDetail = {
   refund: PlayerRefund | null
   /** The whole checkout when the booking is one court of a booking group (M33, T33.4); absent or null otherwise. */
   group?: BookingGroup | null
+  /** The checkout's extras (T37.5): on its one booking or its group's lead; 0 and [] otherwise. */
+  extras_amount?: number
+  extras?: BookingExtra[]
 }
 
 /** One court of a booking group as the booking page lists it. */
@@ -287,6 +313,9 @@ export type BookingGroup = {
   booking_fee: number
   amount_due: number
   bookings: BookingGroupCourt[]
+  /** The checkout's extras, listed once (T37.5). */
+  extras_amount?: number
+  extras?: BookingExtra[]
 }
 
 function toBookingGroup(value: unknown): BookingGroup | null {
@@ -298,6 +327,8 @@ function toBookingGroup(value: unknown): BookingGroup | null {
     total_amount: Number(g.total_amount),
     booking_fee: Number(g.booking_fee),
     amount_due: Number(g.amount_due),
+    extras_amount: Number(g.extras_amount ?? 0),
+    extras: toBookingExtras(g.extras),
     bookings: records(g.bookings).map((b) => ({
       reference_code: String(b.reference_code),
       court_id: null,
@@ -350,6 +381,8 @@ export async function fetchGuestBooking(referenceCode: string, token: string): P
     changes: toChanges(row.changes),
     refund: parsePlayerRefund(row.refund),
     group: toBookingGroup(row.booking_group),
+    extras_amount: Number(row.extras_amount ?? 0),
+    extras: toBookingExtras(row.extras),
   }
 }
 
@@ -358,7 +391,7 @@ export async function fetchOwnBooking(referenceCode: string): Promise<BookingDet
   const row = unwrap(
     await supabase
       .from('bookings')
-      .select(`id, reference_code, court_id, user_id, during, status, total_amount, booking_fee, amount_due, waiver_text, waiver_accepted_at, expires_at, rejection_count, guest_name, guest_email, created_at, cancelled_at, cancel_reason, cancelled_by_venue, parent_booking_id, booking_group_id, courts(name, sport), payments(${PAYMENT_FIELDS})`)
+      .select(`id, reference_code, court_id, user_id, during, status, total_amount, booking_fee, amount_due, waiver_text, waiver_accepted_at, expires_at, rejection_count, guest_name, guest_email, created_at, cancelled_at, cancel_reason, cancelled_by_venue, parent_booking_id, booking_group_id, extras_amount, booking_extras(${EXTRA_FIELDS}), courts(name, sport), payments(${PAYMENT_FIELDS})`)
       .eq('reference_code', referenceCode.trim().toUpperCase())
       .maybeSingle(),
   )
@@ -399,6 +432,8 @@ export async function fetchOwnBooking(referenceCode: string): Promise<BookingDet
     changes,
     refund,
     group,
+    extras_amount: Number(row.extras_amount ?? 0),
+    extras: toBookingExtras(row.booking_extras),
   }
 }
 
@@ -413,7 +448,7 @@ async function fetchOwnGroup(groupId: string, ownId: string, ownRefund: PlayerRe
   const [rows, lead] = await Promise.all([
     supabase
       .from('bookings')
-      .select('id, reference_code, court_id, during, status, total_amount, booking_fee, amount_due, courts(name, sport)')
+      .select(`id, reference_code, court_id, during, status, total_amount, booking_fee, amount_due, extras_amount, booking_extras(${EXTRA_FIELDS}), courts(name, sport)`)
       .eq('booking_group_id', groupId)
       .order('during')
       .then((res) => unwrap(res)),
@@ -444,6 +479,9 @@ async function fetchOwnGroup(groupId: string, ownId: string, ownRefund: PlayerRe
     total_amount: sum('total_amount'),
     booking_fee: sum('booking_fee'),
     amount_due: sum('amount_due'),
+    // The extras sit on the lead; summing every court's keeps the total right whichever row carries them.
+    extras_amount: courts.reduce((total, c) => total + Number(c.row.extras_amount ?? 0), 0),
+    extras: toBookingExtras(courts.flatMap((c) => c.row.booking_extras ?? [])),
     bookings,
   }
 }

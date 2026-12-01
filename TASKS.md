@@ -4,7 +4,7 @@ The working plan. [SPEC.md](SPEC.md) says **what** the product does; this file s
 
 ## Handoff
 
-- **Next task:** **T37.5** (Extras on the booking page, My bookings and admin; frontend only, no plan gate). **T37.4 done 2026-12-01** (reviewer PASS, no findings):
+- **Next task:** **T37.6** (Close out M37: SPEC check, the release with the user's approval at each step, L6, and the milestone review). **T37.5 done 2026-12-01** (reviewer PASS, no findings; frontend only, extras on `/booking/:ref`, `/me/bookings`, the admin booking and checkout panels and Today's schedule; it must not reach production before T37.1's migration, released in T37.6). **T37.4 done 2026-12-01** (reviewer PASS, no findings):
   - Migration `20261201133817_t37_4_extras_in_emails` is on **staging** `avhxinkecylhptysgbjx` only, **not production**.
   - `create-paymongo-checkout`, `send-emails` and `email-guest-link` were deployed to **staging only**.
   - T37.6 must release the T37.1 and T37.4 migrations, then deploy those three functions to production, before any frontend with T37.2–T37.5.
@@ -3599,7 +3599,7 @@ Recorded 2026-12-01 (`/propose`, the user's request; SPEC §9 item 37, §10 2026
   Evidence, all from the test-writer: `supabase/tests/database/96_extras_emails.test.sql` (44), `_shared/paymongo.extras.test.ts`, `_shared/emailTemplates.extras.test.ts` and `emailTemplates.extras.group.test.ts`. These are new files rather than the existing ones named above; the existing ones are unchanged and still green. `npm run test:db` passed (98 files, 4887 tests), and so did `smoke:proof` and `smoke:paymongo`. Full gate: run 1 failed on `29_earnings` test 10, because my local `smoke:paymongo` run left an owed refund (logged as a mistake; row deleted). Run 2 passed, e2e included. Reviewer PASS, no findings.
 - **Follow-ups:** `scripts/smoke-paymongo.mjs` leaves an owed refund on Claudex Courts locally, and `get_earnings` counts owed refunds with no date range, so the next `test:db` fails `29_earnings` until that row is gone. Make the smoke clean up after itself, or scope the test to its own refunds (H23-style flake hardening).
 
-### [ ] T37.5 Extras on the booking page, My bookings and admin
+### [x] T37.5 Extras on the booking page, My bookings and admin
 - **Depends:** T37.1 (T37.3 for the e2e)
 - **Do** (the user's calls, 2026-12-01):
   - **Player:** `/booking/:ref` (`BookingSummary.tsx`) lists the extras and splits the total into court price, extras, booking fee and total; a group shows its extras once, for the checkout. `/me/bookings` adds a short extras line ("2 extras") to an entry that has them.
@@ -3607,6 +3607,7 @@ Recorded 2026-12-01 (`/propose`, the user's request; SPEC §9 item 37, §10 2026
   - **Dashboard:** today's schedule on `/admin` shows each checkout's extras next to the booker, so staff can get the paddles ready; a group's show once, on its lead's row, marked "For the checkout".
   - Earnings and the CSV export stay unchanged. An extras breakdown there is a later task if wanted.
 - **Acceptance:** component tests for each view (with and without extras); e2e in `e2e/extras.spec.ts`: the player's booking page and the admin panel show the extras; axe clean; 360px. L2: grep `e2e/`, `scripts/` (the tour) and `docs/` (owner manual `capture.mjs`) for any text this changes.
+- **Notes:** Done 2026-12-01. Frontend only. `BookingExtra` and `toBookingExtras` (booking/api.ts), with optional `extras_amount`/`extras` on `BookingDetail`, `BookingGroup` and `AdminBooking`, and `extras_count` on `MyBooking`. The owner and admin reads embed `booking_extras` through RLS; the guest read uses `get_guest_booking`'s `extras`. The shared list is `BookedExtras` ("Paddle × 2 · ₱100"), and `extrasSummary` (booking/extras.ts) feeds the dashboard line. SPEC §7 rows for `/booking/:ref`, `/me/bookings`, `/admin` and `/admin/bookings`, plus a §10 row. Evidence, all from the test-writer: `src/features/booking/api.extras.read.test.ts`, `BookingSummary.extras.test.tsx`, `src/features/account/{api,myBookings,MyBookingsPage}.extras.test.*`, `src/features/admin/{api,ReviewPanel,CheckoutPanel,DashboardPage}.extras.test.*`, and the extended player test in `e2e/extras.spec.ts` (booking page and admin panel, axe, 360px). One typing slip in a locked test was sent back and fixed by the test-writer. L2: additions only, no existing copy changed. Full gate run 1 passed, e2e included. Reviewer PASS, no findings.
 
 ### [ ] T37.6 Close out M37
 - **Depends:** T37.1, T37.2, T37.3, T37.4, T37.5

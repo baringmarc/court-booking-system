@@ -48,3 +48,7 @@ export function hoursPlayedLabel(runs: { start: string; slots: number }[], tz: s
   const ranges = stretches.map((s) => `${at(s.start)}–${at(s.end)}`)
   return `${ranges.join(', ')}, ${hours} ${hours === 1 ? 'hour' : 'hours'}`
 }
+
+/** "Paddle × 2, Balls × 1": a checkout's reserved extras in one line (the dashboard's schedule, T37.5). */
+export const extrasSummary = (extras: readonly { name: string; quantity: number }[]) =>
+  extras.map((e) => `${e.name} × ${e.quantity}`).join(', ')

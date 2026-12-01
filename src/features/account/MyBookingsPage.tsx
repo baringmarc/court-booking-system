@@ -101,6 +101,7 @@ function BookingList({ label, rows, now, timeZone, currency, all }: { label: str
                       {c.status === 'cancelled' ? ' · Cancelled' : ''}
                     </span>
                   ))}
+                  <ExtrasCount count={b.extras_count} />
                 </span>
               ) : (
               <span>
@@ -109,6 +110,7 @@ function BookingList({ label, rows, now, timeZone, currency, all }: { label: str
                   {formatDateLabel(date, timeZone)}, {formatHour(hourInZone(b.slot_start, timeZone))}–{formatHour(hourInZone(b.slot_end, timeZone))} · {b.reference_code}
                   {b.parent_booking_id ? ` · Moved part${parent ? ` of ${parent.reference_code}` : ''}` : ''}
                 </span>
+                <ExtrasCount count={b.extras_count} />
               </span>
               )}
               <span className="list-row-end">
@@ -121,4 +123,10 @@ function BookingList({ label, rows, now, timeZone, currency, all }: { label: str
       })}
     </ul>
   )
+}
+
+/** "2 extras" on an entry whose checkout has extras (T37.5); nothing otherwise. */
+function ExtrasCount({ count }: { count: number | undefined }) {
+  if (!count) return null
+  return <span className="muted small block">{count === 1 ? '1 extra' : `${count} extras`}</span>
 }

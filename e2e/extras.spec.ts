@@ -132,6 +132,19 @@ test('a player adds 2 paddles (per hour) and a can of balls (per booking), sees 
   await expect(page).toHaveURL(/\/booking\/CB-[A-Z0-9]{6}/)
   const reference = new URL(page.url()).pathname.split('/').pop()!
 
+  // T37.5: the booking page shows the extras: the Extras fact, one list item per extra, and the Total from the data.
+  await expect(page.getByRole('heading', { level: 2, name: 'Pickleball 1' })).toBeVisible()
+  await expect(fact(page, 'Extras')).toHaveText(peso(extrasTotal))
+  await expect(fact(page, 'Court price')).toHaveText(peso(courtPrice))
+  await expect(fact(page, 'Total')).toHaveText(peso(courtPrice + extrasTotal + fee))
+  const extrasList = page.getByRole('list', { name: 'Extras', exact: true })
+  await expect(extrasList).toBeVisible()
+  await expect(extrasList.getByRole('listitem')).toHaveCount(2)
+  await expect(extrasList.getByRole('listitem').filter({ hasText: paddle })).toHaveText(`${paddle} × 2 · ${peso(100)}`)
+  await expect(extrasList.getByRole('listitem').filter({ hasText: balls })).toHaveText(`${balls} × 1 · ${peso(80)}`)
+  expect(await axeBothSchemes(page), 'the booking page with extras').toEqual([])
+  expect(await page.evaluate<number>('document.documentElement.scrollWidth - document.documentElement.clientWidth'), 'the booking page has no horizontal overflow').toBeLessThanOrEqual(0)
+
   const service = serviceClient()
   const { data: booking, error: bookingError } = await service.from('bookings').select('id').eq('reference_code', reference).single()
   if (bookingError) throw bookingError
@@ -141,6 +154,21 @@ test('a player adds 2 paddles (per hour) and a can of balls (per booking), sees 
     { name: balls, quantity: 1, price_unit: 'per_booking', amount: 80 },
     { name: paddle, quantity: 2, price_unit: 'per_hour', amount: 100 },
   ])
+
+  // T37.5: staff see the same extras in the booking's panel. The unpaid booking isn't in the review queue, so the
+  // search (which looks through every booking and opens a single match in the panel) finds it by its reference.
+  const admin = await createAdmin()
+  await logInAdmin(page, admin.email, admin.password, '/admin/bookings')
+  const search = page.getByRole('searchbox', { name: 'Search' })
+  await search.fill(reference)
+  await search.press('Enter')
+  const panel = page.getByRole('region', { name: `Booking ${reference}` })
+  await expect(panel).toBeVisible()
+  await expect(panel.locator('dt', { hasText: /^Extras$/ }).locator('xpath=following-sibling::dd[1]')).toHaveText(peso(extrasTotal))
+  const staffList = panel.getByRole('list', { name: 'Extras', exact: true })
+  await expect(staffList.getByRole('listitem')).toHaveCount(2)
+  await expect(staffList.getByRole('listitem').filter({ hasText: paddle })).toHaveText(`${paddle} × 2 · ${peso(100)}`)
+  await expect(staffList.getByRole('listitem').filter({ hasText: balls })).toHaveText(`${balls} × 1 · ${peso(80)}`)
 })
 
 test('a second booking at the same time cannot take a trainer with a limit of 1', async ({ page }) => {
