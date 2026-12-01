@@ -24,6 +24,15 @@ export type GroupCourt = {
   total_amount: number | string
 }
 
+/** One extra of the checkout (T37.4), copied from booking_extras into the snapshot. */
+export type EmailExtra = {
+  name: string
+  quantity: number
+  price: number | string
+  price_unit: 'per_hour' | 'per_booking'
+  amount: number | string
+}
+
 /** The email_outbox.data snapshot (see private.booking_email_data and the trigger). */
 export type EmailData = {
   reference_code: string
@@ -69,6 +78,12 @@ export type EmailData = {
    * cancellation of one court.
    */
   courts?: GroupCourt[]
+  /**
+   * The checkout's extras (T37.4, private.booking_extras_snapshot): on a group's email, listed once for the whole
+   * checkout. amount_due already includes extras_amount. Absent in emails queued before T37.4.
+   */
+  extras_amount?: number | string
+  extras?: EmailExtra[] | null
 }
 
 export type RenderInput = {
@@ -165,6 +180,12 @@ function nextWeekLinks(input: RenderInput): Link[] {
   return href ? [{ href, label: 'Same time next week' }] : []
 }
 
+/** One row per extra, "Paddle × 2" with its stored amount; none for an absent, null or malformed list. */
+function extraRows(data: EmailData): [string, string][] {
+  const extras = Array.isArray(data.extras) ? data.extras : []
+  return extras.map((x) => [`${x.name} × ${x.quantity}`, money(x.amount)])
+}
+
 function content(input: RenderInput): { subject: string; block: Block } {
   const { kind, data, forGuest } = input
   const tz = data.timezone || 'Asia/Manila'
@@ -177,10 +198,12 @@ function content(input: RenderInput): { subject: string; block: Block } {
   const courtRows: [string, string][] = group
     ? group.map((c) => [c.court_name, whenLabel(c.starts_at, c.ends_at, tz)])
     : [['Court', data.court_name], ['When', when]]
+  const extras = extraRows(data)
   const facts: [string, string][] = [
     ['Reference', ref],
     ...courtRows,
     ['Court price', money(data.total_amount)],
+    ...extras,
     ...(fee > 0 ? [['Booking fee', money(fee)] as [string, string]] : []),
     ['Total', money(data.amount_due ?? data.total_amount)],
   ]
@@ -257,6 +280,7 @@ function content(input: RenderInput): { subject: string; block: Block } {
             ? [
                 ['Reference', ref],
                 ...courtRows,
+                ...extras,
                 ...(address ? [['Address', address] as [string, string]] : []),
               ]
             : [
@@ -264,6 +288,7 @@ function content(input: RenderInput): { subject: string; block: Block } {
                 ['Court', data.court_name],
                 ...(sport ? [['Sport', `${sport.charAt(0).toUpperCase()}${sport.slice(1)}`] as [string, string]] : []),
                 ['When', when],
+                ...extras,
                 ...(address ? [['Address', address] as [string, string]] : []),
               ],
           link,
@@ -323,6 +348,7 @@ function content(input: RenderInput): { subject: string; block: Block } {
         ['Reference', split || ref],
         ['Moved to', `${newCourt}, ${newWhen}`],
         ...(was ? [['Was', was] as [string, string]] : []),
+        ...extras,
       ]
       return {
         subject: `Booking ${ref} was moved`,

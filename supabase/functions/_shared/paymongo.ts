@@ -44,16 +44,44 @@ export type CheckoutInput = {
   /** Plotline's booking fee (bookings.booking_fee); its own line item when above 0 (T11.13). */
   feeCentavos: number
   base: string
+  /** The checkout's extras (T37.4), one line each between the court line and the fee line. */
+  extras?: ExtraLine[]
 }
 
+/** One extra as a PayMongo line: "Paddle × 2" with its stored amount (booking_extras.amount) in centavos. */
+export type ExtraLine = { label: string; centavos: number }
+
+/** booking_extras rows to line items, in the order given (T37.4). */
+export function extraLineItems(rows: { name: string; quantity: number; amount: number | string }[]): ExtraLine[] {
+  return rows.map((r) => ({ label: `${r.name} × ${r.quantity}`, centavos: toCentavos(r.amount) }))
+}
+
+/**
+ * The booking fee line: what is left of the stored amount_due after the courts and the extras. Negative means the
+ * lines can't add up to the amount PayMongo will be asked for, so the session is refused instead.
+ */
+export function feeCentavosFor({ amountDueCentavos, courtCentavos, extrasCentavos }: {
+  amountDueCentavos: number
+  courtCentavos: number
+  extrasCentavos: number
+}): number {
+  const fee = amountDueCentavos - courtCentavos - extrasCentavos
+  if (fee < 0) throw new Error(`Line items exceed the amount due (${amountDueCentavos} < ${courtCentavos} + ${extrasCentavos})`)
+  return fee
+}
+
+const extraItems = (extras: ExtraLine[] | undefined) =>
+  (extras ?? []).map((x) => ({ name: x.label, amount: x.centavos, currency: 'PHP', quantity: 1 }))
+
 /** Request body for POST /v2/checkout_sessions. The guest token never goes in here (SPEC §4, §6). */
-export function checkoutRequestBody({ bookingId, referenceCode, courtCentavos, feeCentavos, base }: CheckoutInput) {
+export function checkoutRequestBody({ bookingId, referenceCode, courtCentavos, feeCentavos, base, extras }: CheckoutInput) {
   const page = `${base}/booking/${encodeURIComponent(referenceCode)}`
   return {
     data: {
       attributes: {
         line_items: [
           { name: `Court booking ${referenceCode}`, amount: courtCentavos, currency: 'PHP', quantity: 1 },
+          ...extraItems(extras),
           ...(feeCentavos > 0 ? [{ name: 'Booking fee', amount: feeCentavos, currency: 'PHP', quantity: 1 }] : []),
         ],
         payment_method_types: [...PAYMONGO_METHODS],
@@ -78,10 +106,12 @@ export type GroupCheckoutInput = {
   /** The group's one booking fee (T33.1: on the lead only). */
   feeCentavos: number
   base: string
+  /** The checkout's extras (T37.4: one list per checkout, on the lead). */
+  extras?: ExtraLine[]
 }
 
 /** Request body for one checkout session paying a whole booking group (T33.2). Same shape as checkoutRequestBody. */
-export function groupCheckoutRequestBody({ leadBookingId, referenceCode, courts, feeCentavos, base }: GroupCheckoutInput) {
+export function groupCheckoutRequestBody({ leadBookingId, referenceCode, courts, feeCentavos, base, extras }: GroupCheckoutInput) {
   const single = checkoutRequestBody({ bookingId: leadBookingId, referenceCode, courtCentavos: 0, feeCentavos, base })
   const attributes = single.data.attributes
   return {
@@ -90,6 +120,7 @@ export function groupCheckoutRequestBody({ leadBookingId, referenceCode, courts,
         ...attributes,
         line_items: [
           ...courts.map((c) => ({ name: c.label, amount: c.centavos, currency: 'PHP', quantity: 1 })),
+          ...extraItems(extras),
           ...(feeCentavos > 0 ? [{ name: 'Booking fee', amount: feeCentavos, currency: 'PHP', quantity: 1 }] : []),
         ],
       },
