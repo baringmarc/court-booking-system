@@ -36,8 +36,8 @@ select is(
   (select pg_get_expr(d.adbin, d.adrelid) from pg_attrdef d
      join pg_attribute a on a.attrelid = d.adrelid and a.attnum = d.adnum
    where d.adrelid = 'public.bookings'::regclass and a.attname = 'amount_due'),
-  '(total_amount + booking_fee)',
-  'bookings.amount_due is still total_amount + booking_fee');
+  '((total_amount + extras_amount) + booking_fee)',
+  'bookings.amount_due is total_amount + extras_amount + booking_fee (T37.1 added extras_amount)');
 select col_type_is('public', 'bookings', 'amount_due', 'numeric', 'bookings.amount_due is still numeric');
 select is((select count(*)::int from public.bookings where amount_due is null), 0,
   'no existing booking has a null amount_due');

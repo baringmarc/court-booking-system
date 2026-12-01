@@ -528,15 +528,15 @@ select is(pg_temp.e(format($f$ insert into public.payments (booking_id, method, 
     values (%L, 'paymongo', 100, 'rejected', now(), 'twice', 'pay_bg_shared') $f$, pg_temp.bid('ux1'))), '23505/',
   'the same PayMongo payment id never appears twice on one booking (23505)');
 
-select is(pg_temp.r($$ select pg_get_function_arguments('public.create_booking_group(jsonb, text, text, text, boolean)'::regprocedure) $$),
-  'p_items jsonb, p_guest_name text DEFAULT NULL::text, p_guest_email text DEFAULT NULL::text, p_guest_phone text DEFAULT NULL::text, p_waiver_accepted boolean DEFAULT false',
-  'create_booking_group takes (p_items, p_guest_name, p_guest_email, p_guest_phone, p_waiver_accepted) with the planned defaults');
-select is(pg_temp.r($$ select pg_get_function_result('public.create_booking_group(jsonb, text, text, text, boolean)'::regprocedure) $$),
+select is(pg_temp.r($$ select pg_get_function_arguments('public.create_booking_group(jsonb, text, text, text, boolean, jsonb)'::regprocedure) $$),
+  'p_items jsonb, p_guest_name text DEFAULT NULL::text, p_guest_email text DEFAULT NULL::text, p_guest_phone text DEFAULT NULL::text, p_waiver_accepted boolean DEFAULT false, p_extras jsonb DEFAULT NULL::jsonb',
+  'create_booking_group takes (p_items, p_guest_name, p_guest_email, p_guest_phone, p_waiver_accepted, p_extras since T37.1) with the planned defaults');
+select is(pg_temp.r($$ select pg_get_function_result('public.create_booking_group(jsonb, text, text, text, boolean, jsonb)'::regprocedure) $$),
   'TABLE(booking_group_id uuid, id uuid, reference_code text, court_id uuid, guest_token text)',
   'create_booking_group returns (booking_group_id, id, reference_code, court_id, guest_token)');
-select is(pg_temp.r($$ select concat_ws(',', has_function_privilege('anon', 'public.create_booking_group(jsonb, text, text, text, boolean)', 'execute')::text,
-    has_function_privilege('authenticated', 'public.create_booking_group(jsonb, text, text, text, boolean)', 'execute')::text,
-    has_function_privilege('service_role', 'public.create_booking_group(jsonb, text, text, text, boolean)', 'execute')::text) $$),
+select is(pg_temp.r($$ select concat_ws(',', has_function_privilege('anon', 'public.create_booking_group(jsonb, text, text, text, boolean, jsonb)', 'execute')::text,
+    has_function_privilege('authenticated', 'public.create_booking_group(jsonb, text, text, text, boolean, jsonb)', 'execute')::text,
+    has_function_privilege('service_role', 'public.create_booking_group(jsonb, text, text, text, boolean, jsonb)', 'execute')::text) $$),
   'true,true,true', 'create_booking_group: anon, authenticated and service_role may execute (like create_booking)');
 select is(pg_temp.r($$ select concat_ws(',', has_function_privilege('anon', 'public.review_payment(uuid, boolean, text)', 'execute')::text,
     has_function_privilege('authenticated', 'public.review_payment(uuid, boolean, text)', 'execute')::text,
@@ -557,9 +557,9 @@ select is(pg_temp.r($$ select string_agg(f, ', ') from unnest(array[
 select is(pg_temp.r($$ select pg_get_function_result('public.proof_target(text, text, uuid)'::regprocedure) $$),
   'TABLE(booking_id uuid, total_amount numeric, amount_due numeric, booking_group_id uuid, lead_booking_id uuid, group_amount_due numeric)',
   'proof_target keeps its three columns and gains booking_group_id, lead_booking_id and group_amount_due');
-select is(pg_temp.r($$ select (pg_get_function_result('public.get_guest_booking(text, text)'::regprocedure) like '%waiver_accepted_at timestamp with time zone, refund jsonb, booking_group jsonb)')::text $$),
+select is(pg_temp.r($$ select (pg_get_function_result('public.get_guest_booking(text, text)'::regprocedure) like '%waiver_accepted_at timestamp with time zone, refund jsonb, booking_group jsonb, extras_amount numeric, extras jsonb)')::text $$),
   'true', 'get_guest_booking gains booking_group jsonb as its new last column');
-select is(pg_temp.r($$ select pg_get_function_result('public.create_booking(uuid, timestamp with time zone, integer, text, text, text, boolean, text)'::regprocedure) $$),
+select is(pg_temp.r($$ select pg_get_function_result('public.create_booking(uuid, timestamp with time zone, integer, text, text, text, boolean, text, jsonb)'::regprocedure) $$),
   'TABLE(id uuid, reference_code text, guest_token text)', 'create_booking keeps its signature and result');
 
 -- ---------------------------------------------------------------------------
@@ -788,7 +788,7 @@ select is(pg_temp.r(format($f$ select count(*)::text from public.get_guest_booki
 select is(pg_temp.bgj(pg_temp.ref('pl_main', 1), pg_temp.tok('pl_main')), 'null'::jsonb, 'an ungrouped booking has booking_group null');
 select is(pg_temp.r(format($f$ select (select string_agg(k, ',' order by k) from jsonb_object_keys(%L::jsonb) k) $f$,
     pg_temp.bgj(pg_temp.ref('g_main', 1), pg_temp.tok('g_main')))),
-  'amount_due,booking_fee,bookings,id,lead_reference_code,total_amount', 'booking_group has id, lead_reference_code, totals and bookings');
+  'amount_due,booking_fee,bookings,extras,extras_amount,id,lead_reference_code,total_amount', 'booking_group has id, lead_reference_code, totals and bookings (and the checkout''s extras since T37.1)');
 select is(pg_temp.r(format($f$ select concat_ws('|', j->>'id', j->>'lead_reference_code', trim_scale((j->>'total_amount')::numeric)::text,
     trim_scale((j->>'booking_fee')::numeric)::text, trim_scale((j->>'amount_due')::numeric)::text, jsonb_array_length(j->'bookings')::text)
     from (select %L::jsonb as j) x $f$, pg_temp.bgj(pg_temp.ref('g_main', 1), pg_temp.tok('g_main')))),

@@ -204,17 +204,17 @@ select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::
   'there is one create_booking function');
 select ok(
   exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'create_booking'
-          and p.pronargs = 8 and p.pronargdefaults = 5
+          and p.pronargs = 9 and p.pronargdefaults = 6
           and string_to_array(p.proargtypes::text, ' ') = array['uuid'::regtype::oid::text, 'timestamptz'::regtype::oid::text, 'integer'::regtype::oid::text,
                                            'text'::regtype::oid::text, 'text'::regtype::oid::text, 'text'::regtype::oid::text,
-                                           'boolean'::regtype::oid::text, 'text'::regtype::oid::text]
+                                           'boolean'::regtype::oid::text, 'text'::regtype::oid::text, 'jsonb'::regtype::oid::text]
           and p.proargnames[8] = 'p_rebook_of_reference'),
-  'create_booking(uuid, timestamptz, integer, text, text, text, boolean, p_rebook_of_reference text) has 8 arguments, 5 with defaults');
+  'create_booking(uuid, timestamptz, integer, text, text, text, boolean, p_rebook_of_reference text, jsonb) has 9 arguments, 6 with defaults (T37.1 added p_extras)');
 select is(
   (select bool_and(has_function_privilege('anon', p.oid, 'execute') and has_function_privilege('authenticated', p.oid, 'execute')
-                   and not has_function_privilege('public', p.oid, 'execute') and p.pronargs = 8)
+                   and not has_function_privilege('public', p.oid, 'execute') and p.pronargs = 9)
    from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'create_booking'),
-  true, 'anon and authenticated can still call create_booking (8 arguments), PUBLIC cannot');
+  true, 'anon and authenticated can still call create_booking (9 arguments since T37.1), PUBLIC cannot');
 select ok(
   not has_function_privilege('anon', 'public.claim_email_outbox(integer)', 'execute')
   and not has_function_privilege('authenticated', 'public.claim_email_outbox(integer)', 'execute')

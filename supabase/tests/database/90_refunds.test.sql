@@ -190,7 +190,7 @@ select is(pg_temp.q($$ select concat_ws(',',
     has_function_privilege('service_role', 'public.get_own_booking_refund(uuid)', 'execute')::text) $$),
   'false,true,true', 'get_own_booking_refund: authenticated and service_role may execute, anon may not');
 select is(pg_temp.q($$ select pg_get_function_result('private.backfill_refunds()'::regprocedure) $$), 'integer', 'private.backfill_refunds() returns integer');
-select is(pg_temp.q($$ select (pg_get_function_result('public.get_guest_booking(text, text)'::regprocedure) like '%waiver_accepted_at timestamp with time zone, refund jsonb, booking_group jsonb)')::text $$),
+select is(pg_temp.q($$ select (pg_get_function_result('public.get_guest_booking(text, text)'::regprocedure) like '%waiver_accepted_at timestamp with time zone, refund jsonb, booking_group jsonb, extras_amount numeric, extras jsonb)')::text $$),
   'true', 'get_guest_booking gains refund jsonb after waiver_accepted_at (the others are unchanged; T33.1 adds booking_group jsonb after it)');
 
 -- ---------------------------------------------------------------------------
