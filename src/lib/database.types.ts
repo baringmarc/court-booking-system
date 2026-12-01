@@ -1168,6 +1168,7 @@ export type Database = {
           method: Database["public"]["Enums"]["payment_method"]
           paid_with: string | null
           payment_account_id: string | null
+          proof_deleted_at: string | null
           provider_checkout_id: string | null
           provider_event_id: string | null
           provider_payment_id: string | null
@@ -1189,6 +1190,7 @@ export type Database = {
           method: Database["public"]["Enums"]["payment_method"]
           paid_with?: string | null
           payment_account_id?: string | null
+          proof_deleted_at?: string | null
           provider_checkout_id?: string | null
           provider_event_id?: string | null
           provider_payment_id?: string | null
@@ -1210,6 +1212,7 @@ export type Database = {
           method?: Database["public"]["Enums"]["payment_method"]
           paid_with?: string | null
           payment_account_id?: string | null
+          proof_deleted_at?: string | null
           provider_checkout_id?: string | null
           provider_event_id?: string | null
           provider_payment_id?: string | null
@@ -1993,6 +1996,7 @@ export type Database = {
         Args: { p_error?: string; p_id: string; p_outcome: string }
         Returns: Database["public"]["Enums"]["email_status"]
       }
+      finish_proof_purge: { Args: { p_payment_ids: string[] }; Returns: number }
       finish_venue_file_cleanup: {
         Args: { p_error: string; p_id: string; p_ok: boolean }
         Returns: undefined
@@ -2088,6 +2092,14 @@ export type Database = {
         Returns: Json
       }
       issue_guest_link: { Args: { p_booking_id: string }; Returns: string }
+      list_proof_purge: {
+        Args: { p_limit: number }
+        Returns: {
+          kind: string
+          path: string
+          payment_id: string
+        }[]
+      }
       mark_invoice_paid: {
         Args: { p_invoice_id: string; p_method: string; p_reference: string }
         Returns: undefined

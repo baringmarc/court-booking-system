@@ -470,3 +470,8 @@ verify_jwt = true
 # the function checks platform_admins and venue_members itself. The fonts and logo for the PDF are static files.
 verify_jwt = true
 static_files = ["./functions/invoice-pdf/assets/*"]
+
+[functions.purge-payment-proofs]
+# Called nightly by pg_cron through pg_net (private.kick_proof_purge) with no JWT; the function checks the
+# x-worker-secret header against PROOF_PURGE_SECRET instead.
+verify_jwt = false
