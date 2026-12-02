@@ -150,13 +150,13 @@ async function main() {
       // On a phone the sidebar is a drawer (T17.3), so the dashboard heading is what shows the login worked.
       await adminPage.getByRole('heading', { name: "Today's courts" }).waitFor()
       await shoot(adminPage, 'admin-dashboard', kind)
-      // Earnings (T10.7) with the split-bar booked hours (T11.5), from the section's heading down.
+      // Earnings (T10.7) with booked hours by day and time (T40.6), from the heatmap's heading down on a phone.
       // "This month", so the demo bookings later in the month fill the bars. It's on the Insights tab (T40.1).
       await adminPage.getByRole('tab', { name: 'Insights' }).click()
       const earnings = adminPage.getByRole('region', { name: 'Earnings' })
       await earnings.getByRole('button', { name: 'This month' }).click()
       await earnings.getByRole('group', { name: 'Collected per day chart' }).waitFor() // T40.5: the revenue chart
-      const hoursHeading = kind === 'phone' ? earnings.getByRole('heading', { name: 'Booked hours' }) : earnings
+      const hoursHeading = kind === 'phone' ? earnings.getByRole('heading', { name: 'Booked hours by day and time' }) : earnings
       await hoursHeading.evaluate((el) => el.scrollIntoView({ block: 'start' }))
       await shoot(adminPage, 'admin-earnings', kind)
       await adminPage.goto(`${BASE}/admin/bookings?status=all&date=${day}`)

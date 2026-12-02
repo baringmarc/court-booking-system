@@ -104,7 +104,10 @@ async function checkEarnings(page: Page, before: number, reference: string) {
   await expect(total).toHaveText(/₱/)
   await expect.poll(async () => pesos(await total.textContent())).toBe(before + 1234)
   await expect(earnings.getByRole('list', { name: 'Collected by method' })).toContainText('Cash')
-  await expect(earnings.getByRole('region', { name: 'Booked hours' })).toContainText('All courts')
+  // T40.6: courts ranked replaces the booked-hours split bars, for every period including Today.
+  const ranking = earnings.getByRole('table', { name: 'Courts ranked by occupancy' })
+  await expect(ranking).toBeVisible()
+  await expect(ranking.locator('tfoot').getByRole('row')).toContainText('All courts')
   expect(await axeViolations(page), 'earnings, today').toEqual([])
 
   // CSV export (T10.8): today's bookings by play date, and today's payments; UTF-8 with a BOM, CRLF lines.
@@ -148,6 +151,21 @@ async function checkEarnings(page: Page, before: number, reference: string) {
   expect(await axeViolations(page), 'earnings, this month').toEqual([])
   const monthOverflow = await page.evaluate<number>('document.documentElement.scrollWidth - document.documentElement.clientWidth')
   expect(monthOverflow, 'the dashboard scrolls sideways on the month view').toBeLessThanOrEqual(0)
+
+  // T40.6: Insights > This month shows the booked hours heatmap (a table of day by hour) and courts ranked with an
+  // All courts footer row, axe clean, and nothing makes the page scroll sideways (the heatmap scrolls inside its region).
+  const heatmap = earnings.getByRole('table', { name: 'Booked hours by day and time' })
+  await expect(earnings.getByRole('heading', { name: 'Booked hours by day and time' })).toBeVisible()
+  await expect(heatmap).toBeVisible()
+  await expect(heatmap.getByRole('rowheader')).toHaveCount(7)
+  await expect(earnings.getByText(/^Unsold hours: /)).toBeVisible()
+  const monthRanking = earnings.getByRole('table', { name: 'Courts ranked by occupancy' })
+  await expect(monthRanking).toBeVisible()
+  await expect(monthRanking.locator('tfoot').getByRole('row')).toContainText('All courts')
+  await expect(earnings.getByText("Court revenue is the court price of the period's confirmed bookings by play date, not money collected.")).toBeVisible()
+  expect(await axeViolations(page), 'earnings, heatmap and ranking').toEqual([])
+  const insightsOverflow = await page.evaluate<number>('document.documentElement.scrollWidth - document.documentElement.clientWidth')
+  expect(insightsOverflow, 'the heatmap and ranking scroll the page sideways').toBeLessThanOrEqual(0)
 
   // A custom range that ends before it starts is caught before loading.
   await earnings.getByRole('button', { name: 'Custom range' }).click()

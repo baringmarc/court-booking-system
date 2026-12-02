@@ -4,7 +4,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Json } from '../../lib/database.types'
-import { fetchBookingsForExport, fetchEarnings, fetchPaymentsForExport } from './api'
+import { fetchBookingsForExport, fetchBookingsInRange, fetchEarnings, fetchPaymentsForExport, fetchSchedule, type ScheduleData } from './api'
 import { fetchPlatformFee } from '../booking/api'
 import { EarningsSection } from './EarningsSection'
 
@@ -13,6 +13,8 @@ vi.mock('./api', async (importOriginal) => ({
   fetchEarnings: vi.fn(),
   fetchBookingsForExport: vi.fn(),
   fetchPaymentsForExport: vi.fn(),
+  fetchBookingsInRange: vi.fn(),
+  fetchSchedule: vi.fn(),
 }))
 vi.mock('../booking/api', async (importOriginal) => ({ ...(await importOriginal<object>()), fetchPlatformFee: vi.fn() }))
 
@@ -44,7 +46,11 @@ function renderSection() {
   render(<QueryClientProvider client={client}><EarningsSection today={TODAY} timeZone="Asia/Manila" currency="PHP" /></QueryClientProvider>)
 }
 
+const EMPTY_SCHEDULE: ScheduleData = { venue_id: 'v', schedule_revision: 1, venue_periods: [], courts: [] }
+
 beforeEach(() => {
+  vi.mocked(fetchBookingsInRange).mockReset().mockResolvedValue([])
+  vi.mocked(fetchSchedule).mockReset().mockResolvedValue(EMPTY_SCHEDULE)
   vi.mocked(fetchEarnings).mockReset().mockResolvedValue(result({ rebooked: { count: 3 } }))
   vi.mocked(fetchPlatformFee).mockReset().mockResolvedValue(10)
   vi.mocked(fetchBookingsForExport).mockReset()

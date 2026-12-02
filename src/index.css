@@ -947,38 +947,23 @@ details[open]::details-content { block-size: auto; }
   .date-tile.is-today::after { bottom: 4px; }
 }
 
-/* Booked hours (T11.5, split bars): a row per court with its bar (booked, open play, free) and the figures as text.
-   On a phone the bar goes under the name. */
-.hours { display: flex; flex-direction: column; gap: 6px; margin-top: 24px; }
-.hours > h3 { margin-bottom: 8px; }
-.hours-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 0; margin: 0 0 4px; font-size: 0.8rem; color: var(--muted); }
-.hours-legend li { display: inline-flex; align-items: center; gap: 6px; }
-.hours-legend i { width: 12px; height: 12px; border-radius: 3px; display: block; }
-.key-booked, .hours-booked { background: var(--accent); }
-.key-open-play, .hours-open-play { background: var(--open-play); }
-.key-free { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--border-strong); }
-.hours-head { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; padding: 10px 0 2px; }
-.hours-head h4 { margin: 0; font-family: var(--serif); font-size: 1rem; font-weight: 600; }
-.booked-list { list-style: none; margin: 0; padding: 0; }
-.booked-row {
-  display: grid; grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr) 17.5em; align-items: center; gap: 4px 14px;
-  margin: 0; padding: 8px 0; border-top: 1px solid var(--border); font-size: 0.875rem;
-}
-.hours-total { border-top: 2px solid var(--text); font-weight: 700; }
-.hours-name { min-width: 0; overflow-wrap: anywhere; }
-.hours-figures { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
-.hours-head .hours-figures { font-size: 0.875rem; }
-.hours-total .hours-figures { color: var(--text); }
-.hours-bar {
-  display: flex; height: 12px; border-radius: 999px; overflow: hidden;
-  background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--border-strong);
-}
-@media (max-width: 640px) {
-  /* Stacked: the name, its figures, then the bar across the full width. */
-  .booked-row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
-  .booked-row .hours-figures { text-align: left; }
-  .booked-row .hours-bar { grid-row: 3; margin-top: 4px; }
-}
+/* T40.6: booked hours by day and time (a table whose cells are shaded by data-level, the number always printed) and
+   courts ranked by occupancy (replaces T11.5's split bars). */
+.heatmap { border-collapse: separate; border-spacing: 2px; font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.heatmap th { font-weight: 600; color: var(--muted); white-space: nowrap; padding: 2px 4px; }
+.heatmap tbody th { text-align: left; }
+.heatmap td { min-width: 3.2em; padding: 4px; text-align: center; border-radius: 4px; white-space: nowrap; color: var(--text); }
+.heatmap td[data-level='0'] { background: transparent; color: var(--muted); }
+.heatmap td.heat-closed[data-level='0'] { background: repeating-linear-gradient(135deg, transparent 0 4px, var(--slot-closed-stripe) 4px 5px); }
+.heatmap td[data-level='1'] { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.heatmap td[data-level='2'] { background: color-mix(in srgb, var(--accent) 24%, var(--surface)); }
+.heatmap td[data-level='3'] { background: color-mix(in srgb, var(--accent) 36%, var(--surface)); }
+.heatmap td[data-level='4'] { background: var(--accent); color: var(--surface); font-weight: 700; }
+.heatmap-scroll { padding: 4px; }
+.heatmap-notes { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.rank-occupancy { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.rank-bar { display: block; width: 64px; height: 8px; border-radius: 4px; background: var(--accent-soft); overflow: hidden; }
+.rank-table tfoot th, .rank-table tfoot td { border-top: 2px solid var(--text); border-bottom: 0; }
 .admin-login-logo { margin-bottom: 16px; }
 
 /* Bookings search (T11.5b). */

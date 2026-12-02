@@ -4,7 +4,10 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Json } from '../../lib/database.types'
-import { fetchBookingsForExport, fetchEarnings, fetchPaymentsForExport, type ExportBooking } from './api'
+import {
+  fetchBookingsForExport, fetchBookingsInRange, fetchEarnings, fetchPaymentsForExport, fetchSchedule, type ExportBooking, type RangeBooking,
+  type ScheduleData,
+} from './api'
 import { fetchPlatformFee } from '../booking/api'
 import { downloadCsv } from './csv'
 import { EarningsSection } from './EarningsSection'
@@ -14,6 +17,8 @@ vi.mock('./api', async (importOriginal) => ({
   fetchEarnings: vi.fn(),
   fetchBookingsForExport: vi.fn(),
   fetchPaymentsForExport: vi.fn(),
+  fetchBookingsInRange: vi.fn(),
+  fetchSchedule: vi.fn(),
 }))
 // The fee note reads the current fee (T11.14).
 vi.mock('../booking/api', async (importOriginal) => ({ ...(await importOriginal<object>()), fetchPlatformFee: vi.fn() }))
@@ -44,6 +49,14 @@ const result = (patch: Record<string, Json> = {}): Json => ({
   },
   ...patch,
 })
+
+const EMPTY_SCHEDULE: ScheduleData = { venue_id: 'v', schedule_revision: 1, venue_periods: [], courts: [] }
+
+// T40.6: today's bookings by court (A: 350 + 350, B: 500, all confirmed; a cancelled one on A is ignored).
+const at = (hour: number) => `2026-10-25T${String(hour).padStart(2, '0')}:00:00.000Z`
+const booking = (court_id: string, hour: number, total_amount: number, status: RangeBooking['status'] = 'confirmed'): RangeBooking =>
+  ({ court_id, slot_start: at(hour), slot_end: at(hour + 1), status, total_amount })
+const TODAYS_BOOKINGS: RangeBooking[] = [booking('A', 1, 350), booking('A', 2, 350), booking('B', 3, 500), booking('A', 4, 999, 'cancelled')]
 
 const ZERO_SPLIT = { total_revenue: 0, plotline_fees: 0, owner_earnings: 0, previous: { total_revenue: 0, plotline_fees: 0, owner_earnings: 0 } }
 
@@ -81,6 +94,8 @@ function renderSection() {
 describe('EarningsSection', () => {
   beforeEach(() => {
     vi.mocked(fetchEarnings).mockReset().mockResolvedValue(result())
+    vi.mocked(fetchBookingsInRange).mockReset().mockResolvedValue(TODAYS_BOOKINGS)
+    vi.mocked(fetchSchedule).mockReset().mockResolvedValue(EMPTY_SCHEDULE)
     vi.mocked(fetchPlatformFee).mockReset().mockResolvedValue(10)
   })
 
@@ -100,36 +115,35 @@ describe('EarningsSection', () => {
     expect(methods.map((li) => li.textContent)).toEqual(['Cash (2)₱1,000', 'PayMongo (1)₱500'])
     expect(screen.getByText('confirmed bookings not played yet, worth ₱1,300.')).toBeInTheDocument()
 
-    // Booked hours as split bars (T11.5): a row per court, each with its figures as text and a bar of its open hours.
-    const hours = within(screen.getByRole('region', { name: 'Booked hours' }))
-    const badminton = within(hours.getByRole('list', { name: 'Badminton courts' })).getAllByRole('listitem')
-    expect(badminton.map((li) => li.textContent)).toEqual(['Badminton 14 h booked · 25% · 2 h open play'])
-    expect(within(badminton[0]).getByRole('img', { name: 'Out of 16 h open' })).toBeInTheDocument()
-    // 3 sold of 2 bookable hours (a booking under a blackout) is capped at 100%; the bar is full.
-    const tennis = within(hours.getByRole('list', { name: 'Tennis courts' })).getByRole('listitem')
-    expect(tennis).toHaveTextContent('Tennis Court3 h booked · 100% · 0 h open play')
-    expect(within(tennis).getByRole('img', { name: 'Out of 2 h open' }).querySelector('.hours-booked')).toHaveStyle({ width: '100%' })
-    // Sport headings carry their totals when there are several sports, then all courts.
-    expect(hours.getByRole('heading', { name: 'Badminton' }).parentElement).toHaveTextContent('Badminton4 h booked · 25% · 2 h open play')
-    expect(hours.getByText('All courts').parentElement).toHaveTextContent('All courts7 h booked · 39% · 2 h open play')
+    // T40.6: courts ranked replaces the split bars (T11.5): Tennis Court (100%, capped) before Badminton 1 (25%).
+    expect(fetchBookingsInRange).toHaveBeenCalledWith('2026-10-24T16:00:00.000Z', '2026-10-25T16:00:00.000Z')
+    const ranked = await screen.findByRole('table', { name: 'Courts ranked by occupancy' })
+    expect(within(ranked).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(
+      ['Court', 'Sport', 'Occupancy', 'Booked', 'Open play', 'Court revenue'])
+    const rows = within(ranked).getAllByRole('row').slice(1).map((r) => r.textContent)
+    expect(rows).toEqual([
+      'Tennis CourtTennis100%3 h0 h₱500',
+      'Badminton 1Badminton25%4 h2 h₱700',
+      'All courts39%7 h2 h₱1,200',
+    ])
+    // Today is one day: no heatmap.
+    expect(screen.queryByRole('table', { name: 'Booked hours by day and time' })).toBeNull()
     // One day: no chart.
     expect(screen.queryByRole('table', { name: 'Collected per day', hidden: true })).toBeNull()
     expect(screen.queryByRole('group', { name: 'Collected per day chart' })).toBeNull()
   })
 
-  it('with one sport, its heading carries no totals (the all-courts row has them)', async () => {
+  it('with one court, the ranking has that court and an All courts row with the same figures', async () => {
     vi.mocked(fetchEarnings).mockResolvedValue(result({
       courts: [{ court_id: 'A', name: 'Badminton 1', sport: 'badminton', open_hours: 10, blackout_hours: 0, sold_hours: 5, open_play_hours: 0 }],
       sports: [{ sport: 'badminton', open_hours: 10, blackout_hours: 0, sold_hours: 5, open_play_hours: 0 }],
     }))
     renderSection()
-    const hours = within(await screen.findByRole('region', { name: 'Booked hours' }))
-    expect(hours.getByRole('heading', { name: 'Badminton' }).parentElement).toHaveTextContent(/^Badminton$/)
-    expect(hours.getByText('All courts').parentElement).toHaveTextContent('All courts5 h booked · 50% · 0 h open play')
-    // No open play: only the booked part of the bar is drawn.
-    const bar = hours.getAllByRole('img', { name: 'Out of 10 h open' })[0]
-    expect(bar.querySelector('.hours-booked')).toHaveStyle({ width: '50%' })
-    expect(bar.querySelector('.hours-open-play')).toHaveStyle({ width: '0%' })
+    const ranked = await screen.findByRole('table', { name: 'Courts ranked by occupancy' })
+    const rows = within(ranked).getAllByRole('row').slice(1)
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toHaveTextContent(/^Badminton 1Badminton50%5 h0 h₱700$/)
+    expect(rows[1]).toHaveTextContent(/^All courts50%5 h0 h₱700$/)
   })
 
   it('switches to this week (Monday to Sunday) and lists each day in the table', async () => {

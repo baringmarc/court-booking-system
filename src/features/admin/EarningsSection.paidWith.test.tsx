@@ -3,16 +3,20 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchPlatformFee } from '../booking/api'
-import { fetchEarnings } from './api'
+import { fetchBookingsInRange, fetchEarnings, fetchSchedule, type ScheduleData } from './api'
 import { EarningsSection } from './EarningsSection'
 
-vi.mock('./api', async (importOriginal) => ({ ...(await importOriginal<object>()), fetchEarnings: vi.fn() }))
+vi.mock('./api', async (importOriginal) => ({ ...(await importOriginal<object>()), fetchEarnings: vi.fn(), fetchBookingsInRange: vi.fn(), fetchSchedule: vi.fn() }))
 vi.mock('../booking/api', async (importOriginal) => ({ ...(await importOriginal<object>()), fetchPlatformFee: vi.fn() }))
 
 const TODAY = '2026-10-25'
 const hours = { open_hours: 16, blackout_hours: 0, sold_hours: 1, open_play_hours: 0 }
 
+const EMPTY_SCHEDULE: ScheduleData = { venue_id: 'v', schedule_revision: 1, venue_periods: [], courts: [] }
+
 beforeEach(() => {
+  vi.mocked(fetchBookingsInRange).mockReset().mockResolvedValue([])
+  vi.mocked(fetchSchedule).mockReset().mockResolvedValue(EMPTY_SCHEDULE)
   vi.mocked(fetchPlatformFee).mockReset().mockResolvedValue(0)
   vi.mocked(fetchEarnings).mockReset().mockResolvedValue({
     from: TODAY, to: TODAY, timezone: 'Asia/Manila',

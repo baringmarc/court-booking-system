@@ -7,15 +7,16 @@ import { formatMoney } from '../../lib/format'
 import { errorMessage } from '../../lib/errors'
 import { addDays, formatDateLabel, zonedLocalToISO } from '../../lib/time'
 import { METHOD_LABELS } from '../booking/proofInput'
-import { SPORT_LABELS } from '../catalog/api'
 import {
-  averagePerDay, barShares, changeText, formatHours, formatShare, hourBar, occupancy, periodRange, previousLabel,
-  rangeDays, rangeProblem, revenueChartPoints, type DateRange, type Earnings, type HourTotals, type Period,
+  averagePerDay, barShares, bookedHourBuckets, changeText, formatHours, openHourCells, periodRange, previousLabel,
+  rangeDays, rangeProblem, rankCourts, revenueChartPoints, unsoldHours, type DateRange, type Earnings, type Period,
 } from './earnings'
 import { RevenueChart } from './RevenueChart'
+import { BookedHoursHeatmap } from './BookedHoursHeatmap'
+import { CourtsRanked } from './CourtsRanked'
 import { bookingsCsv, downloadCsv, paymentsCsv } from './csv'
 import { DEFAULT_FILTERS, filtersToParams } from './bookingFilters'
-import { useEarnings, useExportRows } from './hooks'
+import { useBookingsInRange, useEarnings, useExportRows, useSchedule } from './hooks'
 import { usePlatformFee } from '../booking/hooks'
 
 const PERIODS: { value: Period; label: string }[] = [
@@ -76,8 +77,7 @@ export function EarningsSection({ today, timeZone, currency }: Props) {
       ) : earnings.isError ? (
         <ErrorMessage error={earnings.error} onRetry={() => earnings.refetch()} />
       ) : (
-        <EarningsBody earnings={earnings.data} period={period} days={rangeDays(range)} currency={currency}
-          timeZone={timeZone} />
+        <EarningsBody earnings={earnings.data} period={period} range={range} currency={currency} timeZone={timeZone} />
       )}
       {!problem && <CsvExport range={range} timeZone={timeZone} currency={currency} />}
     </section>
@@ -87,9 +87,10 @@ export function EarningsSection({ today, timeZone, currency }: Props) {
 /** The bookings that owe a refund (T30.6), as Needs attention links them (T40.3). */
 const REFUNDS_OWED_LINK = `/admin/bookings?${filtersToParams({ ...DEFAULT_FILTERS, status: 'all', refund: 'owed' })}`
 
-type BodyProps = { earnings: Earnings; period: Period; days: number; currency: string; timeZone: string }
+type BodyProps = { earnings: Earnings; period: Period; range: DateRange; currency: string; timeZone: string }
 
-function EarningsBody({ earnings, period, days, currency, timeZone }: BodyProps) {
+function EarningsBody({ earnings, period, range, currency, timeZone }: BodyProps) {
+  const days = rangeDays(range)
   const { collected, previous, refundsDue, refunded, net, comingUp, split } = earnings
   const before = previousLabel(period, days)
   const money = (n: number) => formatMoney(n, currency)
@@ -194,7 +195,7 @@ function EarningsBody({ earnings, period, days, currency, timeZone }: BodyProps)
       )}
       <p className="small">{`Booked again with Same time next week: ${earnings.rebooked.count}`}</p>
 
-      <HoursTable earnings={earnings} />
+      <BookedHours earnings={earnings} range={range} chart={chart} money={money} timeZone={timeZone} />
     </>
   )
 }
@@ -232,77 +233,39 @@ function RevenueSplitList({ split, before, money }: { split: Earnings['split']; 
   )
 }
 
+/** The period's bounds as instants: venue midnight of `from` to venue midnight after `to` (as the CSV export reads). */
+function rangeBounds(range: DateRange, timeZone: string) {
+  return {
+    startIso: zonedLocalToISO(`${range.from}T00:00`, timeZone),
+    endIso: zonedLocalToISO(`${addDays(range.to, 1)}T00:00`, timeZone),
+  }
+}
+
+type BookedHoursProps = { earnings: Earnings; range: DateRange; chart: boolean; money: (n: number) => string; timeZone: string }
+
 /**
- * Booked hours (T11.5, the user's "split bars"): a row per court, grouped by sport, then all courts. Each row has a bar
- * of its bookable hours split into booked, open play and free, and the same numbers as text, so nothing relies on
- * the bar or its colors.
+ * T40.6: booked hours by day and time (periods over one day) and courts ranked (every period), from the light read of
+ * the period's bookings; the heatmap's open hours come from the weekly hours. Each loads and fails on its own.
  */
-function HoursTable({ earnings }: { earnings: Earnings }) {
-  const titleId = useId()
-  const total: HourTotals = earnings.courts.reduce(
-    (t, c) => ({
-      openHours: t.openHours + c.openHours, blackoutHours: t.blackoutHours + c.blackoutHours,
-      soldHours: t.soldHours + c.soldHours, openPlayHours: t.openPlayHours + c.openPlayHours,
-    }),
-    { openHours: 0, blackoutHours: 0, soldHours: 0, openPlayHours: 0 },
-  )
-  if (earnings.courts.length === 0) return <p className="muted">No active courts.</p>
-  const several = earnings.sports.length > 1
+function BookedHours({ earnings, range, chart, money, timeZone }: BookedHoursProps) {
+  const { startIso, endIso } = rangeBounds(range, timeZone)
+  const bookings = useBookingsInRange(startIso, endIso)
+  const schedule = useSchedule()
+  const courtIds = earnings.courts.map((c) => c.courtId)
+
+  const pending = (q: { isPending: boolean; isError: boolean; error: unknown; refetch: () => unknown }) =>
+    q.isPending ? <PageLoader /> : q.isError ? <ErrorMessage error={q.error} onRetry={() => q.refetch()} /> : null
 
   return (
-    <section className="hours" aria-labelledby={titleId}>
-      <h3 id={titleId}>Booked hours</h3>
-      <ul className="hours-legend" aria-hidden="true">
-        <li><i className="key-booked" />Booked</li>
-        <li><i className="key-open-play" />Open play</li>
-        <li><i className="key-free" />Free</li>
-      </ul>
-      {earnings.sports.map((s) => {
-        const label = SPORT_LABELS[s.sport] ?? s.sport
-        return (
-          <div key={s.sport} className="hours-group">
-            <div className="hours-head">
-              <h4>{label}</h4>
-              {several && <span className="hours-figures">{figures(s)}</span>}
-            </div>
-            <ul className="booked-list" aria-label={`${label} courts`}>
-              {earnings.courts.filter((c) => c.sport === s.sport).map((c) => (
-                <li key={c.courtId} className="booked-row">
-                  <span className="hours-name">{c.name}</span>
-                  <HoursBar hours={c} />
-                  <span className="hours-figures">{figures(c)}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )
-      })}
-      <p className="booked-row hours-total">
-        <span className="hours-name">All courts</span>
-        <HoursBar hours={total} />
-        <span className="hours-figures">{figures(total)}</span>
-      </p>
-      <p className="muted small">
-        Each bar is a court's open hours, minus closures. Occupancy is the booked share of those hours. Open play is shown apart and isn't counted as booked. Only courts open for booking now are counted.
-      </p>
-    </section>
-  )
-}
-
-/** "52 h booked · 62% · 8 h open play". */
-function figures(h: HourTotals) {
-  return `${formatHours(h.soldHours)} booked · ${formatShare(occupancy(h))} · ${formatHours(h.openPlayHours)} open play`
-}
-
-function HoursBar({ hours }: { hours: HourTotals }) {
-  const bar = hourBar(hours)
-  const pct = (share: number) => `${Math.round(share * 1000) / 10}%`
-  return (
-    <span className="hours-bar" role="img"
-      aria-label={bar ? `Out of ${formatHours(bar.bookable)} open` : 'No open hours'}>
-      {bar && <span className="hours-booked" style={{ width: pct(bar.booked) }} />}
-      {bar && <span className="hours-open-play" style={{ width: pct(bar.openPlay) }} />}
-    </span>
+    <>
+      {chart && (pending(bookings) ?? pending(schedule) ?? (bookings.data && schedule.data && (
+        <BookedHoursHeatmap
+          booked={bookedHourBuckets(bookings.data.filter((b) => courtIds.includes(b.court_id)), timeZone)}
+          open={openHourCells(schedule.data, courtIds, range)}
+          unsold={unsoldHours(earnings.courts)} />
+      )))}
+      {pending(bookings) ?? (bookings.data && <CourtsRanked courts={rankCourts(earnings.courts, bookings.data)} money={money} />)}
+    </>
   )
 }
 
@@ -355,8 +318,7 @@ function DailyChart({ earnings, money, timeZone }: { earnings: Earnings; money: 
 function CsvExport({ range, timeZone, currency }: { range: DateRange; timeZone: string; currency: string }) {
   const [includeContact, setIncludeContact] = useState(false)
   const exportRows = useExportRows()
-  const startIso = zonedLocalToISO(`${range.from}T00:00`, timeZone)
-  const endIso = zonedLocalToISO(`${addDays(range.to, 1)}T00:00`, timeZone)
+  const { startIso, endIso } = rangeBounds(range, timeZone)
   const busy = exportRows.isPending ? exportRows.variables?.kind : null
 
   function run(kind: 'bookings' | 'payments') {

@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Json } from '../../lib/database.types'
 import { addDays } from '../../lib/time'
-import { fetchEarnings } from './api'
+import { fetchBookingsInRange, fetchEarnings, fetchSchedule, type ScheduleData } from './api'
 import { fetchPlatformFee } from '../booking/api'
 import { EarningsSection } from './EarningsSection'
 
@@ -14,6 +14,8 @@ vi.mock('./api', async (importOriginal) => ({
   fetchEarnings: vi.fn(),
   fetchBookingsForExport: vi.fn(),
   fetchPaymentsForExport: vi.fn(),
+  fetchBookingsInRange: vi.fn(),
+  fetchSchedule: vi.fn(),
 }))
 vi.mock('../booking/api', async (importOriginal) => ({ ...(await importOriginal<object>()), fetchPlatformFee: vi.fn() }))
 
@@ -62,6 +64,8 @@ function serve(answers: Record<string, () => Json | Promise<Json>>) {
   })
 }
 
+const EMPTY_SCHEDULE: ScheduleData = { venue_id: 'v', schedule_revision: 1, venue_periods: [], courts: [] }
+
 beforeAll(async () => {
   await import('../../components/Calendar')
 })
@@ -78,6 +82,8 @@ const headers = (table: HTMLElement) => within(table).getAllByRole('columnheader
 describe('EarningsSection revenue chart (T40.5)', () => {
   beforeEach(() => {
     vi.mocked(fetchEarnings).mockReset()
+    vi.mocked(fetchBookingsInRange).mockReset().mockResolvedValue([])
+    vi.mocked(fetchSchedule).mockReset().mockResolvedValue(EMPTY_SCHEDULE)
     vi.mocked(fetchPlatformFee).mockReset().mockResolvedValue(10)
   })
 

@@ -2,6 +2,8 @@
 import type { Enums, Json } from '../../lib/database.types'
 import { addDays } from '../../lib/time'
 import { dowOf } from '../catalog/hours'
+import { DISPLAY_DAY_ORDER } from '../../lib/format'
+import type { RangeBooking, ScheduleData, SchedulePeriod } from './api'
 
 export type Period = 'today' | 'week' | 'month' | 'custom'
 export type DateRange = { from: string; to: string }
@@ -212,4 +214,114 @@ export function chartMax(points: ChartPoint[]) {
 /** T40.5: collected ÷ days, to the centavo; 0 for an empty range. */
 export function averagePerDay(total: number, days: number) {
   return days < 1 ? 0 : Math.round((total / days) * 100) / 100
+}
+
+// --- T40.6: booked hours by day and time, and courts ranked -----------------------------------------------------
+
+/** A 7 × 24 grid, `[dayOfWeek 0 = Sunday][hour 0–23]`. */
+const grid = <T,>(fill: T): T[][] => Array.from({ length: 7 }, () => Array.from({ length: 24 }, () => fill))
+
+const WEEKDAYS: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }
+const partsFormatters = new Map<string, Intl.DateTimeFormat>()
+
+/** Day of week, hour and minute of an instant in `timeZone` (one cached formatter per zone). */
+function localParts(ms: number, timeZone: string) {
+  let f = partsFormatters.get(timeZone)
+  if (!f) {
+    f = new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    partsFormatters.set(timeZone, f)
+  }
+  const parts = f.formatToParts(new Date(ms))
+  const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? ''
+  return { day: WEEKDAYS[get('weekday')] ?? 0, hour: Number(get('hour')) % 24, minute: Number(get('minute')) }
+}
+
+/**
+ * Booked court-hours per day of week and hour in the venue's time zone (by calendar day, so an hour after midnight
+ * lands on the next day's row). Counts `confirmed` bookings only, as get_earnings' sold hours do; a part hour counts
+ * as its fraction.
+ */
+export function bookedHourBuckets(bookings: RangeBooking[], timeZone: string): number[][] {
+  const cells = grid(0)
+  for (const b of bookings) {
+    if (b.status !== 'confirmed') continue
+    const end = Date.parse(b.slot_end)
+    let t = Date.parse(b.slot_start)
+    while (t < end) {
+      const { day, hour, minute } = localParts(t, timeZone)
+      const sec = new Date(t).getUTCSeconds() * 1000 + new Date(t).getUTCMilliseconds()
+      const next = Math.min(end, t + (60 - minute) * 60_000 - sec)
+      cells[day][hour] += (next - t) / 3_600_000
+      t = next
+    }
+  }
+  return cells.map((row) => row.map((h) => Math.round(h * 100) / 100))
+}
+
+/**
+ * Hours the venue is open, per day of week and hour: any of `courtIds` open then (a court on `inherit` follows the
+ * venue's hours), on a day of week the range includes. A period past midnight opens the next day's early hours.
+ */
+export function openHourCells(schedule: ScheduleData, courtIds: string[], range: DateRange): boolean[][] {
+  const cells = grid(false)
+  const days = new Set<number>()
+  const count = Math.min(7, rangeDays(range))
+  for (let i = 0; i < count; i++) days.add(dowOf(addDays(range.from, i)))
+  const periods: SchedulePeriod[] = schedule.courts
+    .filter((c) => courtIds.includes(c.court_id))
+    .flatMap((c) => (c.schedule_mode === 'custom' ? c.periods : schedule.venue_periods))
+  for (const p of periods) {
+    for (let h = Math.floor(p.start_minute / 60); h * 60 < p.end_minute; h++) {
+      const day = (p.day_of_week + Math.floor(h / 24)) % 7
+      if (days.has(day)) cells[day][h % 24] = true
+    }
+  }
+  return cells
+}
+
+export type Cell = { day: number; hour: number; hours: number }
+
+/**
+ * The busiest hour (most booked; null when nothing was booked) and the slowest open hour (fewest booked among open
+ * hours; null when none is open). Ties go to the earlier day, Monday first, then the earlier hour.
+ */
+export function busiestAndSlowest(booked: number[][], open: boolean[][]): { busiest: Cell | null; slowest: Cell | null } {
+  let busiest: Cell | null = null
+  let slowest: Cell | null = null
+  for (const day of DISPLAY_DAY_ORDER) {
+    for (let hour = 0; hour < 24; hour++) {
+      const hours = booked[day]?.[hour] ?? 0
+      if (hours > 0 && (!busiest || hours > busiest.hours)) busiest = { day, hour, hours }
+      if (open[day]?.[hour] && (!slowest || hours < slowest.hours)) slowest = { day, hour, hours }
+    }
+  }
+  return { busiest, slowest }
+}
+
+/** Open hours left unsold in the period: open minus closed minus sold, per court, never below zero. */
+export function unsoldHours(courts: Earnings['courts']) {
+  return Math.round(courts.reduce((sum, c) => sum + Math.max(0, c.openHours - c.blackoutHours - c.soldHours), 0) * 100) / 100
+}
+
+export type RankedCourt = Earnings['courts'][number] & { occupancy: number | null; revenue: number }
+
+/**
+ * Courts by occupancy (highest first, a court with no bookable hours last), then booked hours, then name. Revenue is
+ * the court price of each court's `confirmed` bookings in the period (by play date), not money collected.
+ */
+export function rankCourts(courts: Earnings['courts'], bookings: RangeBooking[]): RankedCourt[] {
+  const revenue = new Map<string, number>()
+  for (const b of bookings) {
+    if (b.status === 'confirmed') revenue.set(b.court_id, (revenue.get(b.court_id) ?? 0) + b.total_amount)
+  }
+  return courts
+    .map((c) => ({ ...c, occupancy: occupancy(c), revenue: Math.round((revenue.get(c.courtId) ?? 0) * 100) / 100 }))
+    .sort((a, b) => {
+      if (a.occupancy !== b.occupancy) {
+        if (a.occupancy === null) return 1
+        if (b.occupancy === null) return -1
+        return b.occupancy - a.occupancy
+      }
+      return b.soldHours - a.soldHours || a.name.localeCompare(b.name)
+    })
 }
