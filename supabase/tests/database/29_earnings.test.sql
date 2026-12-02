@@ -39,6 +39,13 @@ create function pg_temp.at(p_offset int, p_time time) returns timestamptz langua
 $$;
 grant execute on function pg_temp.at(int, time) to anon, authenticated;
 
+-- Refunds already owed on the venue before this test's fixtures (refunds_due is venue-wide, with no date range, so a
+-- stray row from a smoke run or other data must not change this test's result; H24).
+create temp table refunds_before as
+select count(*) as n, coalesce(sum(amount), 0) as v
+from public.refunds where venue_id = private.default_venue_id() and status = 'owed';
+grant select on refunds_before to authenticated;
+
 -- What counts as "coming up" before this test's bookings (seeded data may have some).
 create temp table before as
 select (select count(*) from public.bookings where status = 'confirmed' and lower(during) > now()) as n,
@@ -127,7 +134,8 @@ select is(
   (select jsonb_agg(m order by m ->> 'method') from e, jsonb_array_elements(e.j -> 'collected' -> 'by_method') m),
   '[{"count": 1, "amount": 600, "method": "cash", "paid_with": null}, {"count": 1, "amount": 400, "method": "gcash", "paid_with": null}, {"count": 1, "amount": 500, "method": "paymongo", "paid_with": null}]'::jsonb,
   'collected per method (refunds due and rejected proofs left out)');
-select is((select j -> 'refunds_due' from e), '{"count": 1, "total": 300}'::jsonb,
+select is((select j -> 'refunds_due' from e),
+  (select jsonb_build_object('count', n + 1, 'total', v + 300) from refunds_before),
   'refunds due: the rejected PayMongo payment only, not the rejected proof');
 select is(
   (select jsonb_build_object('from', j -> 'previous' -> 'from', 'to', j -> 'previous' -> 'to', 'total', j -> 'previous' -> 'total') from e),
