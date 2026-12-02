@@ -52,11 +52,11 @@ describe('DashboardPage today-first order and links (T27.7)', () => {
     h.walkIns = false
   })
 
-  it('shows proofs, bookings, next booking, courts, then schedule on Today (Earnings moved to Insights, T40.1)', async () => {
+  it('shows proofs, bookings, next booking, then the courts timeline on Today (no separate schedule list, T40.2) (Earnings moved to Insights, T40.1)', async () => {
     await renderDashboard()
     const order = headings()
     expect(order.map((t) => t.replace(/ · .*/, ''))).toEqual([
-      'Proofs to review', "Today's bookings", 'Next booking', 'Refunds owed', "Today's courts", "Today's schedule",
+      'Proofs to review', "Today's bookings", 'Next booking', 'Refunds owed', "Today's courts",
     ])
   })
 
@@ -65,7 +65,7 @@ describe('DashboardPage today-first order and links (T27.7)', () => {
     await renderDashboard()
     await screen.findByRole('heading', { name: 'Walk-in booking' })
     expect(headings().map((t) => t.replace(/ · .*/, ''))).toEqual([
-      'Proofs to review', "Today's bookings", 'Next booking', 'Refunds owed', 'Walk-in booking', "Today's courts", "Today's schedule",
+      'Proofs to review', "Today's bookings", 'Next booking', 'Refunds owed', 'Walk-in booking', "Today's courts",
     ])
   })
 

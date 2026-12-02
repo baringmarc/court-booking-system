@@ -1,6 +1,7 @@
 // Pure logic for the admin dashboard and walk-in form.
 import type { Slot } from '../booking/selection'
 import { hourOnDate, spansLabel } from '../catalog/hours'
+import type { DisplayStatus } from '../booking/status'
 
 /**
  * One operating day's bookings from the calendar-date lists fetched for it (T9.10): each booking once (one that
@@ -60,4 +61,63 @@ export function nextBooking<T extends { slot_start: string; slot_end: string }>(
   return [...bookings]
     .sort((a, b) => Date.parse(a.slot_start) - Date.parse(b.slot_start))
     .find((b) => Date.parse(b.slot_end) > now.getTime()) ?? null
+}
+
+// T40.2: Today's courts as a timeline. Blocks are placed by time as a percent of the day's span.
+
+export type TimelineState = 'paid' | 'waiting' | 'proof' | 'open_play' | 'closed'
+
+/** Every block says its state in words too, never by colour alone. */
+export const TIMELINE_STATE_LABELS: Record<TimelineState, string> = {
+  paid: 'Paid',
+  waiting: 'Waiting for payment',
+  proof: 'Proof to review',
+  open_play: 'Open play',
+  closed: 'Closed',
+}
+
+/** A booking's block state; null for one that isn't active (expired, rejected, cancelled), which gets no block. */
+export function bookingTimelineState(status: DisplayStatus): TimelineState | null {
+  switch (status) {
+    case 'confirmed':
+    case 'completed': return 'paid'
+    case 'pending_payment': return 'waiting'
+    case 'payment_submitted': return 'proof'
+    default: return null
+  }
+}
+
+export type TimelineSpan = { start: string; end: string }
+
+/** The timeline's span: the earliest start to the latest end of the day's slots and bookings (a break stays a gap). */
+export function timelineDay(slots: { slot_start: string; slot_end: string }[], bookings: { slot_start: string; slot_end: string }[]): TimelineSpan | null {
+  const all = [...slots, ...bookings]
+  if (all.length === 0) return null
+  const start = Math.min(...all.map((s) => Date.parse(s.slot_start)))
+  const end = Math.max(...all.map((s) => Date.parse(s.slot_end)))
+  return { start: new Date(start).toISOString(), end: new Date(end).toISOString() }
+}
+
+/** Each whole hour from the day's start, up to but not including its end. */
+export function timelineHourStarts(day: TimelineSpan): string[] {
+  const hours: string[] = []
+  for (let t = Date.parse(day.start); t < Date.parse(day.end); t += 3_600_000) hours.push(new Date(t).toISOString())
+  return hours
+}
+
+/** A block's top and height as a percent of the day, clamped to it. */
+export function blockPosition(block: TimelineSpan, day: TimelineSpan): { top: number; height: number } {
+  const from = Date.parse(day.start)
+  const length = Date.parse(day.end) - from
+  const start = Math.max(Date.parse(block.start), from)
+  const end = Math.min(Date.parse(block.end), from + length)
+  return { top: ((start - from) / length) * 100, height: (Math.max(end - start, 0) / length) * 100 }
+}
+
+/** The now line's position as a percent of the day; null before it opens and once it has closed. */
+export function nowLinePosition(now: Date, day: TimelineSpan): number | null {
+  const from = Date.parse(day.start)
+  const to = Date.parse(day.end)
+  const t = now.getTime()
+  return t < from || t >= to ? null : ((t - from) / (to - from)) * 100
 }

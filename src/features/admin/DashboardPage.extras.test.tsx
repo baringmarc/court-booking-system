@@ -1,11 +1,11 @@
-// T37.5: the dashboard's "Today's schedule" row shows a muted second line for a booking with extras: "Extras: Paddle × 2,
-// Balls × 1" (name × quantity joined by ", "); for a group's lead (group_lead_id === id) "For the checkout: Paddle × 2"
-// instead; rows without extras and the other courts of a group show nothing. 10:30 in Manila on Monday 2030-01-07.
-import { render, screen, within } from '@testing-library/react'
+// T37.5 / T40.2: the extras line ("Extras: Paddle × 2, Balls × 1", "For the checkout: …" on a group lead) now lives in
+// DayView (see DayView.test.tsx). The dashboard hands DayView the day's bookings with their extras fields intact,
+// passes `now`, and no longer has a "Today's schedule" section. 10:30 in Manila on Monday 2030-01-07.
+import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const h = vi.hoisted(() => ({ bookings: [] as unknown[] }))
+const h = vi.hoisted(() => ({ bookings: [] as unknown[], dayView: undefined as undefined | { bookings: Record<string, unknown>[]; now?: Date } }))
 const query = (data: unknown) => ({ data, isPending: false, isError: false, error: null, refetch: vi.fn() })
 
 vi.mock('../venue/useVenue', () => ({ useVenue: () => ({ id: 'venue-a', slug: 'a-venue', status: 'active' }) }))
@@ -23,7 +23,9 @@ vi.mock('../booking/hooks', () => ({ useAvailability: () => query([]) }))
 vi.mock('../openPlay/hooks', () => ({ useUpcomingOpenPlay: () => query([]) }))
 vi.mock('../booking/useNow', () => ({ useNow: () => new Date('2030-01-07T02:30:00.000Z') }))
 vi.mock('./EarningsSection', () => ({ EarningsSection: () => null }))
-vi.mock('./DayView', () => ({ DayView: () => <p>day view</p> }))
+vi.mock('./DayView', () => ({
+  DayView: (props: { bookings: Record<string, unknown>[]; now?: Date }) => { h.dayView = props; return <p>day view</p> },
+}))
 
 const at = (hour: number) => new Date(Date.UTC(2030, 0, 7, hour - 8)).toISOString()
 const dayPeriod = { court_id: 'c1', operating_date: '2030-01-07', period_start: at(6), period_end: at(22) }
@@ -34,56 +36,39 @@ const booking = (id: string, from: number, to: number, overrides: Record<string,
   status: 'confirmed', expires_at: null, source: 'online', extras_amount: 0, extras: [], ...overrides,
 })
 
-async function renderSchedule() {
+async function renderDashboard() {
   const { DashboardPage } = await import('./DashboardPage')
   render(<MemoryRouter><DashboardPage /></MemoryRouter>)
   await screen.findByRole('heading', { name: 'Proofs to review' })
-  return within(screen.getByRole('heading', { name: /^Today's schedule/ }).closest('section')!)
+  await screen.findByText('day view')
 }
-const rowOf = (schedule: { getAllByRole: (role: string) => HTMLElement[] }, ref: string) =>
-  schedule.getAllByRole('listitem').find((li: HTMLElement) => li.textContent?.includes(ref))!
 
-describe('DashboardPage: extras in Today’s schedule', () => {
-  beforeEach(() => { h.bookings = [] })
+describe('DashboardPage: extras reach the courts timeline', () => {
+  beforeEach(() => { h.bookings = []; h.dayView = undefined })
 
-  it('shows "Extras: Paddle × 2, Balls × 1" on a booking with extras', async () => {
-    h.bookings = [booking('SOLO01', 14, 15, { extras_amount: 180, extras: [PADDLE, BALLS] })]
-    const schedule = await renderSchedule()
-    expect(within(rowOf(schedule, 'CB-SOLO01')).getByText('Extras: Paddle × 2, Balls × 1')).toBeInTheDocument()
-  })
-
-  it('keeps the booker line as it was', async () => {
-    h.bookings = [booking('SOLO01', 14, 15, { extras_amount: 180, extras: [PADDLE, BALLS] })]
-    const schedule = await renderSchedule()
-    expect(within(rowOf(schedule, 'CB-SOLO01')).getByText('Guest SOLO01 · CB-SOLO01')).toBeInTheDocument()
-  })
-
-  it('shows nothing about extras on a row without extras (empty, or no fields)', async () => {
+  it('passes DayView the day\'s bookings with their extras and group fields', async () => {
     h.bookings = [
-      booking('PLAIN1', 14, 15),
-      booking('OLD002', 16, 17, { extras_amount: undefined, extras: undefined }),
-      booking('SOLO03', 18, 19, { extras_amount: 100, extras: [PADDLE] }),
+      booking('SOLO01', 14, 15, { extras_amount: 180, extras: [PADDLE, BALLS] }),
+      booking('LEAD01', 16, 17, { booking_group_id: 'g1', group_lead_id: 'LEAD01', extras_amount: 100, extras: [PADDLE] }),
     ]
-    const schedule = await renderSchedule()
-    expect(within(rowOf(schedule, 'CB-PLAIN1')).queryByText(/Extras|checkout/)).not.toBeInTheDocument()
-    expect(within(rowOf(schedule, 'CB-OLD002')).queryByText(/Extras|checkout/)).not.toBeInTheDocument()
-    expect(within(rowOf(schedule, 'CB-SOLO03')).getByText('Extras: Paddle × 2')).toBeInTheDocument()
+    await renderDashboard()
+    const rows = h.dayView!.bookings
+    expect(rows.map((b) => b.id).sort()).toEqual(['LEAD01', 'SOLO01'])
+    expect(rows.find((b) => b.id === 'SOLO01')).toMatchObject({ reference_code: 'CB-SOLO01', extras: [PADDLE, BALLS] })
+    expect(rows.find((b) => b.id === 'LEAD01')).toMatchObject({ booking_group_id: 'g1', group_lead_id: 'LEAD01', extras: [PADDLE], status: 'confirmed', source: 'online' })
   })
 
-  it('reads "For the checkout: Paddle × 2" on a group’s lead, and nothing on its other courts', async () => {
-    h.bookings = [
-      booking('LEAD01', 14, 15, { booking_group_id: 'g1', group_lead_id: 'LEAD01', extras_amount: 100, extras: [PADDLE] }),
-      booking('PART02', 16, 17, { booking_group_id: 'g1', group_lead_id: 'LEAD01', extras_amount: 0, extras: [] }),
-    ]
-    const schedule = await renderSchedule()
-    expect(within(rowOf(schedule, 'CB-LEAD01')).getByText('For the checkout: Paddle × 2')).toBeInTheDocument()
-    expect(within(rowOf(schedule, 'CB-LEAD01')).queryByText(/^Extras:/)).not.toBeInTheDocument()
-    expect(within(rowOf(schedule, 'CB-PART02')).queryByText(/Extras|checkout/)).not.toBeInTheDocument()
+  it('passes DayView the current time as now (10:30 in Manila)', async () => {
+    h.bookings = [booking('SOLO01', 14, 15)]
+    await renderDashboard()
+    expect(h.dayView!.now).toEqual(new Date('2030-01-07T02:30:00.000Z'))
   })
 
-  it('lists every extra of a group’s lead, joined by ", "', async () => {
-    h.bookings = [booking('LEAD01', 14, 15, { booking_group_id: 'g1', group_lead_id: 'LEAD01', extras_amount: 180, extras: [PADDLE, BALLS] })]
-    const schedule = await renderSchedule()
-    expect(within(rowOf(schedule, 'CB-LEAD01')).getByText('For the checkout: Paddle × 2, Balls × 1')).toBeInTheDocument()
+  it('has no "Today\'s schedule" section and no extras lines of its own', async () => {
+    h.bookings = [booking('SOLO01', 14, 15, { extras_amount: 180, extras: [PADDLE, BALLS] })]
+    await renderDashboard()
+    expect(screen.queryByRole('heading', { name: /Today's schedule/ })).not.toBeInTheDocument()
+    expect(screen.queryByText(/Extras:/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('listitem')).not.toBeInTheDocument()
   })
 })

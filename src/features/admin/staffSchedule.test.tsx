@@ -25,7 +25,7 @@ describe('staff scheduling across effective periods', () => {
   it('keeps a protected booking visible when no current availability covers its time', () => {
     render(<MemoryRouter><DayView date="2030-01-07" courts={[{ id: 'A', name: 'Court A' }]} slots={[first]}
       bookings={[{ id: 'b1', reference_code: 'CB-PROTECT', court_name: 'Court A', slot_start: second.slot_start,
-        slot_end: second.slot_end, guest_name: 'Protected Guest' }]} timeZone="Asia/Manila" /></MemoryRouter>)
+        slot_end: second.slot_end, guest_name: 'Protected Guest', status: 'confirmed', source: 'online' }]} timeZone="Asia/Manila" /></MemoryRouter>)
     expect(screen.getByRole('link', { name: 'CB-PROTECT' })).toBeInTheDocument()
     expect(screen.getByText('Protected Guest')).toBeInTheDocument()
   })

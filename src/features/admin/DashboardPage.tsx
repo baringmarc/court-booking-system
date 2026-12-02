@@ -3,14 +3,13 @@ import { Link } from 'react-router-dom'
 import { ErrorMessage } from '../../components/ErrorMessage'
 import { PageLoader } from '../../components/PageLoader'
 import { formatHour } from '../../lib/format'
-import { addDays, formatDateLabel, hourInZone, todayInZone, zonedLocalToISO } from '../../lib/time'
+import { addDays, hourInZone, todayInZone, zonedLocalToISO } from '../../lib/time'
 import { useAvailability } from '../booking/hooks'
 import { useUpcomingOpenPlay } from '../openPlay/hooks'
-import { displayStatus, STATUS_LABELS } from '../booking/status'
+import { displayStatus } from '../booking/status'
 import { useNow } from '../booking/useNow'
 import type { Court, VenueSettings } from '../catalog/api'
 import { useCourts, useStaffSchedule, useVenueSettings } from '../catalog/hooks'
-import { isAfterMidnight } from '../catalog/hours'
 import { nextBooking, operatingDayBookings, todayHoursLabel } from './dashboard'
 import { useAdminBookings, useProofQueueCount, useRefundsOwedCount } from './hooks'
 import { DEFAULT_FILTERS, filtersToParams } from './bookingFilters'
@@ -21,7 +20,6 @@ import { PostOpenSlotsDialog } from './PostOpenSlotsDialog'
 import { useVenue } from '../venue/useVenue'
 import { DashboardTabList } from './DashboardTabs'
 import { dashboardPanelProps, useDashboardView, type DashboardView } from './dashboardTabState'
-import { extrasSummary } from '../booking/extras'
 
 // Shown only where Plotline has turned walk-ins on for the venue (T18.4, venue_settings.walk_ins_enabled); the form
 // stays in its own lazy chunk inside the admin bundle.
@@ -207,38 +205,14 @@ function DashboardDay({ settings, courts, now, today }: { settings: VenueSetting
         ) : scheduleError ? (
           <ErrorMessage error={scheduleError} onRetry={retrySchedule} />
         ) : (
-          <DayView date={today} courts={courts} slots={availability.data} bookings={todays} timeZone={tz}
-            sessionTitle={(id) => openPlay.data?.find((s) => s.id === id)?.title} />
+          <>
+            {/* T40.2: the timeline carries the day's bookings (the separate Today's schedule list is gone). */}
+            <DayView date={today} courts={courts} slots={availability.data} bookings={todays} timeZone={tz} now={now}
+              sessionTitle={(id) => openPlay.data?.find((s) => s.id === id)?.title} />
+            {todays.length === 0 && <p className="muted">No bookings today. {todayHoursLabel(staffHours.data ?? [], tz, today)}</p>}
+          </>
         )}
         {posting && <PostOpenSlotsDialog settings={settings} courts={courts} today={today} onClose={() => setPosting(false)} />}
-      </section>
-
-      <section className="card">
-        <h2>Today's schedule · {formatDateLabel(today, tz)}</h2>
-        {schedulePending ? <PageLoader /> : scheduleError ? (
-          <ErrorMessage error={scheduleError} onRetry={retrySchedule} />
-        ) : todays.length === 0 ? (
-          <p className="muted">No bookings today. {todayHoursLabel(staffHours.data ?? [], tz, today)}</p>
-        ) : (
-          <ul className="list">
-            {todays.map((b) => {
-              const status = displayStatus(b, now)
-              return (
-                <li key={b.id} className="list-row">
-                  <span>
-                    <strong>{formatHour(hourInZone(b.slot_start, tz))}–{formatHour(hourInZone(b.slot_end, tz))}{isAfterMidnight(b.slot_start, today, tz) ? ' (next day)' : ''}</strong> · {b.court_name}
-                    <span className="muted small block">{b.guest_name} · {b.reference_code}{b.source === 'walk_in' ? ' · Walk-in' : ''}</span>
-                    {/* T37.5: so staff can get the paddles ready; a group's extras show once, on its lead. */}
-                    {b.extras && b.extras.length > 0 && (
-                      <span className="muted small block">{b.booking_group_id && b.group_lead_id === b.id ? 'For the checkout' : 'Extras'}: {extrasSummary(b.extras)}</span>
-                    )}
-                  </span>
-                  <span className={`badge status-${status}`}>{STATUS_LABELS[status]}</span>
-                </li>
-              )
-            })}
-          </ul>
-        )}
       </section>
     </div>
   )

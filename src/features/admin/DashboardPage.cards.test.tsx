@@ -47,6 +47,7 @@ async function renderDashboard() {
   await screen.findByRole('heading', { name: 'Proofs to review' })
 }
 const paragraph = (text: string) => (_: string, el: Element | null) => el?.tagName === 'P' && el.textContent?.replace(/\s+/g, ' ').trim() === text
+const courtsCard = () => within(document.querySelector('section[aria-labelledby="day-view-heading"]') as HTMLElement)
 const card = (name: string) => within(screen.getByRole('heading', { name }).closest('section')!)
 
 describe('DashboardPage cards (T17.30)', () => {
@@ -115,5 +116,21 @@ describe('DashboardPage cards (T17.30)', () => {
     h.periods = []
     await renderDashboard()
     expect(await screen.findByText(paragraph('No bookings today. Closed today'))).toBeInTheDocument()
+  })
+
+  it("T40.2: the empty-day text sits in the Today's courts card under the day view, and nowhere else", async () => {
+    h.bookings = []
+    await renderDashboard()
+    expect(await courtsCard().findByText(paragraph('No bookings today. Open 6 AM – 10 PM'))).toBeInTheDocument()
+    expect(screen.getAllByText(paragraph('No bookings today. Open 6 AM – 10 PM'))).toHaveLength(1)
+    expect(courtsCard().getByText('day view')).toBeInTheDocument()
+  })
+
+  it("T40.2: no empty-day text in the courts card when the day has bookings, and no Today's schedule section", async () => {
+    h.bookings = [booking('1', 10, 11, 'Court A', 'Ana')]
+    await renderDashboard()
+    expect(await courtsCard().findByText('day view')).toBeInTheDocument()
+    expect(screen.queryByText(/No bookings today/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /Today's schedule/ })).not.toBeInTheDocument()
   })
 })

@@ -187,9 +187,14 @@ test('staff split a booking that has begun: both parts are visible to the guest'
   // The dashboard's day view follows: the booking is one hour over its court, and the moved part (tomorrow) isn't there.
   await adminPage.goto('/admin')
   const dayView = adminPage.getByRole('region', { name: "Today's courts" })
-  const cell = dayView.getByRole('cell').filter({ has: adminPage.getByRole('link', { name: reference }) })
-  await expect(cell).toBeVisible()
-  await expect(cell).not.toHaveAttribute('rowspan', /.+/)
+  await dayView.getByRole('region', { name: 'Courts by hour' }).waitFor()
+  // T40.2: on a phone only the selected court shows, so switch to the booking's court first.
+  const courtName = courts!.find((c) => c.id === booking!.court_id)!.name
+  const switcher = dayView.getByRole('group', { name: 'Court', exact: true })
+  if (await switcher.isVisible()) await switcher.getByRole('button', { name: courtName, exact: true }).click()
+  const block = dayView.locator('.tl-block').filter({ has: adminPage.getByRole('link', { name: reference }) })
+  await expect(block).toBeVisible()
+  await expect(block).toContainText(`${hourLabel(startHour)} – ${hourLabel(startHour + 1)}`)
   await expect(dayView.getByRole('link', { name: moved })).toHaveCount(0)
   await adminContext.close()
 

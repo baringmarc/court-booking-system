@@ -50,7 +50,11 @@ test('an admin records a walk-in and the slot shows as booked on /book', async (
   // Staff see the full name in today's courts grid (T9.8), and its reference opens that booking.
   await page.getByRole('tab', { name: 'Today' }).click()
   const dayView = page.getByRole('region', { name: "Today's courts" })
-  await expect(dayView.getByRole('cell').filter({ hasText: `${E2E_PREFIX} Walk-in` }).first()).toBeVisible()
+  // (T40.2: a timeline block, not a table cell.) On a phone only the selected court shows: switch to Badminton 4.
+  await dayView.getByRole('region', { name: 'Courts by hour' }).waitFor() // isVisible() below doesn't wait
+  const switcher = dayView.getByRole('group', { name: 'Court', exact: true })
+  if (await switcher.isVisible()) await switcher.getByRole('button', { name: 'Badminton 4', exact: true }).click()
+  await expect(dayView.locator('.tl-block').filter({ hasText: `${E2E_PREFIX} Walk-in` }).first()).toBeVisible()
   await dayView.getByRole('link', { name: reference }).first().click()
   await expect(page.getByRole('button', { name: new RegExp(reference) })).toHaveAttribute('aria-pressed', 'true')
 
