@@ -26,7 +26,8 @@ describe('staff scheduling across effective periods', () => {
     render(<MemoryRouter><DayView date="2030-01-07" courts={[{ id: 'A', name: 'Court A' }]} slots={[first]}
       bookings={[{ id: 'b1', reference_code: 'CB-PROTECT', court_name: 'Court A', slot_start: second.slot_start,
         slot_end: second.slot_end, guest_name: 'Protected Guest', status: 'confirmed', source: 'online' }]} timeZone="Asia/Manila" /></MemoryRouter>)
-    expect(screen.getByRole('link', { name: 'CB-PROTECT' })).toBeInTheDocument()
+    // T40.4b: the booking block itself is the link; its name carries "Booking CB-PROTECT".
+    expect(screen.getByRole('link', { name: /Booking CB-PROTECT/ })).toBeInTheDocument()
     expect(screen.getByText('Protected Guest')).toBeInTheDocument()
   })
 })

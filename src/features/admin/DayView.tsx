@@ -29,7 +29,8 @@ type Props = {
   now?: Date
 }
 
-type Block = { key: string; state: TimelineState; span: TimelineSpan; body: ReactNode }
+/** A booking's block is a link to that booking (T40.4b); open play and closures are plain blocks. */
+type Block = { key: string; state: TimelineState; span: TimelineSpan; body: ReactNode; link?: { to: string; reference: string } }
 
 /**
  * Today's courts as a timeline (T40.2, replacing T9.8's courts × hours table): courts as columns, hours down, each
@@ -43,7 +44,7 @@ export function DayView({ date, courts, slots, bookings, timeZone, sessionTitle,
 
   const hour = (iso: string) => formatHour(hourInZone(iso, timeZone))
   const range = (span: TimelineSpan) => <span className="tl-range">{hour(span.start)} – {hour(span.end)}</span>
-  // Each reference opens that booking on /admin/bookings (its own calendar date's list, preselected).
+  // Each booking block opens that booking on /admin/bookings (its own calendar date's list, preselected).
   const linkTo = (id: string, start: string) => bookingHref(id, start, timeZone)
   const nowAt = nowLinePosition(now, day)
   const hours = timelineHourStarts(day)
@@ -58,11 +59,10 @@ export function DayView({ date, courts, slots, bookings, timeZone, sessionTitle,
         ? `${b.booking_group_id && b.group_lead_id === b.id ? 'For the checkout' : 'Extras'}: ${extrasSummary(b.extras)}` : null
       const span = { start: b.slot_start, end: b.slot_end }
       blocks.push({
-        key: `booking:${b.id}`, state, span,
+        key: `booking:${b.id}`, state, span, link: { to: linkTo(b.id, b.slot_start), reference: b.reference_code },
         body: (
           <>
             <span className="tl-name">{b.guest_name}</span>
-            <Link to={linkTo(b.id, b.slot_start)}>{b.reference_code}</Link>
             <span className="tl-state">{TIMELINE_STATE_LABELS[state]}{b.source === 'walk_in' ? ' · Walk-in' : ''}</span>
             {range(span)}
             {/* T37.5: so staff can get the paddles ready; a group's extras show once, on its lead. */}
@@ -128,11 +128,18 @@ export function DayView({ date, courts, slots, bookings, timeZone, sessionTitle,
                 {blocksFor(court).map((block) => {
                   const { top, height } = blockPosition(block.span, day)
                   const ended = Date.parse(block.span.end) <= now.getTime()
-                  return (
-                    <div key={block.key} data-state={block.state} style={{ top: `${top}%`, height: `${height}%` }}
-                      className={`tl-block tl-${block.state === 'open_play' ? 'open-play' : block.state}${ended ? ' tl-ended' : ''}`}>
+                  const props = {
+                    'data-state': block.state, style: { top: `${top}%`, height: `${height}%` },
+                    className: `tl-block tl-${block.state === 'open_play' ? 'open-play' : block.state}${ended ? ' tl-ended' : ''}`,
+                  }
+                  // T40.4b: the whole booking block is the link (was its reference); the reference stays for screen readers.
+                  return block.link ? (
+                    <Link key={block.key} {...props} to={block.link.to} title={block.link.reference}>
                       {block.body}
-                    </div>
+                      <span className="sr-only">Booking {block.link.reference}</span>
+                    </Link>
+                  ) : (
+                    <div key={block.key} {...props}>{block.body}</div>
                   )
                 })}
               </div>

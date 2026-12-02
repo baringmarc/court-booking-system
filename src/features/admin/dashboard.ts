@@ -184,20 +184,29 @@ export function liveSummary(rows: { courtName: string; status: CourtNow<LiveBook
   return { inUse: rows.filter((r) => r.status.kind === 'in_use').length, free: rows.filter((r) => r.status.kind === 'free').length, nextFree }
 }
 
-export type AttentionItem<B extends LiveBooking = LiveBooking> =
-  | { kind: 'proofs'; count: number }
+/** T40.4b: at most this many proofs and this many refunds are listed one by one; the rest fold into a "+N more" card. */
+export const ATTENTION_LIMIT = 3
+
+export type AttentionItem<B extends LiveBooking = LiveBooking, P extends { id: string } = { id: string }, R extends { id: string } = { id: string }> =
+  | { kind: 'proof'; booking: P }
+  | { kind: 'more_proofs'; count: number }
   | { kind: 'unpaid_soon'; booking: B }
   | { kind: 'hold_ending'; booking: B }
-  | { kind: 'refunds'; count: number }
+  | { kind: 'refund'; booking: R }
+  | { kind: 'more_refunds'; count: number }
 
 const UNPAID_SOON_MS = 60 * 60_000
 const HOLD_ENDING_MS = 15 * 60_000
 
 /**
- * Needs attention, in order: proofs to review; unpaid bookings playing or starting within 60 minutes (by start);
- * holds ending within 15 minutes (by expiry); refunds owed. A booking can be in both booking lists.
+ * Needs attention, in order (T40.3, T40.4b): proofs to review one per booking (up to ATTENTION_LIMIT, in the order
+ * given, then "+N more" from the total); unpaid bookings playing or starting within 60 minutes (by start); holds ending
+ * within 15 minutes (by expiry); refunds owed one per booking (up to ATTENTION_LIMIT, then "+N more"). A booking can be
+ * in both booking lists.
  */
-export function attentionItems<B extends LiveBooking>(input: { proofs: number; refundsOwed: number; bookings: B[]; now: Date }): AttentionItem<B>[] {
+export function attentionItems<B extends LiveBooking, P extends { id: string }, R extends { id: string }>(input: {
+  proofs: P[]; proofCount: number; refunds: R[]; refundCount: number; bookings: B[]; now: Date
+}): AttentionItem<B, P, R>[] {
   const t = input.now.getTime()
   const pending = input.bookings.filter((b) => b.status === 'pending_payment')
   const unpaid = pending
@@ -206,12 +215,28 @@ export function attentionItems<B extends LiveBooking>(input: { proofs: number; r
   const holds = pending
     .filter((b) => b.expires_at !== null && Date.parse(b.expires_at) > t && Date.parse(b.expires_at) <= t + HOLD_ENDING_MS)
     .sort((a, b) => Date.parse(a.expires_at!) - Date.parse(b.expires_at!))
+  const proofs = input.proofs.slice(0, ATTENTION_LIMIT)
+  const refunds = input.refunds.slice(0, ATTENTION_LIMIT)
+  const moreProofs = input.proofCount - proofs.length
+  const moreRefunds = input.refundCount - refunds.length
   return [
-    ...(input.proofs > 0 ? [{ kind: 'proofs' as const, count: input.proofs }] : []),
+    ...proofs.map((booking) => ({ kind: 'proof' as const, booking })),
+    ...(moreProofs > 0 ? [{ kind: 'more_proofs' as const, count: moreProofs }] : []),
     ...unpaid.map((booking) => ({ kind: 'unpaid_soon' as const, booking })),
     ...holds.map((booking) => ({ kind: 'hold_ending' as const, booking })),
-    ...(input.refundsOwed > 0 ? [{ kind: 'refunds' as const, count: input.refundsOwed }] : []),
+    ...refunds.map((booking) => ({ kind: 'refund' as const, booking })),
+    ...(moreRefunds > 0 ? [{ kind: 'more_refunds' as const, count: moreRefunds }] : []),
   ]
+}
+
+/** The badge beside "Needs attention": every proof and refund owed, and each unpaid or hold item. */
+export function attentionTotal(items: AttentionItem<LiveBooking, { id: string }, { id: string }>[], counts: { proofCount: number; refundCount: number }): number {
+  return counts.proofCount + counts.refundCount + items.filter((i) => i.kind === 'unpaid_soon' || i.kind === 'hold_ending').length
+}
+
+/** What a booking's refunds still owe (T30.5 records them as 'owed' until settled). */
+export function owedRefundAmount(booking: { refunds: { amount: number; status: string }[] }): number {
+  return Math.round(booking.refunds.filter((r) => r.status === 'owed').reduce((sum, r) => sum + r.amount, 0) * 100) / 100
 }
 
 /**

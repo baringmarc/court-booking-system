@@ -47,7 +47,7 @@ test('an admin records a walk-in and the slot shows as booked on /book', async (
   await expect.poll(async () => pesos(await collected.textContent())).toBe(before + amount)
   await expect(page.getByRole('region', { name: 'Earnings' }).getByRole('list', { name: 'Collected by method' })).toContainText('Cash')
 
-  // Staff see the full name in today's courts grid (T9.8), and its reference opens that booking.
+  // Staff see the full name in today's courts grid (T9.8), and its block (named with its reference, T40.4b) opens that booking.
   await page.getByRole('tab', { name: 'Today' }).click()
   const dayView = page.getByRole('region', { name: "Today's courts" })
   // (T40.2: a timeline block, not a table cell.) On a phone only the selected court shows: switch to Badminton 4.

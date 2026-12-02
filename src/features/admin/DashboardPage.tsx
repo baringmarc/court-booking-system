@@ -153,7 +153,7 @@ function DashboardDay({ settings, courts, now, today }: { settings: VenueSetting
             {/* T40.3: a live card per court above the timeline, and Needs attention beside it (above it on a phone). */}
             <CourtCards courts={courts} slots={availability.data} bookings={todays} now={now} timeZone={tz} sessionTitle={sessionTitle} />
             <div className="today-layout">
-              <NeedsAttention bookings={todays} now={now} timeZone={tz} />
+              <NeedsAttention bookings={todays} now={now} timeZone={tz} currency={currency} today={today} />
               <div className="today-timeline stack">
                 {/* T40.2: the timeline carries the day's bookings (the separate Today's schedule list is gone). */}
                 <DayView date={today} courts={courts} slots={availability.data} bookings={todays} timeZone={tz} now={now} sessionTitle={sessionTitle} />

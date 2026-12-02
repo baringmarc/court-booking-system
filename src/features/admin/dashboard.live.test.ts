@@ -10,18 +10,24 @@ type CourtNow =
   | { kind: 'open_play'; sessionId: string | null; until: string }
   | { kind: 'closed'; until: string }
   | { kind: 'free'; until: string | null }
+type Ref = { id: string }
 type AttentionItem =
-  | { kind: 'proofs'; count: number }
-  | { kind: 'unpaid_soon'; booking: LiveBooking }
-  | { kind: 'hold_ending'; booking: LiveBooking }
-  | { kind: 'refunds'; count: number }
+  | { kind: "proof"; booking: Ref }
+  | { kind: "more_proofs"; count: number }
+  | { kind: "unpaid_soon"; booking: LiveBooking }
+  | { kind: "hold_ending"; booking: LiveBooking }
+  | { kind: "refund"; booking: Ref }
+  | { kind: "more_refunds"; count: number }
 
 // The planned signatures, typed here so this file compiles before the exports exist (L1).
 const api = dashboard as unknown as {
   courtStatusAt: (court: { id: string; name: string }, slots: Slot[], bookings: LiveBooking[], now: Date) => CourtNow
   nextCourtBooking: (courtName: string, bookings: LiveBooking[], now: Date) => LiveBooking | null
   liveSummary: (rows: { courtName: string; status: CourtNow }[]) => { inUse: number; free: number; nextFree: { courtName: string; at: string } | null }
-  attentionItems: (input: { proofs: number; refundsOwed: number; bookings: LiveBooking[]; now: Date }) => AttentionItem[]
+  attentionItems: (input: { proofs: Ref[]; proofCount: number; refunds: Ref[]; refundCount: number; bookings: LiveBooking[]; now: Date }) => AttentionItem[]
+  attentionTotal: (items: AttentionItem[], counts: { proofCount: number; refundCount: number }) => number
+  owedRefundAmount: (booking: { refunds: { amount: number; status: string }[] }) => number
+  ATTENTION_LIMIT: number
 }
 const courtStatusAt: typeof api.courtStatusAt = (...a) => api.courtStatusAt(...a)
 const nextCourtBooking: typeof api.nextCourtBooking = (...a) => api.nextCourtBooking(...a)
@@ -174,17 +180,47 @@ describe('liveSummary (T40.3)', () => {
   })
 })
 
-describe('attentionItems (T40.3)', () => {
+describe('attentionItems (T40.3, T40.4b)', () => {
   const pending = (id: string, from: string, to: string, over: Partial<LiveBooking> = {}) => booking(id, from, to, { status: 'pending_payment', ...over })
-  const run = (bookings: LiveBooking[], proofs = 0, refundsOwed = 0) => attentionItems({ proofs, refundsOwed, bookings, now: NOW })
+  const proofRows = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `p${i + 1}` }))
+  const refundRows = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `r${i + 1}` }))
+  const run = (bookings: LiveBooking[], proofCount = 0, refundCount = 0, shownProofs = proofCount, shownRefunds = refundCount) =>
+    attentionItems({ proofs: proofRows(shownProofs), proofCount, refunds: refundRows(shownRefunds), refundCount, bookings, now: NOW })
+
+  it('ATTENTION_LIMIT is 3', () => {
+    expect(api.ATTENTION_LIMIT).toBe(3)
+  })
 
   it('is empty when nothing needs attention', () => {
     expect(run([booking('1', at(10), at(11))])).toEqual([])
   })
 
-  it('proofs and refunds items only when the count is above zero', () => {
-    expect(run([], 3, 0)).toEqual([{ kind: 'proofs', count: 3 }])
-    expect(run([], 0, 2)).toEqual([{ kind: 'refunds', count: 2 }])
+  it('one proof item per proof row, one refund item per refund row, in the order given', () => {
+    expect(run([], 2, 0)).toEqual([{ kind: 'proof', booking: { id: 'p1' } }, { kind: 'proof', booking: { id: 'p2' } }])
+    expect(run([], 0, 2)).toEqual([{ kind: 'refund', booking: { id: 'r1' } }, { kind: 'refund', booking: { id: 'r2' } }])
+  })
+
+  it('shows only the first 3 proofs and adds more_proofs for the rest of the total', () => {
+    expect(run([], 5, 0, 5)).toEqual([
+      { kind: 'proof', booking: { id: 'p1' } }, { kind: 'proof', booking: { id: 'p2' } }, { kind: 'proof', booking: { id: 'p3' } },
+      { kind: 'more_proofs', count: 2 },
+    ])
+  })
+
+  it('more_proofs counts the total, not the rows read (a total of 12 with 5 rows read shows 9 more)', () => {
+    const items = run([], 12, 0, 5)
+    expect(items.filter((i) => i.kind === 'proof')).toHaveLength(3)
+    expect(items.at(-1)).toEqual({ kind: 'more_proofs', count: 9 })
+  })
+
+  it('exactly 3 proofs has no more_proofs item', () => {
+    expect(run([], 3, 0).map((i) => i.kind)).toEqual(['proof', 'proof', 'proof'])
+  })
+
+  it('shows only the first 3 refunds and adds more_refunds for the rest', () => {
+    expect(run([], 0, 4).map((i) => i.kind)).toEqual(['refund', 'refund', 'refund', 'more_refunds'])
+    expect(run([], 0, 4).at(-1)).toEqual({ kind: 'more_refunds', count: 1 })
+    expect(run([], 0, 3).map((i) => i.kind)).toEqual(['refund', 'refund', 'refund'])
   })
 
   it('unpaid_soon: exactly 60 minutes before the start is in, 61 is out', () => {
@@ -216,18 +252,48 @@ describe('attentionItems (T40.3)', () => {
     expect(run([b])).toEqual([{ kind: 'unpaid_soon', booking: b }, { kind: 'hold_ending', booking: b }])
   })
 
-  it('orders proofs, unpaid_soon by start, hold_ending by expiry, then refunds', () => {
+  it('orders proofs, more_proofs, unpaid_soon by start, hold_ending by expiry, refunds, more_refunds', () => {
     const u2 = pending('u2', minutesFromNow(50), minutesFromNow(110))
     const u1 = pending('u1', minutesFromNow(10), minutesFromNow(70))
     const h2 = pending('h2', at(20), at(21), { expires_at: minutesFromNow(14) })
     const h1 = pending('h1', at(21), at(22), { expires_at: minutesFromNow(3) })
-    expect(run([h2, u2, h1, u1], 2, 1)).toEqual([
-      { kind: 'proofs', count: 2 },
+    const items = attentionItems({ proofs: proofRows(4), proofCount: 4, refunds: refundRows(4), refundCount: 6, bookings: [h2, u2, h1, u1], now: NOW })
+    expect(items).toEqual([
+      { kind: 'proof', booking: { id: 'p1' } }, { kind: 'proof', booking: { id: 'p2' } }, { kind: 'proof', booking: { id: 'p3' } },
+      { kind: 'more_proofs', count: 1 },
       { kind: 'unpaid_soon', booking: u1 },
       { kind: 'unpaid_soon', booking: u2 },
       { kind: 'hold_ending', booking: h1 },
       { kind: 'hold_ending', booking: h2 },
-      { kind: 'refunds', count: 1 },
+      { kind: 'refund', booking: { id: 'r1' } }, { kind: 'refund', booking: { id: 'r2' } }, { kind: 'refund', booking: { id: 'r3' } },
+      { kind: 'more_refunds', count: 3 },
     ])
+  })
+})
+
+describe('attentionTotal (T40.4b)', () => {
+  const pending = (id: string, from: string, to: string, over: Partial<LiveBooking> = {}) => booking(id, from, to, { status: 'pending_payment', ...over })
+
+  it('is the proof total plus the refund total plus the unpaid and hold items', () => {
+    const u = pending('u', minutesFromNow(10), minutesFromNow(70), { expires_at: minutesFromNow(5) }) // one unpaid_soon and one hold_ending
+    const items = api.attentionItems({ proofs: [{ id: 'p1' }, { id: 'p2' }, { id: 'p3' }], proofCount: 7, refunds: [{ id: 'r1' }], refundCount: 1, bookings: [u], now: NOW })
+    expect(api.attentionTotal(items, { proofCount: 7, refundCount: 1 })).toBe(7 + 1 + 2)
+  })
+
+  it('is 0 when nothing needs attention', () => {
+    const items = api.attentionItems({ proofs: [], proofCount: 0, refunds: [], refundCount: 0, bookings: [], now: NOW })
+    expect(api.attentionTotal(items, { proofCount: 0, refundCount: 0 })).toBe(0)
+  })
+})
+
+describe('owedRefundAmount (T40.4b)', () => {
+  it('sums only the refunds with status owed', () => {
+    expect(api.owedRefundAmount({ refunds: [
+      { amount: 100, status: 'owed' }, { amount: 50.5, status: 'owed' }, { amount: 999, status: 'refunded' }, { amount: 7, status: 'not_refunded' },
+    ] })).toBe(150.5)
+  })
+
+  it('is 0 without refunds', () => {
+    expect(api.owedRefundAmount({ refunds: [] })).toBe(0)
   })
 })

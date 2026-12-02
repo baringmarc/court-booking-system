@@ -192,7 +192,8 @@ test('staff split a booking that has begun: both parts are visible to the guest'
   const courtName = courts!.find((c) => c.id === booking!.court_id)!.name
   const switcher = dayView.getByRole('group', { name: 'Court', exact: true })
   if (await switcher.isVisible()) await switcher.getByRole('button', { name: courtName, exact: true }).click()
-  const block = dayView.locator('.tl-block').filter({ has: adminPage.getByRole('link', { name: reference }) })
+  // T40.4b: the block is itself the link (its accessible name carries "Booking <reference>").
+  const block = dayView.getByRole('link', { name: reference })
   await expect(block).toBeVisible()
   await expect(block).toContainText(`${hourLabel(startHour)} – ${hourLabel(startHour + 1)}`)
   await expect(dayView.getByRole('link', { name: moved })).toHaveCount(0)

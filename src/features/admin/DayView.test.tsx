@@ -60,10 +60,18 @@ describe('DayView timeline', () => {
     expect(screen.queryByText('2 AM (next day)')).not.toBeInTheDocument()
   })
 
-  it('shows a booking as one block with the full name, reference link, state label and hour range', () => {
+  it('shows a booking as one block that is itself the link, with the full name, state label and hour range', () => {
     renderDay()
-    const link = within(column('Badminton 1')).getByRole('link', { name: 'CB-7KQ2XD' })
+    const link = within(column('Badminton 1')).getByRole('link', { name: /Booking CB-7KQ2XD/ })
     expect(link).toHaveAttribute('href', '/admin/bookings?status=all&date=2030-01-07&booking=b1')
+    expect(link).toHaveAttribute('title', 'CB-7KQ2XD')
+    expect(link).toHaveAttribute('data-state', 'paid')
+    expect(link).toHaveClass('tl-block')
+    expect(link.tagName).toBe('A')
+    expect(link).toHaveAccessibleName(/Ana Maria Santos/)
+    expect(link.querySelector('.sr-only')).toHaveTextContent('Booking CB-7KQ2XD')
+    expect(link.querySelector('a')).toBeNull() // no nested link
+    expect(within(column('Badminton 1')).getAllByRole('link')).toHaveLength(1)
     const block = blockOf(link)
     expect(block).toHaveAttribute('data-state', 'paid')
     expect(block).toHaveTextContent('Ana Maria Santos')
@@ -75,7 +83,7 @@ describe('DayView timeline', () => {
 
   it('positions the block by its share of the day (6-8 PM of 5-8 PM)', () => {
     renderDay()
-    const block = blockOf(screen.getByRole('link', { name: 'CB-7KQ2XD' }))
+    const block = blockOf(screen.getByRole('link', { name: /Booking CB-7KQ2XD/ }))
     expect(parseFloat(block.style.top)).toBeCloseTo(33.333, 1)
     expect(parseFloat(block.style.height)).toBeCloseTo(66.667, 1)
   })
@@ -90,25 +98,25 @@ describe('DayView timeline', () => {
       ],
       now: new Date(at(19)),
     })
-    const waiting = blockOf(screen.getByRole('link', { name: 'CB-WAIT01' }))
+    const waiting = blockOf(screen.getByRole('link', { name: /Booking CB-WAIT01/ }))
     expect(waiting).toHaveAttribute('data-state', 'waiting')
     expect(waiting).toHaveTextContent('Waiting for payment')
-    const proof = blockOf(screen.getByRole('link', { name: 'CB-PROOF1' }))
+    const proof = blockOf(screen.getByRole('link', { name: /Booking CB-PROOF1/ }))
     expect(proof).toHaveAttribute('data-state', 'proof')
     expect(proof).toHaveTextContent('Proof to review')
-    const done = blockOf(screen.getByRole('link', { name: 'CB-DONE01' }))
+    const done = blockOf(screen.getByRole('link', { name: /Booking CB-DONE01/ }))
     expect(done).toHaveAttribute('data-state', 'paid')
     expect(done).toHaveTextContent('Paid')
   })
 
   it('marks a walk-in', () => {
     renderDay({ bookings: [booking({ source: 'walk_in' })] })
-    expect(blockOf(screen.getByRole('link', { name: 'CB-7KQ2XD' }))).toHaveTextContent('Walk-in')
+    expect(blockOf(screen.getByRole('link', { name: /Booking CB-7KQ2XD/ }))).toHaveTextContent('Walk-in')
   })
 
   it('does not say walk-in for an online booking', () => {
     renderDay()
-    expect(blockOf(screen.getByRole('link', { name: 'CB-7KQ2XD' }))).not.toHaveTextContent('Walk-in')
+    expect(blockOf(screen.getByRole('link', { name: /Booking CB-7KQ2XD/ }))).not.toHaveTextContent('Walk-in')
   })
 
   it('shows "Extras: Paddle × 2, Balls × 1" on a booking with extras and no line without', () => {
@@ -119,9 +127,9 @@ describe('DayView timeline', () => {
         booking({ id: 'b3', reference_code: 'CB-OLD002', court_name: 'Badminton 2', slot_start: at(17), slot_end: at(18) }),
       ],
     })
-    expect(blockOf(screen.getByRole('link', { name: 'CB-7KQ2XD' }))).toHaveTextContent('Extras: Paddle × 2, Balls × 1')
-    expect(blockOf(screen.getByRole('link', { name: 'CB-PLAIN1' }))).not.toHaveTextContent(/Extras|checkout/)
-    expect(blockOf(screen.getByRole('link', { name: 'CB-OLD002' }))).not.toHaveTextContent(/Extras|checkout/)
+    expect(blockOf(screen.getByRole('link', { name: /Booking CB-7KQ2XD/ }))).toHaveTextContent('Extras: Paddle × 2, Balls × 1')
+    expect(blockOf(screen.getByRole('link', { name: /Booking CB-PLAIN1/ }))).not.toHaveTextContent(/Extras|checkout/)
+    expect(blockOf(screen.getByRole('link', { name: /Booking CB-OLD002/ }))).not.toHaveTextContent(/Extras|checkout/)
   })
 
   it('reads "For the checkout: Paddle × 2" on a group lead and nothing on the group\'s other court', () => {
@@ -131,16 +139,16 @@ describe('DayView timeline', () => {
         booking({ id: 'part', reference_code: 'CB-PART02', court_name: 'Badminton 2', booking_group_id: 'g1', group_lead_id: 'lead', extras: [] }),
       ],
     })
-    const lead = blockOf(screen.getByRole('link', { name: 'CB-LEAD01' }))
+    const lead = blockOf(screen.getByRole('link', { name: /Booking CB-LEAD01/ }))
     expect(lead).toHaveTextContent('For the checkout: Paddle × 2')
     expect(lead).not.toHaveTextContent('Extras:')
-    expect(blockOf(screen.getByRole('link', { name: 'CB-PART02' }))).not.toHaveTextContent(/Extras|checkout/)
+    expect(blockOf(screen.getByRole('link', { name: /Booking CB-PART02/ }))).not.toHaveTextContent(/Extras|checkout/)
   })
 
   it('links an after-midnight booking to its own calendar date', () => {
     const night = [slot('A', 23, 'free'), slot('A', 25, 'booked', 'Ben')]
     renderDay({ slots: night, bookings: [booking({ id: 'b2', reference_code: 'CB-NIGHTA', slot_start: at(25), slot_end: at(26), guest_name: 'Ben Cruz' })] })
-    expect(screen.getByRole('link', { name: 'CB-NIGHTA' })).toHaveAttribute('href', '/admin/bookings?status=all&date=2030-01-08&booking=b2')
+    expect(screen.getByRole('link', { name: /Booking CB-NIGHTA/ })).toHaveAttribute('href', '/admin/bookings?status=all&date=2030-01-08&booking=b2')
   })
 
   it('merges an open play session into one block with its title, and still says Open play without one', () => {
@@ -151,6 +159,15 @@ describe('DayView timeline', () => {
     expect(blocks[0]).toHaveAttribute('data-state', 'open_play')
     expect(blocks[0]).toHaveTextContent('Drills')
     expect(blocks[0]).toHaveTextContent('6 PM – 8 PM')
+  })
+
+  it('open play and closed blocks are plain blocks with no link', () => {
+    const op: Slot = { ...slot('B', 18, 'open_play'), open_play_session_id: 'S1', block_key: 'S1' }
+    const bo: Slot = { ...slot('A', 17, 'blackout'), block_key: 'blackout:X' }
+    renderDay({ slots: [bo, op], bookings: [], sessionTitle: () => 'Drills' })
+    expect(document.querySelectorAll('.tl-block')).toHaveLength(2)
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(document.querySelectorAll('a.tl-block')).toHaveLength(0)
   })
 
   it('says Open play when the session has no title', () => {
@@ -175,10 +192,10 @@ describe('DayView timeline', () => {
 
   it('marks a block that has ended (end at or before now) and not one still running', () => {
     const { unmount } = renderDay({ now: new Date(at(20)) })
-    expect(blockOf(screen.getByRole('link', { name: 'CB-7KQ2XD' }))).toHaveClass('tl-ended')
+    expect(blockOf(screen.getByRole('link', { name: /Booking CB-7KQ2XD/ }))).toHaveClass('tl-ended')
     unmount()
     renderDay({ now: new Date(at(19)) })
-    expect(blockOf(screen.getByRole('link', { name: 'CB-7KQ2XD' }))).not.toHaveClass('tl-ended')
+    expect(blockOf(screen.getByRole('link', { name: /Booking CB-7KQ2XD/ }))).not.toHaveClass('tl-ended')
   })
 
   it('draws the now line inside the region, named by the venue-zone time', () => {

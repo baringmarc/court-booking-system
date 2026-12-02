@@ -12,6 +12,8 @@ const h = vi.hoisted(() => ({
   availability: 'ready' as 'ready' | 'loading' | 'error',
   proofs: 0,
   refunds: 0,
+  proofRows: [] as unknown[],
+  refundRows: [] as unknown[],
 }))
 const query = (data: unknown) => ({ data, isPending: false, isError: false, error: null, refetch: vi.fn() })
 
@@ -22,7 +24,10 @@ vi.mock('../catalog/hooks', () => ({
   useStaffSchedule: () => query([{ court_id: 'c1', operating_date: '2030-01-07', period_start: at(6), period_end: at(22) }]),
 }))
 vi.mock('./hooks', () => ({
-  useAdminBookings: (filters: { date: string }) => query({ bookings: filters.date === '2030-01-07' ? h.bookings : [] }),
+  // T40.4b: the proof and refund reads (date null) return their own rows.
+  useAdminBookings: (filters: { date: string | null; refund?: string }) => query({
+    bookings: filters.date === '2030-01-07' ? h.bookings : filters.refund === 'owed' ? h.refundRows : filters.date === null ? h.proofRows : [],
+  }),
   useProofQueueCount: () => query(h.proofs),
   useRefundsOwedCount: () => query(h.refunds),
   // T40.4: the headline numbers read these.
@@ -67,6 +72,8 @@ describe('DashboardPage live cards (T40.3)', () => {
     h.availability = 'ready'
     h.proofs = 0
     h.refunds = 0
+    h.proofRows = []
+    h.refundRows = []
   })
 
   it('shows the summary and a card per court in the Court status region, above the day view', async () => {
@@ -87,16 +94,25 @@ describe('DashboardPage live cards (T40.3)', () => {
     expect(section().getByText('Nothing needs you right now.')).toBeInTheDocument()
   })
 
-  it('Needs attention lists the proofs and refunds counts and an unpaid booking in progress', async () => {
+  it('Needs attention shows the proof and refund cards and an unpaid booking in progress', async () => {
     h.proofs = 2
     h.refunds = 1
+    h.proofRows = [1, 2].map((n) => ({
+      id: `p${n}`, reference_code: `CB-P${n}`, court_name: 'Court B', slot_start: at(17), slot_end: at(18), guest_name: `Pat ${n}`,
+      status: 'payment_submitted', expires_at: null, refunds: [], payments: [{ id: `pay${n}`, amount: 350, review_status: 'pending' }],
+    }))
+    h.refundRows = [{
+      id: 'r1', reference_code: 'CB-R1', court_name: 'Court A', slot_start: at(9), slot_end: at(10), guest_name: 'Rae Diaz',
+      status: 'cancelled', expires_at: null, payments: [], refunds: [{ id: 'x1', amount: 200, status: 'owed' }],
+    }]
     h.bookings = [booking('1', 10, 11, 'Court A', 'Debtor Dan', 'pending_payment')]
     await renderDashboard()
     const s = section()
-    expect(await s.findByText('2 proofs to review')).toBeInTheDocument()
-    expect(s.getByText('1 refund owed')).toBeInTheDocument()
-    expect(s.getByText('Debtor Dan is unpaid and playing now')).toBeInTheDocument()
-    expect(s.getByRole('link', { name: 'Open booking' })).toHaveAttribute('href', '/admin/bookings?status=all&date=2030-01-07&booking=1')
+    expect(await s.findAllByText('Proof to review', { selector: '.attention-title' })).toHaveLength(2)
+    expect(s.getByText('Refund owed ₱200', { selector: '.attention-title' })).toBeInTheDocument()
+    expect(s.getByText('Unpaid and playing now', { selector: '.attention-title' })).toBeInTheDocument()
+    expect(s.getByRole('link', { name: "Open Debtor Dan's booking" })).toHaveAttribute('href', '/admin/bookings?status=all&date=2030-01-07&booking=1')
+    expect(s.getByRole('heading', { level: 3, name: 'Needs attention 4' })).toBeInTheDocument()
   })
 
   it('open play and closed slots show on their court cards', async () => {
@@ -122,7 +138,7 @@ describe('DashboardPage live cards (T40.3)', () => {
     h.courts = []
     await renderDashboard()
     expect(screen.queryByRole('region', { name: 'Court status' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Needs attention' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /^Needs attention/ })).not.toBeInTheDocument()
   })
 
   it('draft venue: neither is shown', async () => {
@@ -131,14 +147,14 @@ describe('DashboardPage live cards (T40.3)', () => {
     render(<MemoryRouter><DashboardPage /></MemoryRouter>)
     await screen.findByRole('heading', { name: "Today's courts" })
     expect(screen.queryByRole('region', { name: 'Court status' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Needs attention' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /^Needs attention/ })).not.toBeInTheDocument()
   })
 
   it('availability loading: a loader and neither section', async () => {
     h.availability = 'loading'
     await renderDashboard()
     expect(screen.queryByRole('region', { name: 'Court status' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Needs attention' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /^Needs attention/ })).not.toBeInTheDocument()
   })
 
   it('availability error: the existing error with retry and neither section', async () => {
@@ -146,6 +162,6 @@ describe('DashboardPage live cards (T40.3)', () => {
     await renderDashboard()
     expect(screen.getByText('availability boom')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Court status' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Needs attention' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /^Needs attention/ })).not.toBeInTheDocument()
   })
 })

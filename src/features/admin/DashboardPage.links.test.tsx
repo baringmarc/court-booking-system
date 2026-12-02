@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const h = vi.hoisted(() => ({
   bookings: [] as unknown[],
   queue: 0,
+  proofRows: [] as unknown[],
   walkIns: false,
 }))
 const query = (data: unknown) => ({ data, isPending: false, isError: false, error: null, refetch: vi.fn() })
@@ -20,7 +21,9 @@ vi.mock('../catalog/hooks', () => ({
     : []),
 }))
 vi.mock('./hooks', () => ({
-  useAdminBookings: (filters: { date: string }) => query({ bookings: filters.date === '2030-01-07' ? h.bookings : [] }),
+  useAdminBookings: (filters: { date: string | null; refund?: string }) => query({
+    bookings: filters.date === '2030-01-07' ? h.bookings : filters.date === null && !filters.refund ? h.proofRows : [],
+  }),
   useProofQueueCount: () => query(h.queue),
   useRefundsOwedCount: () => query(0),
   // T40.4: the headline numbers read these.
@@ -55,6 +58,7 @@ describe('DashboardPage today-first order and links (T27.7, T40.4)', () => {
   beforeEach(() => {
     h.bookings = [booking('2', 10, 11), booking('3', 14, 15)]
     h.queue = 0
+    h.proofRows = []
     h.walkIns = false
   })
 
@@ -92,9 +96,15 @@ describe('DashboardPage today-first order and links (T27.7, T40.4)', () => {
 
   it('proofs to review link to the default queue from Needs attention (was the Proofs to review card)', async () => {
     h.queue = 3
+    h.proofRows = [1, 2, 3].map((n) => ({
+      id: `p${n}`, reference_code: `CB-P${n}`, court_name: 'Court A', slot_start: at(17), slot_end: at(18), guest_name: `Pat ${n}`,
+      status: 'payment_submitted', expires_at: null, refunds: [], payments: [{ id: `pay${n}`, amount: 350, review_status: 'pending' }],
+    }))
     await renderDashboard()
-    const needs = within(await screen.findByRole('heading', { name: 'Needs attention' }).then((el) => el.closest('section')!))
-    expect(await needs.findByText('3 proofs to review')).toBeInTheDocument()
-    expect(needs.getByRole('link', { name: 'Review proofs' })).toHaveAttribute('href', '/admin/bookings')
+    const needs = within(await screen.findByRole('heading', { name: /^Needs attention/ }).then((el) => el.closest('section')!))
+    expect(await needs.findAllByText('Proof to review', { selector: '.attention-title' })).toHaveLength(3)
+    expect(needs.getByRole('link', { name: "Review Pat 1's proof" })).toHaveAttribute('href', '/admin/bookings?status=all&date=2030-01-07&booking=p1')
+    expect(screen.getByRole('heading', { level: 3, name: 'Needs attention 3' })).toBeInTheDocument()
+    expect(needs.queryByText(/more proofs? to review/)).not.toBeInTheDocument()
   })
 })
