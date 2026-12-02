@@ -24,6 +24,16 @@ export async function updateLead(id: string, patch: { status?: LeadStatus; notes
   unwrap(await supabase.from('leads').update(patch).eq('id', id))
 }
 
+/**
+ * The email of the won lead a venue was created from (T41.2), to seed the owner invite. There is no venue-to-lead
+ * column, so it matches by venue name, and gives an email only when exactly one address matches.
+ */
+export async function fetchLeadEmailForVenue(venueName: string): Promise<string | null> {
+  const rows = unwrap(await supabase.from('leads').select('email').eq('status', 'won').eq('venue_name', venueName))
+  const emails = [...new Set(rows.map((r) => r.email))]
+  return emails.length === 1 ? emails[0] : null
+}
+
 /** Creates a draft venue (platform admins only) and returns its id. Errors carry the RPC's hint, e.g. `slug_taken`. */
 export async function createVenue(input: { slug: string; name: string; timezone: string }): Promise<string> {
   return unwrap(await supabase.rpc('create_venue', { p_slug: input.slug, p_name: input.name, p_timezone: input.timezone }))

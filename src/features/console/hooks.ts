@@ -1,8 +1,7 @@
-import { useRef } from 'react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   createVenue, deleteLead, deleteUnusedVenue, fetchInvoiceDetailPage, fetchVenueDeletionPreview, retryVenueFileCleanup, fetchInvoicesPage, fetchIsPlatformAdmin, fetchLeadsPage, fetchReviewsPage, fetchVenuesPage,
-  inviteVenueOwner, inviteVenueStaff, markInvoicePaid, markInvoiceSent, fetchInvoicePdf, sendInvoice, resendOwnerInvite, fetchShowcaseApprovals, setVenueShowcaseApproval, fetchOnlinePayments, setOnlinePayments, fetchWalkIns, setWalkIns,
+  fetchLeadEmailForVenue, inviteVenueStaff, markInvoicePaid, markInvoiceSent, fetchInvoicePdf, sendInvoice, resendOwnerInvite, fetchShowcaseApprovals, setVenueShowcaseApproval, fetchOnlinePayments, setOnlinePayments, fetchWalkIns, setWalkIns,
   reactivateVenue, setReviewApproved, suspendVenue, updateLead, type Lead, type LeadStatus, type ReviewFilter,
   deletePlatformPaymentAccount, fetchPlatformPaymentAccounts, platformQrUrl, reorderPlatformPaymentAccounts, savePlatformPaymentAccount,
   type PlatformPaymentAccount,
@@ -61,23 +60,26 @@ export function useDeleteLead() {
 }
 
 /**
- * Creates the venue, invites its owner and marks the lead won. The created venue id is kept, so retrying after a
- * failed invite does not create the venue twice; the lead is marked won only once the invite went out.
+ * Creates the draft venue and marks the lead won once it exists (T41.2). No owner invite: Plotline sets the venue up
+ * first and invites the owner later from the venue's panel.
  */
 export function useCreateVenueFromLead() {
   const queryClient = useQueryClient()
-  const createdVenueId = useRef<string | null>(null)
   return useMutation({
-    mutationFn: async (input: { lead: Lead; slug: string; name: string; timezone: string; email: string }) => {
-      createdVenueId.current ??= await createVenue({ slug: input.slug, name: input.name, timezone: input.timezone })
-      await inviteVenueOwner({ venueId: createdVenueId.current, email: input.email })
+    mutationFn: async (input: { lead: Lead; slug: string; name: string; timezone: string }) => {
+      await createVenue({ slug: input.slug, name: input.name, timezone: input.timezone })
       await updateLead(input.lead.id, { status: 'won' })
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['leads'] }),
   })
 }
 
-/** Sends a venue's owner a fresh invite or sign-in link (T14.5d). */
+/** The won lead's email for a venue, to seed its owner invite (T41.2); null when none or several match. */
+export function useLeadEmailForVenue(venueName: string) {
+  return useQuery({ queryKey: ['leads', 'venue-email', venueName], queryFn: () => fetchLeadEmailForVenue(venueName) })
+}
+
+/** Sends a venue's owner an invite or a fresh sign-in link (T14.5d, T41.2). */
 export function useResendOwnerInvite() {
   return useMutation({ mutationFn: (input: { venueId: string; email: string }) => resendOwnerInvite(input) })
 }

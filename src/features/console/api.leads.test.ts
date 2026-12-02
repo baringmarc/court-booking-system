@@ -18,7 +18,7 @@ function builder() {
 
 vi.mock('../../lib/supabase', () => ({ supabase: { from: vi.fn(() => builder()) } }))
 
-const { fetchLeads, updateLead } = await import('./api')
+const { fetchLeads, fetchLeadEmailForVenue, updateLead } = await import('./api')
 const { supabase } = await import('../../lib/supabase')
 
 beforeEach(() => {
@@ -64,5 +64,40 @@ describe('updateLead', () => {
   it('rejects when the update fails', async () => {
     failure = { message: 'denied' }
     await expect(updateLead('l1', { status: 'lost' })).rejects.toThrow('denied')
+  })
+})
+
+describe('fetchLeadEmailForVenue (T41.2)', () => {
+  it('reads only won leads with the venue name', async () => {
+    rows = [{ email: 'ana@example.com' }]
+    await fetchLeadEmailForVenue('E2E Alpha Courts')
+    expect(supabase.from).toHaveBeenCalledWith('leads')
+    expect(calls).toContainEqual(['eq', ['status', 'won']])
+    expect(calls).toContainEqual(['eq', ['venue_name', 'E2E Alpha Courts']])
+  })
+
+  it('returns the email when exactly one lead matches', async () => {
+    rows = [{ email: 'ana@example.com' }]
+    await expect(fetchLeadEmailForVenue('E2E Alpha Courts')).resolves.toBe('ana@example.com')
+  })
+
+  it('returns the email when several leads share one address', async () => {
+    rows = [{ email: 'ana@example.com' }, { email: 'ana@example.com' }]
+    await expect(fetchLeadEmailForVenue('E2E Alpha Courts')).resolves.toBe('ana@example.com')
+  })
+
+  it('returns null when no lead matches', async () => {
+    rows = []
+    await expect(fetchLeadEmailForVenue('E2E Alpha Courts')).resolves.toBeNull()
+  })
+
+  it('returns null when two different emails match', async () => {
+    rows = [{ email: 'ana@example.com' }, { email: 'ben@example.com' }]
+    await expect(fetchLeadEmailForVenue('E2E Alpha Courts')).resolves.toBeNull()
+  })
+
+  it('rejects when the read fails', async () => {
+    failure = { message: 'boom' }
+    await expect(fetchLeadEmailForVenue('E2E Alpha Courts')).rejects.toThrow('boom')
   })
 })

@@ -223,7 +223,7 @@ test('a platform admin resends from the console: the message names what was sent
   const existing = await createPlayer('owner-ui-existing')
   try {
     const card = await openVenue(page, venue, admin)
-    await card.getByRole('button', { name: 'Resend invite' }).click()
+    await card.getByRole('button', { name: 'Send invite', exact: true }).click()
 
     await card.getByLabel('Owner email').fill(newEmail)
     await card.getByRole('button', { name: 'Send invite' }).click()

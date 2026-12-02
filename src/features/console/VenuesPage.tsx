@@ -2,7 +2,7 @@ import { startTransition, useState, type FormEvent } from 'react'
 import { formatMoney } from '../../lib/format'
 import type { OwnerInviteSent, VenueOverview } from './api'
 import { DeleteVenueDialog } from './DeleteVenueDialog'
-import { useInviteVenueStaff, useReactivateVenue, useResendOwnerInvite, useSuspendVenue, useVenuesPage } from './hooks'
+import { useInviteVenueStaff, useLeadEmailForVenue, useReactivateVenue, useResendOwnerInvite, useSuspendVenue, useVenuesPage } from './hooks'
 import { DetailsButton, ListStatus, PanelSection, RecordPanel, SearchField, StatusBadge, StatusFilter } from './ListControls'
 import { focusDetails, returnFocus, useListParams } from './listParams'
 import { Pager } from './Pager'
@@ -16,11 +16,14 @@ const FILTER_OPTIONS = [['', 'All'], ['active', 'Active'], ['draft', 'Draft'], [
 type InviteMutation = ReturnType<typeof useResendOwnerInvite>
 
 /** An email form that sends someone a way into the venue's admin; the owner and staff forms share it. */
-function InviteForm({ venue, invite, title, hint, openLabel, emailLabel, submitLabel }: {
+function InviteForm({ venue, invite, title, hint, openLabel, emailLabel, submitLabel, initialEmail = '' }: {
   venue: VenueOverview; invite: InviteMutation; title: string; hint: string; openLabel: string; emailLabel: string; submitLabel: string
+  initialEmail?: string
 }) {
   const [open, setOpen] = useState(false)
-  const [email, setEmail] = useState('')
+  // null until the admin types: the field shows the seed, which may arrive after the form opened (T41.2).
+  const [typed, setTyped] = useState<string | null>(null)
+  const email = typed ?? initialEmail
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -43,7 +46,7 @@ function InviteForm({ venue, invite, title, hint, openLabel, emailLabel, submitL
         <form className="invite-form setting-wide" onSubmit={handleSubmit}>
           <label className="field">
             <span>{emailLabel}</span>
-            <input type="email" autoComplete="off" required value={email} onChange={(e) => { setEmail(e.target.value); invite.reset() }} />
+            <input type="email" autoComplete="off" required value={email} onChange={(e) => { setTyped(e.target.value); invite.reset() }} />
           </label>
           <button type="submit" className="btn btn-small" disabled={invite.isPending}>{submitLabel}</button>
           {sent && <p className="invite-sent" role="status">{SENT_MESSAGE[sent]} is on its way to {email}.</p>}
@@ -54,10 +57,15 @@ function InviteForm({ venue, invite, title, hint, openLabel, emailLabel, submitL
   )
 }
 
-/** Re-sends the owner a way in: the first invite can be used up, expired or never delivered (T14.5d). */
-function ResendInvite({ venue }: { venue: VenueOverview }) {
-  return <InviteForm venue={venue} invite={useResendOwnerInvite()} title="Owner" hint="Send the owner a fresh way in."
-    openLabel="Resend invite" emailLabel="Owner email" submitLabel="Send invite" />
+/**
+ * Sends the owner a way in (T14.5d): since T41.2 the first invite goes out from here, once Plotline has set the venue
+ * up. The email shows the won lead's when one matches, until the admin types their own.
+ */
+function OwnerInvite({ venue }: { venue: VenueOverview }) {
+  const invite = useResendOwnerInvite()
+  const seed = useLeadEmailForVenue(venue.name).data ?? ''
+  return <InviteForm venue={venue} invite={invite} title="Owner" hint="Send the owner a fresh way in."
+    openLabel="Send invite" emailLabel="Owner email" submitLabel="Send invite" initialEmail={seed} />
 }
 
 /** Invites a staff member to set up their own admin account for the venue, whatever its status (T24.2). */
@@ -92,7 +100,7 @@ function VenuePanel({ venue, onClose, onDelete }: { venue: VenueOverview; onClos
         <WalkInsControl venue={venue} />
       </PanelSection>
       <PanelSection title="Access">
-        <ResendInvite venue={venue} />
+        <OwnerInvite venue={venue} />
         <InviteStaff venue={venue} />
       </PanelSection>
       <PanelSection title="Danger zone" danger>

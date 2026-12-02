@@ -210,33 +210,30 @@ describe('Leads rows and detail panel', () => {
     const panel = await panelFor('Bravo Club')
     await userEvent.click(within(panel).getByRole('button', { name: 'Create venue' }))
     expect(within(panel).getByLabelText('Venue name')).toHaveValue('Bravo Club')
-    expect(within(panel).getByLabelText('Owner email')).toHaveValue('b@example.com')
+    expect(within(panel).queryByLabelText('Owner email')).toBeNull()
   })
 
-  it('creates the venue, invites the owner and marks the lead won from the panel', async () => {
+  it('creates the venue and marks the lead won from the panel, without inviting anyone', async () => {
     mocks.leads.mockResolvedValue({ rows: [lead({ venue_name: 'Smash Club' })], total: 1 })
     renderAt('/leads?open=l1')
     const panel = await panelFor('Smash Club')
     await userEvent.click(within(panel).getByRole('button', { name: 'Create venue' }))
-    await userEvent.click(within(panel).getByRole('button', { name: 'Create venue and invite owner' }))
+    await userEvent.click(within(panel).getByRole('button', { name: 'Create venue' }))
     expect(await within(panel).findByRole('status')).toHaveTextContent('smash-club.plotline.fit')
     expect(mocks.createVenue).toHaveBeenCalledWith({ slug: 'smash-club', name: 'Smash Club', timezone: 'Asia/Manila' })
-    expect(mocks.invite).toHaveBeenCalledWith({ venueId: 'v-1', email: 'ana@example.com' })
+    expect(mocks.invite).not.toHaveBeenCalled()
     expect(mocks.update).toHaveBeenCalledWith('l1', { status: 'won' })
   })
 
-  it('retries a failed invite without creating the venue twice', async () => {
+  it('a failed create shows the error and leaves the lead status alone', async () => {
     mocks.leads.mockResolvedValue({ rows: [lead({ venue_name: 'Smash Club' })], total: 1 })
-    mocks.invite.mockRejectedValueOnce(new Error('invite failed')).mockResolvedValue({ invited: true })
+    mocks.createVenue.mockRejectedValue(new Error('create failed'))
     renderAt('/leads?open=l1')
     const panel = await panelFor('Smash Club')
     await userEvent.click(within(panel).getByRole('button', { name: 'Create venue' }))
-    await userEvent.click(within(panel).getByRole('button', { name: 'Create venue and invite owner' }))
-    expect(await within(panel).findByRole('alert')).toHaveTextContent('invite failed')
+    await userEvent.click(within(panel).getByRole('button', { name: 'Create venue' }))
+    expect(await within(panel).findByRole('alert')).toHaveTextContent('create failed')
     expect(mocks.update).not.toHaveBeenCalled()
-    await userEvent.click(within(panel).getByRole('button', { name: 'Create venue and invite owner' }))
-    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith('l1', { status: 'won' }))
-    expect(mocks.createVenue).toHaveBeenCalledTimes(1)
   })
 })
 

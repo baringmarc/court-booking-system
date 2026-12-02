@@ -40,17 +40,30 @@ test('a lead becomes a published, showcased venue', async ({ page }) => {
     const lead = page.getByRole('dialog', { name: new RegExp(venueName) }).or(page.getByRole('region', { name: new RegExp(venueName) }))
     await lead.getByRole('button', { name: 'Create venue' }).click()
     await lead.getByLabel('Subdomain').fill(slug)
-    await lead.getByRole('button', { name: 'Create venue and invite owner' }).click()
+    await lead.getByRole('button', { name: 'Create venue' }).click()
     await expect(lead.getByRole('status')).toContainText(`${slug}.plotline.fit`)
+    await expect(lead.getByRole('status')).not.toContainText(/invit/i)
+    await expect(lead.getByRole('link', { name: 'Open admin' })).toHaveAttribute('href', `https://${slug}.plotline.fit/admin`)
+    expect(await axeBothSchemes(page)).toEqual([])
 
-    // A draft venue, its owner invited and the lead marked won.
+    // T41.2: a draft venue and the lead marked won, with nobody invited yet.
     const { data: venue } = await service.from('venues').select('id, status').eq('slug', slug).single().throwOnError()
     expect(venue!.status).toBe('draft')
+    const { data: won } = await service.from('leads').select('status').eq('email', ownerEmail).single().throwOnError()
+    expect(won!.status).toBe('won')
+    expect((await service.from('venue_members').select('user_id').eq('venue_id', venue!.id).throwOnError()).data).toEqual([])
+
+    // The venue's panel offers "Send invite", seeded with the won lead's email; sending it makes the owner.
+    await page.goto(`${CONSOLE}venues?q=${slug}&open=${venue!.id}`)
+    const invitePanel = page.getByRole('dialog', { name: new RegExp(venueName) }).or(page.getByRole('region', { name: new RegExp(venueName) }))
+    await invitePanel.getByRole('button', { name: 'Send invite', exact: true }).click()
+    await expect(invitePanel.getByLabel('Owner email')).toHaveValue(ownerEmail)
+    await invitePanel.getByRole('button', { name: 'Send invite', exact: true }).click()
+    await expect(invitePanel.getByRole('status')).toContainText(`is on its way to ${ownerEmail}`)
+    await expect.poll(async () => (await service.rpc('user_id_by_email', { p_email: ownerEmail })).data).not.toBeNull()
     const { data: ownerId } = await service.rpc('user_id_by_email', { p_email: ownerEmail }).throwOnError()
     const { data: member } = await service.from('venue_members').select('role').eq('venue_id', venue!.id).eq('user_id', ownerId!).single().throwOnError()
     expect(member!.role).toBe('owner')
-    const { data: won } = await service.from('leads').select('status').eq('email', ownerEmail).single().throwOnError()
-    expect(won!.status).toBe('won')
     await service.auth.admin.updateUserById(ownerId!, { password: PASSWORD, email_confirm: true, user_metadata: { password_set: true } })
 
     // The owner finishes setup. Account details and player instructions remain independent publication requirements.
@@ -130,7 +143,7 @@ test('a lead becomes a published, showcased venue', async ({ page }) => {
         .toEqual([{ slug, city: 'Makati' }])
       await page.reload()
       await expect(venueCard.getByText('Showcase: Approved', { exact: true })).toBeVisible()
-      await expect(venueCard.getByRole('button', { name: 'Resend invite' })).toBeVisible()
+      await expect(venueCard.getByRole('button', { name: 'Send invite', exact: true })).toBeVisible()
       expect(await axeBothSchemes(page)).toEqual([])
 
       page.once('dialog', (dialog) => dialog.accept())
@@ -159,11 +172,18 @@ test('a lead becomes a published, showcased venue', async ({ page }) => {
     const { data: created } = await service.from('venues').select('id').eq('slug', slug).maybeSingle()
     if (created) {
       await service.from('venue_payment_accounts').delete().eq('venue_id', created.id)
+      await service.from('venue_members').delete().eq('venue_id', created.id).throwOnError()
       await deleteVenue(created.id)
       expect((await service.from('venues').select('id').eq('id', created.id).throwOnError()).data).toEqual([])
     }
     await service.from('leads').delete().eq('venue_name', venueName).throwOnError()
     expect((await service.from('leads').select('id').eq('venue_name', venueName).throwOnError()).data).toEqual([])
+    // The owner account made by "Send invite" goes last, after its membership.
+    const { data: ownerUser } = await service.rpc('user_id_by_email', { p_email: ownerEmail })
+    if (ownerUser) {
+      await service.from('venue_members').delete().eq('user_id', ownerUser)
+      await service.auth.admin.deleteUser(ownerUser)
+    }
   }
 })
 
