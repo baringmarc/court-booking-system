@@ -12,7 +12,7 @@ import { AdminLayout } from './AdminLayout'
 import { subscribeToBookingChanges } from './api'
 import type { BookingChange } from './bookingAlerts'
 
-vi.mock('../auth/api', () => ({ fetchMemberVenues: vi.fn().mockResolvedValue([]) }))
+vi.mock('../auth/api', () => ({ fetchMemberVenues: vi.fn().mockResolvedValue([]), fetchIsPlatformAdmin: vi.fn().mockResolvedValue(false) }))
 vi.mock('./api', async (original) => ({ ...(await original<object>()), subscribeToBookingChanges: vi.fn() }))
 vi.mock('../catalog/hooks', async (original) => ({ ...(await original<object>()), useVenueSettings: () => ({ data: { name: 'Test Venue' } }) }))
 

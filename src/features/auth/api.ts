@@ -19,6 +19,12 @@ export async function fetchAdminVenueIds(userId: string): Promise<string[]> {
   return rows.map((r) => r.venue_id)
 }
 
+/** Whether the user is a platform admin (RLS lets them read only their own `platform_admins` row). */
+export async function fetchIsPlatformAdmin(userId: string): Promise<boolean> {
+  const row = unwrap(await supabase.from('platform_admins').select('user_id').eq('user_id', userId).maybeSingle())
+  return row !== null
+}
+
 /** The venues the user belongs to, by slug, for the admin venue switcher (T13.4). */
 export async function fetchMemberVenues(userId: string): Promise<{ id: string; slug: string }[]> {
   const rows = unwrap(await supabase.from('venue_members').select('venue_id, venues(id, slug)').eq('user_id', userId))

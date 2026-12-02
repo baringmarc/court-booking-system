@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { User } from '@supabase/supabase-js'
@@ -8,7 +9,7 @@ import { AuthContext, type AuthState } from '../auth/AuthContext'
 import { VenueContext } from '../venue/VenueContext'
 import { AdminGuard } from './AdminGuard'
 
-vi.mock('../auth/api', () => ({ setPassword: vi.fn(async () => {}) }))
+vi.mock('../auth/api', () => ({ setPassword: vi.fn(async () => {}), fetchIsPlatformAdmin: vi.fn().mockResolvedValue(false) }))
 
 const VENUE = { id: 'venue-a', slug: 'a-venue', status: 'active' as const }
 
@@ -23,6 +24,7 @@ function invitedUser(extra: Record<string, unknown> = {}, providers = ['email'])
 
 function renderGuard(auth: AuthState) {
   render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <VenueContext.Provider value={VENUE}><AuthContext.Provider value={auth}>
       <MemoryRouter initialEntries={['/admin/bookings']}>
         <Routes>
@@ -31,7 +33,8 @@ function renderGuard(auth: AuthState) {
           </Route>
         </Routes>
       </MemoryRouter>
-    </AuthContext.Provider></VenueContext.Provider>,
+    </AuthContext.Provider></VenueContext.Provider>
+    </QueryClientProvider>,
   )
 }
 

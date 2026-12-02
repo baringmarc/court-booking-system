@@ -6,11 +6,8 @@ import type { PaymentAccountInput, QrChange } from '../admin/api'
 import { clearStoredMedia, replaceStoredMedia } from '../admin/mediaReplace'
 import { qrStorageMessage } from '../admin/qrImage'
 
-/** Whether the user is a platform admin (RLS lets them read only their own `platform_admins` row). */
-export async function fetchIsPlatformAdmin(userId: string): Promise<boolean> {
-  const row = unwrap(await supabase.from('platform_admins').select('user_id').eq('user_id', userId).maybeSingle())
-  return row !== null
-}
+// Shared with the venue admin pages (T41.1), so it lives in auth and stays out of the console chunk's way.
+export { fetchIsPlatformAdmin } from '../auth/api'
 
 export type Lead = Tables<'leads'>
 export type LeadStatus = 'new' | 'talking' | 'won' | 'lost'
