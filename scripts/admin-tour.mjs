@@ -57,6 +57,8 @@ async function main() {
     console.log('desktop:')
     await top(page)
     await shoot(page, 'dashboard-desktop.png')
+    // T40.1: Earnings is on the dashboard's Insights tab.
+    await page.getByRole('tab', { name: 'Insights' }).click()
     const earnings = page.getByRole('region', { name: 'Earnings' })
     await earnings.getByRole('button', { name: 'This month' }).click()
     await earnings.getByRole('list', { name: 'Collected per day' }).waitFor()

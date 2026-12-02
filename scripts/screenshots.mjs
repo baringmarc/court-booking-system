@@ -151,7 +151,8 @@ async function main() {
       await adminPage.getByRole('heading', { name: "Today's courts" }).waitFor()
       await shoot(adminPage, 'admin-dashboard', kind)
       // Earnings (T10.7) with the split-bar booked hours (T11.5), from the section's heading down.
-      // "This month", so the demo bookings later in the month fill the bars.
+      // "This month", so the demo bookings later in the month fill the bars. It's on the Insights tab (T40.1).
+      await adminPage.getByRole('tab', { name: 'Insights' }).click()
       const earnings = adminPage.getByRole('region', { name: 'Earnings' })
       await earnings.getByRole('button', { name: 'This month' }).click()
       await earnings.getByRole('list', { name: 'Collected per day' }).waitFor()

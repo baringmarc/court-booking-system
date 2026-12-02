@@ -22,6 +22,13 @@ async function axeViolations(page: Page) {
   return found
 }
 
+/** T40.1: Earnings sits on the dashboard's Insights tab (URL `?view=insights`, so a reload keeps it). */
+async function openInsights(page: Page) {
+  await page.getByRole('tab', { name: 'Insights' }).click()
+  await expect(page.getByRole('tab', { name: 'Insights' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page).toHaveURL(/view=insights/)
+}
+
 const pesos = (text: string | null) => Number((text ?? '').replace(/[^\d.]/g, ''))
 
 const FEE = 10
@@ -55,6 +62,7 @@ async function splitAmounts(page: Page) {
 test('a walk-in paid today shows up in the collected total, and the earnings section reads well', async ({ page }) => {
   const admin = await createAdmin()
   await logInAdmin(page, admin.email, admin.password, '/admin')
+  await openInsights(page)
   const earnings = page.getByRole('region', { name: 'Earnings' })
   const total = earnings.locator('.big-number').first()
   await expect(total).toHaveText(/₱/)
@@ -131,6 +139,7 @@ async function checkEarnings(page: Page, before: number, reference: string) {
 test('a confirmed online booking paid today raises total revenue, your earnings and Plotline fees (T11.14)', async ({ page }) => {
   const admin = await createAdmin()
   await logInAdmin(page, admin.email, admin.password, '/admin')
+  await openInsights(page)
   const earnings = page.getByRole('region', { name: 'Earnings' })
   const split = earnings.getByRole('list', { name: 'Revenue split' })
   await expect(split.getByRole('listitem')).toHaveCount(3)

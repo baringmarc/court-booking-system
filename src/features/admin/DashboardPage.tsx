@@ -19,6 +19,8 @@ import { EarningsSection } from './EarningsSection'
 import { SetupChecklist } from './SetupChecklist'
 import { PostOpenSlotsDialog } from './PostOpenSlotsDialog'
 import { useVenue } from '../venue/useVenue'
+import { DashboardTabList } from './DashboardTabs'
+import { dashboardPanelProps, useDashboardView, type DashboardView } from './dashboardTabState'
 import { extrasSummary } from '../booking/extras'
 
 // Shown only where Plotline has turned walk-ins on for the venue (T18.4, venue_settings.walk_ins_enabled); the form
@@ -29,6 +31,7 @@ export function DashboardPage() {
   const venue = useVenue()
   const settings = useVenueSettings()
   const courts = useCourts()
+  const [view, setView] = useDashboardView()
 
   return (
     <section className="page">
@@ -37,15 +40,19 @@ export function DashboardPage() {
         <a className="btn btn-small btn-outline" href="/guides/venue-owner-manual.pdf" download>Download owner manual (PDF)</a>
       </div>
       {venue.status === 'draft' && <SetupChecklist />}
-      {settings.isPending || courts.isPending ? (
-        <PageLoader />
-      ) : settings.isError ? (
-        <ErrorMessage error={settings.error} onRetry={() => settings.refetch()} />
-      ) : courts.isError ? (
-        <ErrorMessage error={courts.error} onRetry={() => courts.refetch()} />
-      ) : (
-        <Dashboard settings={settings.data} courts={courts.data} />
-      )}
+      {/* T40.1: Today and Insights. Only the open view renders, so Insights fetches nothing until it's opened. */}
+      <DashboardTabList view={view} onView={setView} />
+      <div {...dashboardPanelProps(view)}>
+        {settings.isPending || courts.isPending ? (
+          <PageLoader />
+        ) : settings.isError ? (
+          <ErrorMessage error={settings.error} onRetry={() => settings.refetch()} />
+        ) : courts.isError ? (
+          <ErrorMessage error={courts.error} onRetry={() => courts.refetch()} />
+        ) : (
+          <Dashboard settings={settings.data} courts={courts.data} view={view} />
+        )}
+      </div>
     </section>
   )
 }
@@ -54,7 +61,7 @@ const ACTIVE = new Set(['pending_payment', 'payment_submitted', 'confirmed', 'co
 
 const DAY_CARDS = ['Proofs to review', "Today's bookings", 'Next booking', 'Refunds owed']
 
-function Dashboard({ settings, courts }: { settings: VenueSettings; courts: Court[] }) {
+function Dashboard({ settings, courts, view }: { settings: VenueSettings; courts: Court[]; view: DashboardView }) {
   const tz = settings.timezone
   const now = useNow(30_000)
   // "Today" is the operating day running now (T9.10), read from the effective schedule (get_staff_schedule, T32.2):
@@ -65,6 +72,7 @@ function Dashboard({ settings, courts }: { settings: VenueSettings; courts: Cour
   if (yesterday.isPending || current.isPending || yesterday.isError || current.isError) {
     const failed = yesterday.isError ? yesterday : current.isError ? current : null
     const retry = () => { if (yesterday.isError) yesterday.refetch(); if (current.isError) current.refetch() }
+    if (view === 'insights') return failed ? <ErrorMessage error={failed.error} onRetry={retry} /> : <PageLoader />
     return (
       <div className="dash-cards">
         {DAY_CARDS.map((title) => (
@@ -78,6 +86,7 @@ function Dashboard({ settings, courts }: { settings: VenueSettings; courts: Cour
   }
   const yesterdayRunning = yesterday.data.some((p) => Date.parse(p.period_start) <= now.getTime() && now.getTime() < Date.parse(p.period_end))
   const today = yesterdayRunning ? addDays(localDate, -1) : localDate
+  if (view === 'insights') return <EarningsSection today={today} timeZone={tz} currency={settings.currency} />
   return <DashboardDay settings={settings} courts={courts} now={now} today={today} />
 }
 
@@ -231,8 +240,6 @@ function DashboardDay({ settings, courts, now, today }: { settings: VenueSetting
           </ul>
         )}
       </section>
-
-      <EarningsSection today={today} timeZone={tz} currency={currency} />
     </div>
   )
 }

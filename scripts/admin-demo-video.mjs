@@ -260,6 +260,8 @@ async function main() {
       await caption(5)
       await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
       await click(nav('Dashboard'))
+      // T40.1: Earnings is on the dashboard's Insights tab.
+      await click(page.getByRole('tab', { name: 'Insights' }))
       const earnings = page.getByRole('region', { name: 'Earnings' })
       await click(earnings.getByRole('button', { name: 'This month' }))
       await earnings.getByRole('list', { name: 'Collected per day' }).waitFor()

@@ -41,7 +41,6 @@ async function renderDashboard() {
   const { DashboardPage } = await import('./DashboardPage')
   render(<MemoryRouter><DashboardPage /></MemoryRouter>)
   await screen.findByRole('heading', { name: 'Proofs to review' })
-  await screen.findByRole('heading', { name: 'Earnings' })
 }
 const card = (name: string) => within(screen.getByRole('heading', { name }).closest('section')!)
 const headings = () => screen.getAllByRole('heading', { level: 2 }).map((el) => el.textContent ?? '')
@@ -53,11 +52,11 @@ describe('DashboardPage today-first order and links (T27.7)', () => {
     h.walkIns = false
   })
 
-  it('shows proofs, bookings, next booking, courts, schedule, then earnings last', async () => {
+  it('shows proofs, bookings, next booking, courts, then schedule on Today (Earnings moved to Insights, T40.1)', async () => {
     await renderDashboard()
     const order = headings()
     expect(order.map((t) => t.replace(/ · .*/, ''))).toEqual([
-      'Proofs to review', "Today's bookings", 'Next booking', 'Refunds owed', "Today's courts", "Today's schedule", 'Earnings',
+      'Proofs to review', "Today's bookings", 'Next booking', 'Refunds owed', "Today's courts", "Today's schedule",
     ])
   })
 
@@ -66,7 +65,7 @@ describe('DashboardPage today-first order and links (T27.7)', () => {
     await renderDashboard()
     await screen.findByRole('heading', { name: 'Walk-in booking' })
     expect(headings().map((t) => t.replace(/ · .*/, ''))).toEqual([
-      'Proofs to review', "Today's bookings", 'Next booking', 'Refunds owed', 'Walk-in booking', "Today's courts", "Today's schedule", 'Earnings',
+      'Proofs to review', "Today's bookings", 'Next booking', 'Refunds owed', 'Walk-in booking', "Today's courts", "Today's schedule",
     ])
   })
 

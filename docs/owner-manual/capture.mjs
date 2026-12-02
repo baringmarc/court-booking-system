@@ -247,9 +247,11 @@ try {
   // 9. Dashboard after the first paid booking
   await page.setViewportSize({ width: 900, height: 1200 })
   await visit('')
+  await shot('day-view', page.getByRole('region', { name: "Today's courts" }), { pad: 4 })
+  // T40.1: Earnings is on the dashboard's Insights tab.
+  await page.getByRole('tab', { name: 'Insights' }).click()
   await expect(page.getByRole('list', { name: 'Revenue split' })).toContainText('₱410')
   await shot('earnings', page.getByRole('list', { name: 'Revenue split' }), { pad: 4 })
-  await shot('day-view', page.getByRole('region', { name: "Today's courts" }), { pad: 4 })
 
   // 10. Reports
   await visit('/reports')
