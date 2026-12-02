@@ -1,4 +1,4 @@
-// T33.1: the slot grid opens scrolled so the row containing "now" sits just under the sticky header.
+// T39.1: the slot grid opens scrolled so the row containing "now" sits just under the sticky header.
 import { render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Court } from '../catalog/api'
@@ -25,7 +25,7 @@ const evening = hoursFrom('2030-01-07T08:00:00.000Z', 6)
 type GridProps = Partial<React.ComponentProps<typeof SlotGrid>>
 function ui(times: string[], props: GridProps = {}) {
   return (
-    <SlotGrid courts={courtsAB} times={times} slotsByCourt={mapFor(times)} selection={null}
+    <SlotGrid courts={courtsAB} times={times} slotsByCourt={mapFor(times)} selection={[]}
       onToggle={vi.fn()} timeZone="Asia/Manila" currency="PHP" {...props} />
   )
 }
@@ -54,7 +54,7 @@ function setNow(iso: string) {
   vi.setSystemTime(new Date(iso))
 }
 
-describe('SlotGrid scrolls to the current hour (T33.1)', () => {
+describe('SlotGrid scrolls to the current hour (T39.1)', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] })
     stubLayout()
@@ -164,7 +164,7 @@ describe('SlotGrid scrolls to the current hour (T33.1)', () => {
     region().scrollTop = 7 // the user scrolled
     view.rerender(ui(evening, { date: '2030-01-07', slotsByCourt: mapFor(evening) }))
     expect(region().scrollTop).toBe(7)
-    const selection: Selection = { courtId: 'A', starts: [evening[0]] }
+    const selection: Selection = [{ courtId: 'A', start: evening[0] }]
     view.rerender(ui(evening, { date: '2030-01-07', slotsByCourt: mapFor(evening), selection }))
     expect(region().scrollTop).toBe(7)
   })

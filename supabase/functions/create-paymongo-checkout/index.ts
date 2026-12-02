@@ -4,6 +4,7 @@
 //   1. proof_target                 -> authorize and check the booking is payable (same rules as proof upload)
 //      venue_settings of the booking's venue -> refuse (409 online_payments_off) unless Plotline turned online payments on
 //   2. paymongo_checkout_for        -> reuse the booking's stored, still usable session
+//      booking_extras of the booking (a group's: of its lead) -> one line per extra (T37.4)
 //   3. create a session at PayMongo with the test key (or a fake one with PAYMONGO_MODE=stub on the local stack)
 //   4. record_paymongo_checkout     -> store it; if another request stored one first, return that one
 import { withSupabase } from 'npm:@supabase/server@1'
@@ -13,6 +14,9 @@ import {
   checkAmountPayable,
   checkoutMode,
   checkoutRequestBody,
+  extraLineItems,
+  feeCentavosFor,
+  groupCheckoutRequestBody,
   PAYMONGO_API,
   parseCheckoutResponse,
   stubCheckoutSession,
@@ -65,8 +69,10 @@ export default {
         p_user_id: callerUserId(ctx),
       })
       if (target.error) throw rpcError(target.error)
-      const booking = target.data?.[0] as { booking_id: string; total_amount: number; amount_due: number } | undefined
+      const booking = target.data?.[0]
       if (!booking) throw new ProofError('not_found', 'Booking not found.', 404)
+      // A booking group (T33.2) pays once for every court: the group total, one line per court.
+      const groupId = booking.booking_group_id
 
       // The booking's venue's online payments switch (T11.22, per venue since T12.10): Plotline turns it on once the
       // venue's PayMongo account is ready.
@@ -78,8 +84,9 @@ export default {
         throw new ProofError('online_payments_off', "Online payment isn't offered here. Please upload a proof of payment instead.", 409)
       }
 
-      // The court price plus the booking fee (T11.12); record_paymongo_payment checks the same amount.
-      const amountCentavos = toCentavos(booking.amount_due)
+      // The court price plus the extras and the booking fee (T11.12, T37.1); record_paymongo_payment checks the same amount. For a group,
+      // the sum over its courts (record_paymongo_checkout refuses any other amount).
+      const amountCentavos = toCentavos(groupId ? booking.group_amount_due : booking.amount_due)
       const courtCentavos = toCentavos(booking.total_amount)
       checkAmountPayable(amountCentavos)
 
@@ -97,13 +104,54 @@ export default {
         console.error('create-paymongo-checkout: neither PUBLIC_ROOT_DOMAIN nor PUBLIC_SITE_URL is set')
         throw unavailable()
       }
-      const session = await createSession(checkoutRequestBody({
-        bookingId: booking.booking_id,
-        referenceCode,
-        courtCentavos,
-        feeCentavos: amountCentavos - courtCentavos,
-        base,
-      }))
+      // The checkout's extras (T37.4) are on its one booking, or for a group on its lead (T37.1). Their stored amounts
+      // are part of amount_due, so they get their own lines and the fee line is what is left.
+      const extrasRows = await admin
+        .from('booking_extras')
+        .select('name, quantity, amount')
+        .eq('booking_id', groupId ? (booking.lead_booking_id ?? booking.booking_id) : booking.booking_id)
+        .order('created_at')
+        .order('name')
+      if (extrasRows.error) throw rpcError(extrasRows.error)
+      const extras = extraLineItems(extrasRows.data)
+      const extrasCentavos = extras.reduce((sum, x) => sum + x.centavos, 0)
+
+      let body: ReturnType<typeof checkoutRequestBody>
+      if (groupId) {
+        const courts = await admin
+          .from('bookings')
+          .select('reference_code, total_amount, booking_fee, courts(name)')
+          .eq('booking_group_id', groupId)
+          .order('during')
+          .order('court_id')
+        if (courts.error) throw rpcError(courts.error)
+        const lines = courts.data.map((c) => ({
+          label: `${c.courts?.name ?? 'Court'} · ${c.reference_code}`,
+          centavos: toCentavos(c.total_amount),
+        }))
+        body = groupCheckoutRequestBody({
+          leadBookingId: booking.lead_booking_id ?? booking.booking_id,
+          referenceCode,
+          courts: lines,
+          extras,
+          feeCentavos: feeCentavosFor({
+            amountDueCentavos: amountCentavos,
+            courtCentavos: lines.reduce((sum, l) => sum + l.centavos, 0),
+            extrasCentavos,
+          }),
+          base,
+        })
+      } else {
+        body = checkoutRequestBody({
+          bookingId: booking.booking_id,
+          referenceCode,
+          courtCentavos,
+          extras,
+          feeCentavos: feeCentavosFor({ amountDueCentavos: amountCentavos, courtCentavos, extrasCentavos }),
+          base,
+        })
+      }
+      const session = await createSession(body)
 
       const stored = await admin.rpc('record_paymongo_checkout', {
         p_booking_id: booking.booking_id,

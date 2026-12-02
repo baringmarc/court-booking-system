@@ -31,6 +31,7 @@ test('Same time next week on a confirmed booking opens checkout one week on, and
   await pickFirstFreeSlot(page, { date: venueDate(12), sport: 'pickleball', court: 'Pickleball 1' })
   await page.getByLabel('Name').fill(`${E2E_PREFIX} Rebook Guest`)
   await page.getByLabel('Email').fill(`e2e-rebook-${Date.now()}@example.com`)
+  await page.getByLabel('Mobile number', { exact: true }).fill('0917 000 3838')
   await page.getByRole('button', { name: 'Reserve and continue to payment' }).click()
   await expect(page.getByRole('heading', { name: 'Booking reserved' })).toBeVisible()
   const reference = new URL(page.url()).pathname.split('/').pop()!
@@ -62,6 +63,7 @@ test('Same time next week on a confirmed booking opens checkout one week on, and
 
   await page.getByLabel('Name').fill(`${E2E_PREFIX} Rebook Guest`)
   await page.getByLabel('Email').fill(`e2e-rebook-again-${Date.now()}@example.com`)
+  await page.getByLabel('Mobile number', { exact: true }).fill('0917 000 3838')
   await page.getByRole('button', { name: 'Reserve and continue to payment' }).click()
   await expect(page.getByRole('heading', { name: 'Booking reserved' })).toBeVisible()
   const newReference = new URL(page.url()).pathname.split('/').pop()!

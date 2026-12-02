@@ -1,4 +1,4 @@
-// T33.1: today's slot grid opens scrolled so the current hour sits under the sticky header; other days open at the top.
+// T39.1: today's slot grid opens scrolled so the current hour sits under the sticky header; other days open at the top.
 // The browser clock is fixed to 20:15 or 12:15 Manila today; the server's "now" is the real time (L4), so only row positions
 // are asserted, never which slots are past or enabled. Creates no data.
 import { expect, test, type Page } from '@playwright/test'

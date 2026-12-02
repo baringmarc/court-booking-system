@@ -48,7 +48,7 @@ export function SlotGrid({ courts, times, slotsByCourt, selection, onToggle, onO
   // The key lists Promo only on days that have a free promo slot.
   const hasPromo = [...slotsByCourt.values()].some((slots) => slots.some((s) => s.status === 'free' && s.promo_label))
 
-  // Today's grid opens at the row holding the current time (T33.1), once per day and sport shown: a refetch, a pick
+  // Today's grid opens at the row holding the current time (T39.1), once per day and sport shown: a refetch, a pick
   // or the player's own scrolling never moves it. Only the region scrolls (not the page), instantly.
   const regionRef = useRef<HTMLDivElement>(null)
   const scrolledFor = useRef<string | null>(null)
@@ -120,7 +120,7 @@ export function SlotGrid({ courts, times, slotsByCourt, selection, onToggle, onO
                     const where = joinNames(cell.columns.map((c) => courts[c].name))
                     const when = `${blockRange}${nextDayOf(times[cell.lastRow]) ? ' (next day)' : ''}`
                     const free = slot.status === 'free'
-                    const selected = free && selection?.courtId === court.id && selection.starts.includes(time)
+                    const selected = free && selection.some((p) => p.courtId === court.id && p.start === time)
                     const look: SlotLook = selected ? 'selected' : slot.status
                     const sessionId = slot.status === 'open_play' && onOpenPlay ? slot.open_play_session_id : null
                     // Booked slots name the booker by first name only (T9.8; the server never sends more).

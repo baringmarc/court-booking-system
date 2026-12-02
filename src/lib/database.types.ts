@@ -50,6 +50,7 @@ export type Database = {
           kind: string
           venue_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           billing_month: string
@@ -105,6 +106,7 @@ export type Database = {
           starts_at: string
           venue_id: string
         }
+        ComputedFields: never
         Insert: {
           court_id?: string | null
           created_at?: string
@@ -163,6 +165,7 @@ export type Database = {
           reason: string
           venue_id: string
         }
+        ComputedFields: never
         Insert: {
           booking_id: string
           changed_at?: string
@@ -234,10 +237,103 @@ export type Database = {
           },
         ]
       }
+      booking_extras: {
+        Row: {
+          amount: number
+          booking_id: string
+          created_at: string
+          extra_id: string
+          id: string
+          name: string
+          price: number
+          price_unit: string
+          quantity: number
+          venue_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          booking_id: string
+          created_at?: string
+          extra_id: string
+          id?: string
+          name: string
+          price: number
+          price_unit: string
+          quantity: number
+          venue_id: string
+        }
+        Update: {
+          amount?: number
+          booking_id?: string
+          created_at?: string
+          extra_id?: string
+          id?: string
+          name?: string
+          price?: number
+          price_unit?: string
+          quantity?: number
+          venue_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booking_extras_booking_fkey"
+            columns: ["venue_id", "booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["venue_id", "id"]
+          },
+          {
+            foreignKeyName: "booking_extras_extra_fkey"
+            columns: ["venue_id", "extra_id"]
+            isOneToOne: false
+            referencedRelation: "venue_extras"
+            referencedColumns: ["venue_id", "id"]
+          },
+        ]
+      }
+      booking_groups: {
+        Row: {
+          created_at: string
+          id: string
+          lead_booking_id: string | null
+          venue_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          lead_booking_id?: string | null
+          venue_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          lead_booking_id?: string | null
+          venue_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booking_groups_lead_fkey"
+            columns: ["venue_id", "lead_booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["venue_id", "id"]
+          },
+          {
+            foreignKeyName: "booking_groups_venue_id_fkey"
+            columns: ["venue_id"]
+            isOneToOne: false
+            referencedRelation: "venues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bookings: {
         Row: {
           amount_due: number
           booking_fee: number
+          booking_group_id: string | null
           cancel_reason: string | null
           cancelled_at: string | null
           cancelled_by: string | null
@@ -248,6 +344,7 @@ export type Database = {
           created_by: string | null
           during: unknown
           expires_at: string | null
+          extras_amount: number
           guest_email: string | null
           guest_name: string
           guest_phone: string | null
@@ -266,9 +363,11 @@ export type Database = {
           waiver_accepted_at: string | null
           waiver_text: string | null
         }
+        ComputedFields: never
         Insert: {
-          amount_due?: number
+          amount_due?: never
           booking_fee?: number
+          booking_group_id?: string | null
           cancel_reason?: string | null
           cancelled_at?: string | null
           cancelled_by?: string | null
@@ -279,6 +378,7 @@ export type Database = {
           created_by?: string | null
           during: unknown
           expires_at?: string | null
+          extras_amount?: number
           guest_email?: string | null
           guest_name: string
           guest_phone?: string | null
@@ -298,8 +398,9 @@ export type Database = {
           waiver_text?: string | null
         }
         Update: {
-          amount_due?: number
+          amount_due?: never
           booking_fee?: number
+          booking_group_id?: string | null
           cancel_reason?: string | null
           cancelled_at?: string | null
           cancelled_by?: string | null
@@ -310,6 +411,7 @@ export type Database = {
           created_by?: string | null
           during?: unknown
           expires_at?: string | null
+          extras_amount?: number
           guest_email?: string | null
           guest_name?: string
           guest_phone?: string | null
@@ -329,6 +431,13 @@ export type Database = {
           waiver_text?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "bookings_booking_group_fkey"
+            columns: ["venue_id", "booking_group_id"]
+            isOneToOne: false
+            referencedRelation: "booking_groups"
+            referencedColumns: ["venue_id", "id"]
+          },
           {
             foreignKeyName: "bookings_cancelled_by_fkey"
             columns: ["cancelled_by"]
@@ -390,6 +499,7 @@ export type Database = {
           start_minute: number
           venue_id: string
         }
+        ComputedFields: never
         Insert: {
           court_id: string
           created_at?: string
@@ -427,6 +537,7 @@ export type Database = {
           sort_order: number
           venue_id: string
         }
+        ComputedFields: never
         Insert: {
           court_id: string
           created_at?: string
@@ -466,6 +577,7 @@ export type Database = {
           promo_id: string
           venue_id: string
         }
+        ComputedFields: never
         Insert: {
           court_id: string
           promo_id: string
@@ -507,6 +619,7 @@ export type Database = {
           starts_on: string
           venue_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           days_of_week: number[]
@@ -551,6 +664,7 @@ export type Database = {
           start_hour: number
           venue_id: string
         }
+        ComputedFields: never
         Insert: {
           court_id: string
           day_of_week: number
@@ -590,6 +704,7 @@ export type Database = {
           updated_at: string
           venue_id: string
         }
+        ComputedFields: never
         Insert: {
           court_id: string
           schedule_mode?: string
@@ -627,6 +742,7 @@ export type Database = {
           updated_at: string
           venue_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           default_hourly_rate: number
@@ -667,7 +783,7 @@ export type Database = {
           booking_id: string
           change_id: string | null
           created_at: string
-          data: Json
+          data: NonNullable<Json>
           for_guest: boolean
           id: string
           kind: Database["public"]["Enums"]["email_kind"]
@@ -680,12 +796,13 @@ export type Database = {
           to_email: string
           venue_id: string
         }
+        ComputedFields: never
         Insert: {
           attempts?: number
           booking_id: string
           change_id?: string | null
           created_at?: string
-          data: Json
+          data: NonNullable<Json>
           for_guest: boolean
           id?: string
           kind: Database["public"]["Enums"]["email_kind"]
@@ -703,7 +820,7 @@ export type Database = {
           booking_id?: string
           change_id?: string | null
           created_at?: string
-          data?: Json
+          data?: NonNullable<Json>
           for_guest?: boolean
           id?: string
           kind?: Database["public"]["Enums"]["email_kind"]
@@ -754,6 +871,7 @@ export type Database = {
           token_hash: string
           venue_id: string
         }
+        ComputedFields: never
         Insert: {
           booking_id: string
           created_at?: string
@@ -793,6 +911,7 @@ export type Database = {
           recipients: string[]
           sent_by: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -833,6 +952,7 @@ export type Database = {
           status: string
           venue_id: string
         }
+        ComputedFields: never
         Insert: {
           billing_month: string
           created_at?: string
@@ -883,6 +1003,7 @@ export type Database = {
           updated_at: string
           venue_name: string
         }
+        ComputedFields: never
         Insert: {
           consented_at: string
           courts: number
@@ -936,6 +1057,7 @@ export type Database = {
           venue_id: string | null
           version: number
         }
+        ComputedFields: never
         Insert: {
           code: string
           courts: number
@@ -992,6 +1114,7 @@ export type Database = {
           session_id: string
           venue_id: string
         }
+        ComputedFields: never
         Insert: {
           court_id: string
           during: unknown
@@ -1035,19 +1158,20 @@ export type Database = {
           details: string
           ends_at: string
           id: string
-          links: Json
+          links: NonNullable<Json>
           starts_at: string
           title: string
           updated_at: string
           venue_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
           details?: string
           ends_at: string
           id?: string
-          links?: Json
+          links?: NonNullable<Json>
           starts_at: string
           title: string
           updated_at?: string
@@ -1059,7 +1183,7 @@ export type Database = {
           details?: string
           ends_at?: string
           id?: string
-          links?: Json
+          links?: NonNullable<Json>
           starts_at?: string
           title?: string
           updated_at?: string
@@ -1090,6 +1214,7 @@ export type Database = {
           open_time: string
           venue_id: string
         }
+        ComputedFields: never
         Insert: {
           close_time: string
           day_of_week: number
@@ -1122,6 +1247,7 @@ export type Database = {
           method: Database["public"]["Enums"]["payment_method"]
           paid_with: string | null
           payment_account_id: string | null
+          proof_deleted_at: string | null
           provider_checkout_id: string | null
           provider_event_id: string | null
           provider_payment_id: string | null
@@ -1136,6 +1262,7 @@ export type Database = {
           submitted_at: string
           venue_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           booking_id: string
@@ -1143,6 +1270,7 @@ export type Database = {
           method: Database["public"]["Enums"]["payment_method"]
           paid_with?: string | null
           payment_account_id?: string | null
+          proof_deleted_at?: string | null
           provider_checkout_id?: string | null
           provider_event_id?: string | null
           provider_payment_id?: string | null
@@ -1164,6 +1292,7 @@ export type Database = {
           method?: Database["public"]["Enums"]["payment_method"]
           paid_with?: string | null
           payment_account_id?: string | null
+          proof_deleted_at?: string | null
           provider_checkout_id?: string | null
           provider_event_id?: string | null
           provider_payment_id?: string | null
@@ -1219,14 +1348,17 @@ export type Database = {
       paymongo_checkouts: {
         Row: {
           amount_centavos: number
+          booking_group_id: string | null
           booking_id: string
           checkout_id: string
           checkout_url: string
           created_at: string
           venue_id: string
         }
+        ComputedFields: never
         Insert: {
           amount_centavos: number
+          booking_group_id?: string | null
           booking_id: string
           checkout_id: string
           checkout_url: string
@@ -1235,6 +1367,7 @@ export type Database = {
         }
         Update: {
           amount_centavos?: number
+          booking_group_id?: string | null
           booking_id?: string
           checkout_id?: string
           checkout_url?: string
@@ -1242,6 +1375,13 @@ export type Database = {
           venue_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "paymongo_checkouts_booking_group_fkey"
+            columns: ["venue_id", "booking_group_id"]
+            isOneToOne: false
+            referencedRelation: "booking_groups"
+            referencedColumns: ["venue_id", "id"]
+          },
           {
             foreignKeyName: "paymongo_checkouts_booking_id_fkey"
             columns: ["venue_id", "booking_id"]
@@ -1262,6 +1402,7 @@ export type Database = {
         Row: {
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           user_id: string
         }
@@ -1281,6 +1422,7 @@ export type Database = {
           qr_path: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           account_name?: string
           account_number?: string
@@ -1309,6 +1451,7 @@ export type Database = {
           id: boolean
           invoice_grace_days: number
         }
+        ComputedFields: never
         Insert: {
           booking_fee: number
           id?: boolean
@@ -1329,6 +1472,7 @@ export type Database = {
           phone: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           full_name?: string | null
@@ -1361,6 +1505,7 @@ export type Database = {
           updated_at: string
           venue_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           booking_id: string
@@ -1434,6 +1579,7 @@ export type Database = {
           role: string
           venue: string | null
         }
+        ComputedFields: never
         Insert: {
           approved?: boolean
           consented_at: string
@@ -1466,6 +1612,7 @@ export type Database = {
           id: string
           venue_id: string
         }
+        ComputedFields: never
         Insert: {
           builtin_key?: string | null
           created_at?: string
@@ -1490,6 +1637,54 @@ export type Database = {
           },
         ]
       }
+      venue_extras: {
+        Row: {
+          active: boolean
+          created_at: string
+          id: string
+          name: string
+          price: number
+          price_unit: string
+          sort_order: number
+          sports: Database["public"]["Enums"]["sport"][] | null
+          stock: number | null
+          venue_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          name: string
+          price: number
+          price_unit: string
+          sort_order?: number
+          sports?: Database["public"]["Enums"]["sport"][] | null
+          stock?: number | null
+          venue_id: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          name?: string
+          price?: number
+          price_unit?: string
+          sort_order?: number
+          sports?: Database["public"]["Enums"]["sport"][] | null
+          stock?: number | null
+          venue_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "venue_extras_venue_id_fkey"
+            columns: ["venue_id"]
+            isOneToOne: false
+            referencedRelation: "venues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       venue_info_sections: {
         Row: {
           body: string
@@ -1500,6 +1695,7 @@ export type Database = {
           updated_at: string
           venue_id: string
         }
+        ComputedFields: never
         Insert: {
           body?: string
           created_at?: string
@@ -1534,6 +1730,7 @@ export type Database = {
           user_id: string
           venue_id: string
         }
+        ComputedFields: never
         Insert: {
           role: string
           user_id: string
@@ -1563,6 +1760,7 @@ export type Database = {
           start_minute: number
           venue_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           day_of_week: number
@@ -1601,6 +1799,7 @@ export type Database = {
           updated_at: string
           venue_id: string
         }
+        ComputedFields: never
         Insert: {
           account_name?: string
           account_number?: string
@@ -1640,6 +1839,7 @@ export type Database = {
           updated_at: string
           venue_id: string
         }
+        ComputedFields: never
         Insert: {
           schedule_revision?: number
           schedule_v2_active?: boolean
@@ -1688,6 +1888,7 @@ export type Database = {
           waiver_text: string
           walk_ins_enabled: boolean
         }
+        ComputedFields: never
         Insert: {
           address?: string
           banner_alt?: string | null
@@ -1755,6 +1956,7 @@ export type Database = {
           url: string
           venue_id: string
         }
+        ComputedFields: never
         Insert: {
           platform: Database["public"]["Enums"]["venue_social_platform"]
           updated_at?: string
@@ -1786,6 +1988,7 @@ export type Database = {
           slug: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1813,6 +2016,7 @@ export type Database = {
           name: string | null
           slug: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
     }
@@ -1840,7 +2044,10 @@ export type Database = {
           to_email: string
         }[]
       }
-      claim_guest_bookings: { Args: never; Returns: number }
+      claim_guest_bookings: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       claim_guest_link_email: {
         Args: { p_reference_code: string; p_token: string }
         Returns: {
@@ -1856,6 +2063,7 @@ export type Database = {
       create_booking: {
         Args: {
           p_court_id: string
+          p_extras?: Json
           p_guest_email?: string
           p_guest_name?: string
           p_guest_phone?: string
@@ -1865,6 +2073,23 @@ export type Database = {
           p_waiver_accepted?: boolean
         }
         Returns: {
+          guest_token: string
+          id: string
+          reference_code: string
+        }[]
+      }
+      create_booking_group: {
+        Args: {
+          p_extras?: Json
+          p_guest_email?: string
+          p_guest_name?: string
+          p_guest_phone?: string
+          p_items: Json
+          p_waiver_accepted?: boolean
+        }
+        Returns: {
+          booking_group_id: string
+          court_id: string
           guest_token: string
           id: string
           reference_code: string
@@ -1921,6 +2146,7 @@ export type Database = {
         Args: { p_error?: string; p_id: string; p_outcome: string }
         Returns: Database["public"]["Enums"]["email_status"]
       }
+      finish_proof_purge: { Args: { p_payment_ids: string[] }; Returns: number }
       finish_venue_file_cleanup: {
         Args: { p_error: string; p_id: string; p_ok: boolean }
         Returns: undefined
@@ -1948,6 +2174,7 @@ export type Database = {
         Returns: {
           amount_due: number
           booking_fee: number
+          booking_group: Json
           cancel_reason: string
           cancelled_at: string
           cancelled_by_venue: boolean
@@ -1957,6 +2184,8 @@ export type Database = {
           court_name: string
           created_at: string
           expires_at: string
+          extras: Json
+          extras_amount: number
           guest_email: string
           guest_name: string
           id: string
@@ -2003,7 +2232,7 @@ export type Database = {
         Args: { p_invoice_id: string; p_limit?: number; p_offset?: number }
         Returns: Json
       }
-      invoices_overview: { Args: never; Returns: Json }
+      invoices_overview: { Args: Record<PropertyKey, never>; Returns: Json }
       invoices_page: {
         Args: {
           p_limit?: number
@@ -2015,6 +2244,14 @@ export type Database = {
         Returns: Json
       }
       issue_guest_link: { Args: { p_booking_id: string }; Returns: string }
+      list_proof_purge: {
+        Args: { p_limit: number }
+        Returns: {
+          kind: string
+          path: string
+          payment_id: string
+        }[]
+      }
       mark_invoice_paid: {
         Args: { p_invoice_id: string; p_method: string; p_reference: string }
         Returns: undefined
@@ -2042,7 +2279,10 @@ export type Database = {
         Args: { p_reference_code: string; p_token: string; p_user_id: string }
         Returns: {
           amount_due: number
+          booking_group_id: string
           booking_id: string
+          group_amount_due: number
+          lead_booking_id: string
           total_amount: number
         }[]
       }
@@ -2229,7 +2469,7 @@ export type Database = {
       venue_deletion_preview: { Args: { p_venue_id: string }; Returns: Json }
       venue_setup_status: { Args: { p_venue_id: string }; Returns: Json }
       venue_statement: { Args: { p_venue_id?: string }; Returns: Json }
-      venues_overview: { Args: never; Returns: Json }
+      venues_overview: { Args: Record<PropertyKey, never>; Returns: Json }
       venues_page: {
         Args: {
           p_limit?: number

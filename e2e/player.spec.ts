@@ -25,6 +25,7 @@ test('a signed-in player books with prefilled details and sees it without a toke
   await expect(page.getByLabel('Email')).toHaveAttribute('readonly', '')
   await expect(page.getByText('Free online cancellation until 1 hour before your start time')).toBeVisible()
   await expect(page.getByText('Refunds for paid bookings are arranged with the venue.')).toBeVisible()
+  await page.getByLabel('Mobile number', { exact: true }).fill('0917 000 3838')
   await page.getByRole('button', { name: 'Reserve and continue to payment' }).click()
 
   await expect(page.getByRole('heading', { name: 'Booking reserved' })).toBeVisible()

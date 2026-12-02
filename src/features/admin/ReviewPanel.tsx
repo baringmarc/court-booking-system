@@ -6,6 +6,7 @@ import { amountMismatch, paymentLabel } from '../booking/proofInput'
 import { displayStatus, STATUS_LABELS } from '../booking/status'
 import { pendingPayment, type AdminBooking } from './api'
 import { onlinePayments, paymentFlags, sourceLabel } from './paymentFlags'
+import { BookedExtras } from '../booking/BookedExtras'
 
 export type ProofLink = { state: 'none' } | { state: 'loading' } | { state: 'error' } | { state: 'ready'; url: string }
 
@@ -54,6 +55,7 @@ export function ReviewPanel({ booking, timeZone, currency, proof, pending, error
           <dd>{formatDateLabel(date, timeZone)}, {formatHour(hourInZone(booking.slot_start, timeZone))}–{formatHour(hourInZone(booking.slot_end, timeZone))}</dd>
         </div>
         <div><dt>Court price</dt><dd>{formatMoney(booking.total_amount, currency)}</dd></div>
+        {(booking.extras_amount ?? 0) > 0 && <div><dt>Extras</dt><dd>{formatMoney(booking.extras_amount ?? 0, currency)}</dd></div>}
         {booking.booking_fee > 0 && <div><dt>Booking fee</dt><dd>{formatMoney(booking.booking_fee, currency)}</dd></div>}
         <div><dt>Total</dt><dd>{formatMoney(booking.amount_due, currency)}</dd></div>
         <div><dt>Customer</dt><dd>{booking.guest_name}</dd></div>
@@ -61,6 +63,7 @@ export function ReviewPanel({ booking, timeZone, currency, proof, pending, error
         {booking.guest_email && <div><dt>Email</dt><dd>{booking.guest_email}</dd></div>}
         {booking.rejection_count > 0 && <div><dt>Rejections</dt><dd>{booking.rejection_count}</dd></div>}
       </dl>
+      <BookedExtras extras={booking.extras} currency={currency} />
 
       {booking.status === 'cancelled' && (
         <div className="stack">
@@ -137,7 +140,7 @@ export function ReviewPanel({ booking, timeZone, currency, proof, pending, error
   )
 }
 
-function ProofPreview({ path, proof }: { path: string | null; proof: ProofLink }) {
+export function ProofPreview({ path, proof }: { path: string | null; proof: ProofLink }) {
   if (!path) return <p className="muted small">No file attached (recorded without a proof).</p>
   if (proof.state === 'loading' || proof.state === 'none') return <p className="muted small">Loading proof…</p>
   if (proof.state === 'error') return <p className="form-error">The proof file could not be loaded.</p>

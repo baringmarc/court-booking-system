@@ -141,7 +141,7 @@ await service.from('venue_members').insert({ venue_id: venue.id, user_id: adminI
 const playerEmail = `smoke-email-player-${stamp}@example.com`
 const { sb: player } = await signedInUser(playerEmail)
 const ps = await freeSlot(player)
-const { data: pb, error: pe } = await player.rpc('create_booking', { p_court_id: ps.court_id, p_start: ps.slot_start, p_slots: 1 })
+const { data: pb, error: pe } = await player.rpc('create_booking', { p_court_id: ps.court_id, p_start: ps.slot_start, p_slots: 1, p_guest_phone: '0917 000 4444' })
 if (pe) throw pe
 const pRef = pb[0].reference_code, pId = pb[0].id
 

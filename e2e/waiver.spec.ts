@@ -29,6 +29,7 @@ test.describe.serial('waiver', () => {
     expect(overflow).toBeLessThanOrEqual(0)
 
     // Unticked: refused with a message, nothing booked.
+    await page.getByLabel('Mobile number', { exact: true }).fill('0917 000 3838')
     await page.getByRole('button', { name: 'Reserve and continue to payment' }).click()
     await expect(page.getByText('Tick the box to accept the waiver.')).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Booking reserved' })).toHaveCount(0)

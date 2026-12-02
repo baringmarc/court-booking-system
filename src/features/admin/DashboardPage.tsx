@@ -19,6 +19,7 @@ import { EarningsSection } from './EarningsSection'
 import { SetupChecklist } from './SetupChecklist'
 import { PostOpenSlotsDialog } from './PostOpenSlotsDialog'
 import { useVenue } from '../venue/useVenue'
+import { extrasSummary } from '../booking/extras'
 
 // Shown only where Plotline has turned walk-ins on for the venue (T18.4, venue_settings.walk_ins_enabled); the form
 // stays in its own lazy chunk inside the admin bundle.
@@ -82,6 +83,8 @@ function Dashboard({ settings, courts }: { settings: VenueSettings; courts: Cour
 
 function DashboardDay({ settings, courts, now, today }: { settings: VenueSettings; courts: Court[]; now: Date; today: string }) {
   const tz = settings.timezone
+  // The public availability refuses a draft venue (venue_unavailable), so a draft's grid waits for publishing (T35.1).
+  const draft = useVenue().status === 'draft'
   const currency = settings.currency
   // Earnings count money on today's calendar date (money is counted by day).
   const dayEnd = zonedLocalToISO(`${addDays(today, 1)}T00:00`, tz)
@@ -91,7 +94,7 @@ function DashboardDay({ settings, courts, now, today }: { settings: VenueSetting
   const schedule = useAdminBookings({ status: 'all', source: 'all', date: today, q: '', sort: null }, tz)
   // An overnight day also has bookings on the next calendar date.
   const scheduleNext = useAdminBookings({ status: 'all', source: 'all', date: addDays(today, 1), q: '', sort: null }, pastMidnight ? tz : undefined)
-  const availability = useAvailability(today)
+  const availability = useAvailability(today, { enabled: !draft })
   const openPlay = useUpcomingOpenPlay({ enabled: !!availability.data?.some((s) => s.status === 'open_play') })
   const queue = useProofQueueCount()
   const refundsOwed = useRefundsOwedCount()
@@ -106,7 +109,7 @@ function DashboardDay({ settings, courts, now, today }: { settings: VenueSetting
   ).filter((b) => ACTIVE.has(displayStatus(b, now)))
   const next = nextBooking(todays, now)
   const [posting, setPosting] = useState(false)
-  const gridReady = courts.length > 0 && !availability.isPending && !availability.isError && !schedulePending && !scheduleError
+  const gridReady = !draft && courts.length > 0 && !availability.isPending && !availability.isError && !schedulePending && !scheduleError
   // T27.7: each card opens the bookings it counts.
   const todayLink = `/admin/bookings?${filtersToParams({ ...DEFAULT_FILTERS, status: 'all', date: today })}`
   const refundsLink = `/admin/bookings?${filtersToParams({ ...DEFAULT_FILTERS, status: 'all', refund: 'owed' })}`
@@ -188,6 +191,8 @@ function DashboardDay({ settings, courts, now, today }: { settings: VenueSetting
             <p className="muted">No courts yet.</p>
             <Link to="/admin/courts/new" className="btn btn-small">Add court</Link>
           </div>
+        ) : draft ? (
+          <p className="muted">Players can book once you publish your venue. Your courts and their free times show here then.</p>
         ) : availability.isPending || schedulePending ? <PageLoader /> : availability.isError ? (
           <ErrorMessage error={availability.error} onRetry={() => availability.refetch()} />
         ) : scheduleError ? (
@@ -214,6 +219,10 @@ function DashboardDay({ settings, courts, now, today }: { settings: VenueSetting
                   <span>
                     <strong>{formatHour(hourInZone(b.slot_start, tz))}–{formatHour(hourInZone(b.slot_end, tz))}{isAfterMidnight(b.slot_start, today, tz) ? ' (next day)' : ''}</strong> · {b.court_name}
                     <span className="muted small block">{b.guest_name} · {b.reference_code}{b.source === 'walk_in' ? ' · Walk-in' : ''}</span>
+                    {/* T37.5: so staff can get the paddles ready; a group's extras show once, on its lead. */}
+                    {b.extras && b.extras.length > 0 && (
+                      <span className="muted small block">{b.booking_group_id && b.group_lead_id === b.id ? 'For the checkout' : 'Extras'}: {extrasSummary(b.extras)}</span>
+                    )}
                   </span>
                   <span className={`badge status-${status}`}>{STATUS_LABELS[status]}</span>
                 </li>

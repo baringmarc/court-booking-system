@@ -26,6 +26,8 @@ grant execute on function pg_temp.msg_of(text) to anon, authenticated, service_r
 
 update public.operating_hours set open_time = '06:00', close_time = '22:00', is_closed = false;
 insert into auth.users (id, email) values ('11111111-1111-1111-1111-111111111111', 'player@test.local');
+-- T38.2: checkout needs a mobile number; these users book with the one on their profile.
+update public.profiles set phone = '0917 000 1111' where phone is null and id in ('11111111-1111-1111-1111-111111111111');
 insert into public.courts (venue_id, id, name, sport, default_hourly_rate) values
   (private.default_venue_id(), 'c0000000-0000-0000-0000-000000000042', 'Link Token Court', 'tennis', 500);
 
@@ -39,13 +41,13 @@ grant select, insert on issued to anon, authenticated, service_role;
 set local role anon;
 select set_config('request.jwt.claims', '{"role": "anon"}', true);
 insert into b select 'view', r.id, r.reference_code, r.guest_token
-from fx, public.create_booking('c0000000-0000-0000-0000-000000000042', fx.t10, 1, 'Ann', 'ann@example.com') r;
+from fx, public.create_booking('c0000000-0000-0000-0000-000000000042', fx.t10, 1, 'Ann', 'ann@example.com', '0917 000 0000') r;
 insert into b select 'cancel', r.id, r.reference_code, r.guest_token
-from fx, public.create_booking('c0000000-0000-0000-0000-000000000042', fx.t10 + interval '2 hours', 1, 'Cy', 'cy@example.com') r;
+from fx, public.create_booking('c0000000-0000-0000-0000-000000000042', fx.t10 + interval '2 hours', 1, 'Cy', 'cy@example.com', '0917 000 0000') r;
 insert into b select 'upload', r.id, r.reference_code, r.guest_token
-from fx, public.create_booking('c0000000-0000-0000-0000-000000000042', fx.t10 + interval '4 hours', 1, 'Uma', 'uma@example.com') r;
+from fx, public.create_booking('c0000000-0000-0000-0000-000000000042', fx.t10 + interval '4 hours', 1, 'Uma', 'uma@example.com', '0917 000 0000') r;
 insert into b select 'other', r.id, r.reference_code, r.guest_token
-from fx, public.create_booking('c0000000-0000-0000-0000-000000000042', fx.t10 + interval '6 hours', 1, 'Otto', 'otto@example.com') r;
+from fx, public.create_booking('c0000000-0000-0000-0000-000000000042', fx.t10 + interval '6 hours', 1, 'Otto', 'otto@example.com', '0917 000 0000') r;
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub": "11111111-1111-1111-1111-111111111111", "role": "authenticated"}', true);

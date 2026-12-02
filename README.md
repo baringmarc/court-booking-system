@@ -17,7 +17,7 @@ More screenshots, at phone and desktop sizes, are in [docs/screenshots](docs/scr
 **Players** (guests or signed-in):
 - See the venue's address (a pin that opens Google Maps), courts with photo galleries, amenities and policies, in the Plotline look (Fraunces and DM Sans, light and dark) and the venue's own color preset.
 - Pick a date from a calendar (or Today, Tomorrow and the arrows), then consecutive one-hour slots on a live grid. It shows each slot's time range and price, marks booked, closed, open play and past slots, and merges the hours of one booking, session or closure into a single block. It also handles opening hours that run past midnight.
-- Check out as a guest (name, email, optional mobile number) or with an account, accepting the venue's waiver if it has one. The slot is held while the player pays. The ₱10 booking fee is shown on top of the court price.
+- Check out as a guest (name, email, mobile number) or with an account, accepting the venue's waiver if it has one. The slot is held while the player pays. The ₱10 booking fee is shown on top of the court price.
 - Pay online with PayMongo (GCash, Maya, card, QR Ph; test mode, when Plotline has switched it on for the venue), confirmed automatically by a signed webhook. Or pay manually: scan the venue's payment QR codes (GCash, InstaPay, Maya, banks), upload a receipt and say which account was used. Staff review it, and a rejection email carries a fresh link to upload again.
 - Manage the booking from a private link (guests) or from My bookings (accounts). Cancel up to the venue's cutoff. If staff move a booking, the page shows the new time and the reason, and the player gets an email.
 

@@ -115,22 +115,25 @@ export async function logInAdmin(page: Page, email: string, password: string, pa
 
 /**
  * Email confirmation is on locally (as on the hosted project), so sign-ups get a confirmation email.
- * Reads it from the local Mailpit and returns the verification link.
+ * Reads it from the local Mailpit and returns the verification link. The address can have other mail too (a guest's
+ * booking email can land just after the confirmation, H23), so this waits for the message that holds the link instead of
+ * taking the newest one.
  */
 export async function confirmationLink(email: string): Promise<string> {
   const { mailpitUrl } = localSupabase()
-  let id: string | undefined
+  let link: string | undefined
   await expect.poll(async () => {
     const res = await fetch(`${mailpitUrl}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`)
     const body = (await res.json()) as { messages: { ID: string }[] }
-    id = body.messages[0]?.ID
-    return id
-  }, { message: `confirmation email for ${email}` }).toBeTruthy()
-  const res = await fetch(`${mailpitUrl}/api/v1/message/${id}`)
-  const { Text } = (await res.json()) as { Text: string }
-  const link = Text.match(/https?:\/\/\S+\/auth\/v1\/verify\?\S+/)?.[0]
-  if (!link) throw new Error(`No verification link in the confirmation email for ${email}`)
-  return link
+    for (const { ID } of body.messages) {
+      const message = await fetch(`${mailpitUrl}/api/v1/message/${ID}`)
+      const { Text } = (await message.json()) as { Text: string }
+      link = Text.match(/https?:\/\/\S+\/auth\/v1\/verify\?\S+/)?.[0]
+      if (link) break
+    }
+    return link
+  }, { message: `a confirmation email with a verification link for ${email}` }).toBeTruthy()
+  return link!
 }
 
 /** Waits for an email to `to` whose subject matches, in the local Mailpit, and returns its plain text. */

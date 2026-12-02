@@ -5,16 +5,19 @@ import { goToCheckout, rememberCheckoutStart, rememberGuestToken } from './paymo
 import {
   cancelBooking,
   createBooking,
+  createBookingGroup,
   fetchAvailability,
   fetchGuestBooking,
   fetchOwnBooking,
   fetchPlatformFee,
+  fetchPublicExtras,
   requestGuestLinkEmail,
   startPaymongoCheckout,
   submitPaymentProof,
   type BookingDetail,
   type Cancellation,
   type NewBooking,
+  type NewBookingGroup,
   type ProofSubmission,
 } from './api'
 import { currentVenueId } from '../../lib/currentVenue'
@@ -26,18 +29,26 @@ export const bookingKeys = {
   allDetails: ['booking'] as const,
   detail: (ref: string, token: string | null) => ['booking', ref.toUpperCase(), token] as const,
   platformFee: ['platform-fee'] as const,
+  extras: () => [currentVenueId(), 'extras'] as const,
+}
+
+/** The venue's extras players can add at checkout (T37.3). */
+export function usePublicExtras() {
+  return useQuery({ queryKey: bookingKeys.extras(), queryFn: fetchPublicExtras })
 }
 
 export function usePlatformFee() {
   return useQuery({ queryKey: bookingKeys.platformFee, queryFn: fetchPlatformFee, staleTime: 5 * 60_000 })
 }
 
-export function useAvailability(date: string) {
+/** The public availability grid for one date. `enabled: false` skips it, as on a draft venue's dashboard (T35.1). */
+export function useAvailability(date: string, { enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: bookingKeys.availability(date),
     queryFn: () => fetchAvailability(date),
     staleTime: 15_000,
     refetchInterval: 60_000,
+    enabled,
   })
 }
 
@@ -51,6 +62,21 @@ export function useCreateBooking() {
       if (guestToken) requestGuestLinkEmail({ referenceCode, token: guestToken }).catch(() => {})
     },
     // Success and "slot taken" both mean the grid is stale; a new booking also belongs in My bookings.
+    onSettled: () => Promise.all([
+      qc.invalidateQueries({ queryKey: bookingKeys.allAvailability() }),
+      qc.invalidateQueries({ queryKey: accountKeys.allMyBookings() }),
+    ]),
+  })
+}
+
+/** A checkout of several bookings (T33.3). As useCreateBooking; the guest link email goes with the lead's reference. */
+export function useCreateBookingGroup() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (input: NewBookingGroup) => createBookingGroup(input),
+    onSuccess: ({ bookings, guestToken }) => {
+      if (guestToken && bookings[0]) requestGuestLinkEmail({ referenceCode: bookings[0].referenceCode, token: guestToken }).catch(() => {})
+    },
     onSettled: () => Promise.all([
       qc.invalidateQueries({ queryKey: bookingKeys.allAvailability() }),
       qc.invalidateQueries({ queryKey: accountKeys.allMyBookings() }),

@@ -2,9 +2,16 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClie
 import {
   adminCancelBooking,
   adminKeys,
+  deleteVenueExtra,
+  fetchVenueExtras,
+  reorderVenueExtras,
+  saveVenueExtra,
+  type VenueExtra,
+  type VenueExtraInput,
   createWalkIn,
   fetchActiveMovedParts,
   fetchAdminBookings,
+  fetchAdminGroup,
   fetchBookingsForExport,
   fetchPaymentsForExport,
   fetchEarnings,
@@ -76,6 +83,16 @@ export function useAdminBookings(filters: BookingFilters, timeZone: string | und
     enabled: !!timeZone,
     staleTime: 15_000,
     refetchInterval: 60_000,
+  })
+}
+
+/** Every court of a checkout (T33.4); off for a booking without a group. */
+export function useAdminGroup(groupId: string | null | undefined) {
+  return useQuery({
+    queryKey: adminKeys.group(groupId ?? ''),
+    queryFn: () => fetchAdminGroup(groupId!),
+    enabled: !!groupId,
+    staleTime: 15_000,
   })
 }
 
@@ -545,6 +562,8 @@ export function usePublishVenue() {
     onSuccess: () => Promise.all([
       qc.invalidateQueries({ queryKey: adminKeys.setup() }),
       qc.invalidateQueries({ queryKey: ['venue'] }),
+      // A draft's availability was refused (venue_unavailable); the dashboard reads it again once published (T35.1).
+      qc.invalidateQueries({ queryKey: bookingKeys.allAvailability() }),
     ]),
   })
 }
@@ -649,4 +668,54 @@ export function useClosureConflicts(range: { start: string; end: string; courtId
 
 export function useCreateVenueLiveStack() {
   return useMutation({ mutationFn: (sessionId: string) => createVenueLiveStack(sessionId) })
+}
+
+// --- Rentals & Extras (T37.2) --------------------------------------------------------------------------------------
+
+export function useVenueExtras() {
+  return useQuery({ queryKey: adminKeys.extras(), queryFn: fetchVenueExtras })
+}
+
+export function useSaveVenueExtra() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string | null; input: VenueExtraInput }) => saveVenueExtra(id, input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: adminKeys.extras() }),
+  })
+}
+
+export function useDeleteVenueExtra() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => deleteVenueExtra(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: adminKeys.extras() }),
+  })
+}
+
+const REORDER_EXTRAS_KEY = ['reorder-venue-extras'] as const
+
+/** As useReorderInfoSections: shown at once, saved one at a time, and only the last pending save refreshes or rolls back. */
+export function useReorderVenueExtras() {
+  const qc = useQueryClient()
+  const isLast = () => qc.isMutating({ mutationKey: REORDER_EXTRAS_KEY }) <= 1
+  return useMutation({
+    mutationKey: REORDER_EXTRAS_KEY,
+    scope: { id: 'reorder-venue-extras' },
+    mutationFn: (ids: string[]) => reorderVenueExtras(ids),
+    onMutate: (ids) => {
+      const previous = qc.getQueryData<VenueExtra[]>(adminKeys.extras())
+      if (previous) {
+        const byId = new Map(previous.map((x) => [x.id, x]))
+        qc.setQueryData(adminKeys.extras(), ids.flatMap((id, i) => (byId.has(id) ? [{ ...byId.get(id)!, sort_order: i }] : [])))
+      }
+      void qc.cancelQueries({ queryKey: adminKeys.extras() }, { revert: false })
+      return { previous }
+    },
+    onError: (_error, _ids, context) => {
+      if (isLast() && context?.previous) qc.setQueryData(adminKeys.extras(), context.previous)
+    },
+    onSettled: () => {
+      if (isLast()) return qc.invalidateQueries({ queryKey: adminKeys.extras() })
+    },
+  })
 }

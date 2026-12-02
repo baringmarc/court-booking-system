@@ -97,15 +97,15 @@ select is(
   'after the backfill no existing profile has a malformed phone');
 
 -- ---------------------------------------------------------------------------
--- create_booking: guest without a phone, with formats, with a bad phone
+-- create_booking: guest without a phone (refused since T38.2), with formats, with a bad phone
 -- ---------------------------------------------------------------------------
 -- T18.3: walk-ins are off by default; this file records walk-ins, so its venues switch them on (as postgres).
 update public.venue_settings set walk_ins_enabled = true;
 set local role anon;
 select pg_temp.as_anon();
-select lives_ok(
-  $$ select * from public.create_booking('c0000000-0000-0000-0000-0000000037a1', (select t07 from fx), 1, 'Gina Guest', 'gina@example.com') $$,
-  'a guest can book without a phone');
+select is(pg_temp.hint_of(
+  $$ select * from public.create_booking('c0000000-0000-0000-0000-0000000037a1', (select t07 from fx), 1, 'Gina Guest', 'gina@example.com') $$),
+  'phone_required', 'a guest without a phone is refused with phone_required (T38.2; it was optional before)');
 select lives_ok(
   $$ select * from public.create_booking('c0000000-0000-0000-0000-0000000037a1', (select t07 + interval '1 hour' from fx), 1, 'Gus Guest', 'gus@example.com', '+63 917 123 4567') $$,
   'a guest can book with a +63 phone');
@@ -118,7 +118,7 @@ select throws_ok(
   'P0001', 'Please enter your name and email.', 'a missing email gives the new message without "phone"');
 reset role;
 
-select is((select guest_phone from public.bookings where guest_email = 'gina@example.com'), null, 'the phone-less booking stores a null phone');
+select is((select count(*)::int from public.bookings where guest_email = 'gina@example.com'), 0, 'the refused phone-less request stores no booking (T38.2)');
 select is((select guest_phone from public.bookings where guest_email = 'gus@example.com'), '09171234567', 'the +63 phone is stored as 09171234567');
 select is((select count(*)::int from public.bookings where guest_email = 'bad@example.com'), 0, 'the refused booking left no row');
 
