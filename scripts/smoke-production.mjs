@@ -44,7 +44,7 @@ if (!LINKS_ONLY) {
     await page.getByRole('button', { name: 'Continue' }).click()
     await page.getByLabel('Name').fill('E2E Smoke')
     await page.getByLabel('Email').fill(`delivered+smoke-${Date.now()}@resend.dev`)
-    // "Phone" until T11.18 is on production, then "Mobile number (optional)".
+    // "Phone" until T11.18 is on production, then "Mobile number (optional)", then "Mobile number" (required, T38.1).
     await page.getByLabel(/^(Phone|Mobile number)/).fill('0917 000 0000')
     await page.getByRole('button', { name: 'Reserve and continue to payment' }).click()
     await page.getByRole('heading', { name: 'Booking reserved' }).waitFor({ timeout: 20_000 })

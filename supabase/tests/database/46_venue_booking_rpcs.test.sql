@@ -41,6 +41,8 @@ insert into auth.users (id, email) values
   ('22222222-2222-2222-2222-222222222222', 'staff-a@test.local'),
   ('77777777-7777-7777-7777-777777777777', 'staff-b@test.local'),
   ('44444444-4444-4444-4444-444444444444', 'platform@test.local');
+-- T38.2: checkout needs a mobile number; these users book with the one on their profile.
+update public.profiles set phone = '0917 000 1111' where phone is null and id in ('11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222', '44444444-4444-4444-4444-444444444444', '77777777-7777-7777-7777-777777777777');
 
 insert into public.venues (id, slug, status) values
   ('a0000000-0000-0000-0000-00000000000a', 'e2e-vbr-a', 'draft'),
@@ -288,29 +290,29 @@ select is(pg_temp.hint_of($$ select * from fx, public.create_booking('c0000000-0
 select is(pg_temp.hint_of($$ insert into results select 'b', r.id, r.reference_code, r.guest_token
   from fx, public.create_booking('c0000000-0000-0000-0000-0000000000b1', fx.tb10, 1, 'Gina Guest', 'gina@example.com', '0917 222 2222', true) r $$), null,
   'B: a guest books 10:00 Honolulu time once the waiver is accepted (04:00 Manila would be closed)');
-select is(pg_temp.hint_of($$ select * from fx, public.create_booking('c0000000-0000-0000-0000-0000000000b1', fx.tb09, 1, 'Gina Guest', 'gina@example.com', null, true) $$), null,
+select is(pg_temp.hint_of($$ select * from fx, public.create_booking('c0000000-0000-0000-0000-0000000000b1', fx.tb09, 1, 'Gina Guest', 'gina@example.com', '0917 000 0000', true) $$), null,
   'B: the opening slot 09:00 Honolulu is bookable');
-select is(pg_temp.hint_of($$ select * from fx, public.create_booking('c0000000-0000-0000-0000-0000000000b1', fx.tb12, 1, 'Gina Guest', 'gina@example.com', null, true) $$),
+select is(pg_temp.hint_of($$ select * from fx, public.create_booking('c0000000-0000-0000-0000-0000000000b1', fx.tb12, 1, 'Gina Guest', 'gina@example.com', '0917 000 0000', true) $$),
   'outside_hours', 'B: 12:00 Honolulu is at closing time, outside B''s hours');
-select is(pg_temp.hint_of($$ select * from fx, public.create_booking('c0000000-0000-0000-0000-0000000000b1', fx.tb13, 1, 'Gina Guest', 'gina@example.com', null, true) $$),
+select is(pg_temp.hint_of($$ select * from fx, public.create_booking('c0000000-0000-0000-0000-0000000000b1', fx.tb13, 1, 'Gina Guest', 'gina@example.com', '0917 000 0000', true) $$),
   'outside_hours', 'B: 13:00 Honolulu is outside B''s hours (07:00 Manila would be open)');
-select is(pg_temp.hint_of($$ select * from fx, public.create_booking('c0000000-0000-0000-0000-0000000000b1', fx.tb5, 1, 'Gina Guest', 'gina@example.com', null, true) $$), null,
+select is(pg_temp.hint_of($$ select * from fx, public.create_booking('c0000000-0000-0000-0000-0000000000b1', fx.tb5, 1, 'Gina Guest', 'gina@example.com', '0917 000 0000', true) $$), null,
   'B: the 5th day ahead is inside B''s window');
-select is(pg_temp.hint_of($$ select * from fx, public.create_booking('c0000000-0000-0000-0000-0000000000b1', fx.tb6, 1, 'Gina Guest', 'gina@example.com', null, true) $$),
+select is(pg_temp.hint_of($$ select * from fx, public.create_booking('c0000000-0000-0000-0000-0000000000b1', fx.tb6, 1, 'Gina Guest', 'gina@example.com', '0917 000 0000', true) $$),
   'outside_window', 'B: the 6th day ahead is outside B''s 5-day window');
-select is(pg_temp.hint_of($$ select * from fx, public.create_booking('c0000000-0000-0000-0000-0000000000a1', fx.ta6, 1, 'Gina Guest', 'gina@example.com', null) $$), null,
+select is(pg_temp.hint_of($$ select * from fx, public.create_booking('c0000000-0000-0000-0000-0000000000a1', fx.ta6, 1, 'Gina Guest', 'gina@example.com', '0917 000 0000') $$), null,
   'A: the 6th day ahead is inside A''s 30-day window');
-select is(pg_temp.hint_of($$ select * from fx, public.create_booking('c0000000-0000-0000-0000-0000000000a1', fx.ta04, 1, 'Gina Guest', 'gina@example.com', null) $$),
+select is(pg_temp.hint_of($$ select * from fx, public.create_booking('c0000000-0000-0000-0000-0000000000a1', fx.ta04, 1, 'Gina Guest', 'gina@example.com', '0917 000 0000') $$),
   'outside_hours', 'A: 04:00 Manila is before A''s opening (early morning)');
-select is(pg_temp.hint_of($$ select * from fx, public.create_booking('c0000000-0000-0000-0000-0000000000a1', fx.ta22, 1, 'Gina Guest', 'gina@example.com', null) $$),
+select is(pg_temp.hint_of($$ select * from fx, public.create_booking('c0000000-0000-0000-0000-0000000000a1', fx.ta22, 1, 'Gina Guest', 'gina@example.com', '0917 000 0000') $$),
   'outside_hours', 'A: 22:00 Manila is at A''s closing (late night)');
-select is(pg_temp.hint_of($$ select * from fx, public.create_booking('c0000000-0000-0000-0000-0000000000a1', fx.tb10, 1, 'Gina Guest', 'gina@example.com', null) $$),
+select is(pg_temp.hint_of($$ select * from fx, public.create_booking('c0000000-0000-0000-0000-0000000000a1', fx.tb10, 1, 'Gina Guest', 'gina@example.com', '0917 000 0000') $$),
   'outside_hours', 'A: B''s 10:00 slot is 04:00 in Manila, so A''s court is closed then');
-select is(pg_temp.hint_of($$ select * from fx, public.create_booking('c0000000-0000-0000-0000-0000000000c1', fx.ta10, 1, 'Gina Guest', 'gina@example.com', null) $$),
+select is(pg_temp.hint_of($$ select * from fx, public.create_booking('c0000000-0000-0000-0000-0000000000c1', fx.ta10, 1, 'Gina Guest', 'gina@example.com', '0917 000 0000') $$),
   'venue_unavailable', 'a draft venue refuses a guest booking');
-select is(pg_temp.hint_of($$ select * from fx, public.create_booking('c0000000-0000-0000-0000-0000000000d1', fx.ta10, 1, 'Gina Guest', 'gina@example.com', null) $$),
+select is(pg_temp.hint_of($$ select * from fx, public.create_booking('c0000000-0000-0000-0000-0000000000d1', fx.ta10, 1, 'Gina Guest', 'gina@example.com', '0917 000 0000') $$),
   'venue_unavailable', 'a suspended venue refuses a guest booking');
-select is(pg_temp.hint_of($$ select * from fx, public.create_booking('c0000000-0000-0000-0000-0000000000e1', fx.ta10, 1, 'Gina Guest', 'gina@example.com', null) $$),
+select is(pg_temp.hint_of($$ select * from fx, public.create_booking('c0000000-0000-0000-0000-0000000000e1', fx.ta10, 1, 'Gina Guest', 'gina@example.com', '0917 000 0000') $$),
   'venue_unavailable', 'a closed venue refuses a guest booking');
 
 set local role authenticated;

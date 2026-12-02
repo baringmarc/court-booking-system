@@ -43,11 +43,11 @@ function mount(auth = authState('admin')) {
 }
 
 describe('T17.3 admin sidebar', () => {
-  it('has exactly seven destinations, grouped and accessible after collapse', async () => {
+  it('has exactly eight destinations, grouped and accessible after collapse', async () => {
     mount()
     const nav = screen.getByRole('navigation', { name: 'Admin' })
-    const labels = ['Dashboard', 'Bookings', 'Schedule', 'Open Play', 'Courts', 'Reports', 'Settings']
-    expect(within(nav).getAllByRole('link')).toHaveLength(7)
+    const labels = ['Dashboard', 'Bookings', 'Schedule', 'Open Play', 'Rentals & Extras', 'Courts', 'Reports', 'Settings']
+    expect(within(nav).getAllByRole('link')).toHaveLength(8)
     for (const label of labels) expect(within(nav).getByRole('link', { name: label })).toBeInTheDocument()
     expect(within(nav).getByText('Operations')).toBeInTheDocument()
     expect(within(nav).getByText('Management')).toBeInTheDocument()

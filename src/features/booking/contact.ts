@@ -7,7 +7,7 @@ export type ContactErrors = Partial<Record<keyof Contact, string>>
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 
-/** Guests give a name and email; logged-in players a name (email comes from their account). The phone is optional. */
+/** Guests give a name and email; logged-in players a name (email comes from their account). Everyone gives a mobile number (T38.1). */
 export function validateContact(contact: Contact, { isGuest }: { isGuest: boolean }): ContactErrors {
   const errors: ContactErrors = {}
   const name = contact.name.trim()
@@ -21,7 +21,9 @@ export function validateContact(contact: Contact, { isGuest }: { isGuest: boolea
     else if (!EMAIL.test(email) || email.length > 254) errors.email = 'Please enter a valid email address.'
   }
 
-  if (normalizePhMobile(contact.phone) === 'invalid') errors.phone = PHONE_ERROR
+  const phone = normalizePhMobile(contact.phone)
+  if (phone === null) errors.phone = 'Please enter your mobile number.'
+  else if (phone === 'invalid') errors.phone = PHONE_ERROR
 
   return errors
 }

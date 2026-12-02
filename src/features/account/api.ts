@@ -25,6 +25,8 @@ export type MyBooking = {
   booking_group_id?: string | null
   /** Set by collapseGroups (T33.4): every court of the checkout this row stands for. */
   courts?: MyBooking[]
+  /** How many different extras the booking (a collapsed group: its checkout) carries (T37.5). */
+  extras_count?: number
 }
 
 export const MY_BOOKINGS_LIMIT = 200
@@ -37,7 +39,7 @@ export async function fetchMyBookings(userId: string): Promise<MyBooking[]> {
   const rows = unwrap(
     await supabase
       .from('bookings')
-      .select('id, reference_code, during, status, expires_at, amount_due, parent_booking_id, booking_group_id, created_at, courts(name, sport)')
+      .select('id, reference_code, during, status, expires_at, amount_due, parent_booking_id, booking_group_id, created_at, courts(name, sport), booking_extras(id)')
       .eq('user_id', userId)
       .eq('venue_id', currentVenueId())
       .order('during', { ascending: false })
@@ -59,6 +61,7 @@ export async function fetchMyBookings(userId: string): Promise<MyBooking[]> {
       parent_booking_id: row.parent_booking_id,
       created_at: row.created_at,
       booking_group_id: row.booking_group_id,
+      extras_count: row.booking_extras?.length ?? 0,
     }
   })
 }

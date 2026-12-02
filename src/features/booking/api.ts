@@ -2,8 +2,8 @@ import { FunctionsHttpError } from '@supabase/supabase-js'
 import { supabase } from '../../lib/supabase'
 import { ApiError, unwrap } from '../../lib/queryClient'
 import { parseTstzRange } from '../../lib/time'
-import { currentVenue } from '../../lib/currentVenue'
-import type { Enums, Json } from '../../lib/database.types'
+import { currentVenue, currentVenueId } from '../../lib/currentVenue'
+import type { Enums, Json, Tables } from '../../lib/database.types'
 import type { Slot, SlotStatus } from './selection'
 import type { BookingStatus } from './status'
 import { parsePlayerRefund, type PlayerRefund } from './refund'
@@ -27,6 +27,8 @@ export type PaymentAttempt = {
   paid_with?: string | null
 }
 
+/** The `booking_extras` copy the owner and staff read through RLS (T37.5). */
+export const EXTRA_FIELDS = 'name, quantity, price, price_unit, amount, created_at'
 const PAYMENT_FIELDS = 'id, method, paid_with, amount, reference_number, submitted_at, review_status, reviewed_at, review_note'
 
 function toPaymentAttempts(value: unknown): PaymentAttempt[] {
@@ -68,6 +70,27 @@ export type BookingChange = {
   continuation_reference: string | null
   reason: string
   changed_at: string
+}
+
+/** One extra reserved with a checkout (T37.1's `booking_extras` copy), as the booking page and the admin panels list it. */
+export type BookingExtra = { name: string; quantity: number; price: number; price_unit: 'per_hour' | 'per_booking'; amount: number }
+
+/**
+ * Extras from get_guest_booking's jsonb or embedded `booking_extras` rows (T37.5): the five fields as numbers, ordered
+ * by when they were added, then name, when the rows carry `created_at` (the guest read is already in that order).
+ */
+export function toBookingExtras(value: unknown): BookingExtra[] {
+  const rows = records(value)
+  const ordered = rows.every((e) => typeof e.created_at === 'string')
+    ? [...rows].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)) || String(a.name).localeCompare(String(b.name)))
+    : rows
+  return ordered.map((e) => ({
+      name: String(e.name),
+      quantity: Number(e.quantity),
+      price: Number(e.price),
+      price_unit: e.price_unit === 'per_booking' ? 'per_booking' : 'per_hour',
+      amount: Number(e.amount),
+  }))
 }
 
 function records(value: unknown): Record<string, unknown>[] {
@@ -134,7 +157,23 @@ export type NewBooking = {
   waiverAccepted?: boolean
   /** The reference code a "Same time next week" link carries (T30.4); the server ignores an unknown one. */
   rebookOfReference?: string
+  /** Extras the player added (T37.3): ids and quantities only; the server prices them. */
+  extras?: ChosenExtra[]
 }
+
+/** An extra a venue offers at checkout (T37.1). */
+export type VenueExtra = Tables<'venue_extras'>
+export type ChosenExtra = { extraId: string; quantity: number }
+
+/** The current venue's extras players can add, in the admin's order (anon reads only active rows; T37.1 RLS). */
+export async function fetchPublicExtras(): Promise<VenueExtra[]> {
+  return unwrap(await supabase.from('venue_extras').select('*').eq('venue_id', currentVenueId()).eq('active', true)
+    .order('sort_order').order('created_at').order('id'))
+}
+
+/** `{ p_extras }` for the booking RPCs, or nothing at all, so a checkout without extras calls them exactly as before. */
+const extrasArg = (extras: ChosenExtra[] | undefined) =>
+  extras && extras.length > 0 ? { p_extras: extras.map((e) => ({ extra_id: e.extraId, quantity: e.quantity })) } : {}
 
 export type CreatedBooking = { id: string; referenceCode: string; guestToken: string | null }
 
@@ -145,7 +184,7 @@ export async function fetchPlatformFee(): Promise<number> {
 }
 
 /** The price is never sent: the server computes it (SPEC §5.4). */
-export async function createBooking({ courtId, start, slots, contact, waiverAccepted, rebookOfReference }: NewBooking): Promise<CreatedBooking> {
+export async function createBooking({ courtId, start, slots, contact, waiverAccepted, rebookOfReference, extras }: NewBooking): Promise<CreatedBooking> {
   const rows = unwrap(
     await supabase.rpc('create_booking', {
       p_court_id: courtId,
@@ -156,6 +195,7 @@ export async function createBooking({ courtId, start, slots, contact, waiverAcce
       p_guest_phone: contact?.phone,
       p_waiver_accepted: waiverAccepted ?? false,
       p_rebook_of_reference: rebookOfReference || undefined,
+      ...extrasArg(extras),
     }),
   )
   const row = rows[0]
@@ -170,6 +210,8 @@ export type NewBookingGroup = {
   /** Guests: required. Logged-in players: optional overrides of their profile name/phone. */
   contact?: { name?: string; email?: string; phone?: string }
   waiverAccepted?: boolean
+  /** One extras list for the whole checkout (T37.3); the server puts it on the lead. */
+  extras?: ChosenExtra[]
 }
 
 export type CreatedBookingGroup = {
@@ -180,7 +222,7 @@ export type CreatedBookingGroup = {
 }
 
 /** One checkout of several bookings (T33.1's create_booking_group): all or none. Prices come from the server. */
-export async function createBookingGroup({ items, contact, waiverAccepted }: NewBookingGroup): Promise<CreatedBookingGroup> {
+export async function createBookingGroup({ items, contact, waiverAccepted, extras }: NewBookingGroup): Promise<CreatedBookingGroup> {
   const rows = unwrap(
     await supabase.rpc('create_booking_group', {
       p_items: items.map((i) => ({ court_id: i.courtId, start: i.start, slots: i.slots })),
@@ -188,6 +230,7 @@ export async function createBookingGroup({ items, contact, waiverAccepted }: New
       p_guest_email: contact?.email,
       p_guest_phone: contact?.phone,
       p_waiver_accepted: waiverAccepted ?? false,
+      ...extrasArg(extras),
     }),
   )
   if (!rows || rows.length === 0) throw new Error('The booking could not be created. Please try again.')
@@ -240,6 +283,9 @@ export type BookingDetail = {
   refund: PlayerRefund | null
   /** The whole checkout when the booking is one court of a booking group (M33, T33.4); absent or null otherwise. */
   group?: BookingGroup | null
+  /** The checkout's extras (T37.5): on its one booking or its group's lead; 0 and [] otherwise. */
+  extras_amount?: number
+  extras?: BookingExtra[]
 }
 
 /** One court of a booking group as the booking page lists it. */
@@ -267,6 +313,9 @@ export type BookingGroup = {
   booking_fee: number
   amount_due: number
   bookings: BookingGroupCourt[]
+  /** The checkout's extras, listed once (T37.5). */
+  extras_amount?: number
+  extras?: BookingExtra[]
 }
 
 function toBookingGroup(value: unknown): BookingGroup | null {
@@ -278,6 +327,8 @@ function toBookingGroup(value: unknown): BookingGroup | null {
     total_amount: Number(g.total_amount),
     booking_fee: Number(g.booking_fee),
     amount_due: Number(g.amount_due),
+    extras_amount: Number(g.extras_amount ?? 0),
+    extras: toBookingExtras(g.extras),
     bookings: records(g.bookings).map((b) => ({
       reference_code: String(b.reference_code),
       court_id: null,
@@ -330,6 +381,8 @@ export async function fetchGuestBooking(referenceCode: string, token: string): P
     changes: toChanges(row.changes),
     refund: parsePlayerRefund(row.refund),
     group: toBookingGroup(row.booking_group),
+    extras_amount: Number(row.extras_amount ?? 0),
+    extras: toBookingExtras(row.extras),
   }
 }
 
@@ -338,7 +391,7 @@ export async function fetchOwnBooking(referenceCode: string): Promise<BookingDet
   const row = unwrap(
     await supabase
       .from('bookings')
-      .select(`id, reference_code, court_id, user_id, during, status, total_amount, booking_fee, amount_due, waiver_text, waiver_accepted_at, expires_at, rejection_count, guest_name, guest_email, created_at, cancelled_at, cancel_reason, cancelled_by_venue, parent_booking_id, booking_group_id, courts(name, sport), payments(${PAYMENT_FIELDS})`)
+      .select(`id, reference_code, court_id, user_id, during, status, total_amount, booking_fee, amount_due, waiver_text, waiver_accepted_at, expires_at, rejection_count, guest_name, guest_email, created_at, cancelled_at, cancel_reason, cancelled_by_venue, parent_booking_id, booking_group_id, extras_amount, booking_extras(${EXTRA_FIELDS}), courts(name, sport), payments(${PAYMENT_FIELDS})`)
       .eq('reference_code', referenceCode.trim().toUpperCase())
       .maybeSingle(),
   )
@@ -379,6 +432,8 @@ export async function fetchOwnBooking(referenceCode: string): Promise<BookingDet
     changes,
     refund,
     group,
+    extras_amount: Number(row.extras_amount ?? 0),
+    extras: toBookingExtras(row.booking_extras),
   }
 }
 
@@ -393,7 +448,7 @@ async function fetchOwnGroup(groupId: string, ownId: string, ownRefund: PlayerRe
   const [rows, lead] = await Promise.all([
     supabase
       .from('bookings')
-      .select('id, reference_code, court_id, during, status, total_amount, booking_fee, amount_due, courts(name, sport)')
+      .select(`id, reference_code, court_id, during, status, total_amount, booking_fee, amount_due, extras_amount, booking_extras(${EXTRA_FIELDS}), courts(name, sport)`)
       .eq('booking_group_id', groupId)
       .order('during')
       .then((res) => unwrap(res)),
@@ -424,6 +479,9 @@ async function fetchOwnGroup(groupId: string, ownId: string, ownRefund: PlayerRe
     total_amount: sum('total_amount'),
     booking_fee: sum('booking_fee'),
     amount_due: sum('amount_due'),
+    // The extras sit on the lead; summing every court's keeps the total right whichever row carries them.
+    extras_amount: courts.reduce((total, c) => total + Number(c.row.extras_amount ?? 0), 0),
+    extras: toBookingExtras(courts.flatMap((c) => c.row.booking_extras ?? [])),
     bookings,
   }
 }

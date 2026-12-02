@@ -8,6 +8,7 @@ import {
   ClipboardList,
   House,
   Menu,
+  Package,
   Settings,
   Building,
   Users,
@@ -41,6 +42,7 @@ const GROUPS = [
       { to: "/admin/bookings", label: "Bookings", icon: ClipboardList },
       { to: "/admin/schedule", label: "Schedule", icon: CalendarDays },
       { to: "/admin/open-play", label: "Open Play", icon: Users },
+      { to: "/admin/extras", label: "Rentals & Extras", icon: Package },
     ],
   },
   {

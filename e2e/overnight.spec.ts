@@ -62,7 +62,7 @@ test('an admin opens a day until 2 AM and a guest books an after-midnight slot',
   await expect(guest.getByRole('definition').filter({ hasText: nextDayLabel })).toBeVisible()
   await guest.getByLabel('Name').fill(`${E2E_PREFIX} Night Owl`)
   await guest.getByLabel('Email').fill(`e2e-night-${Date.now()}@example.com`)
-  await guest.getByLabel('Mobile number (optional)').fill('0917 000 2468')
+  await guest.getByLabel('Mobile number', { exact: true }).fill('0917 000 2468')
   await guest.getByLabel('I have read and accept the waiver').check()
   await guest.getByRole('button', { name: 'Reserve and continue to payment' }).click()
   await expect(guest.getByRole('heading', { name: 'Booking reserved' })).toBeVisible()

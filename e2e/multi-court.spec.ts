@@ -46,6 +46,7 @@ async function expectCleanAndFits(page: Page, what: string) {
 async function reserveAsGuest(page: Page) {
   await page.getByLabel('Name').fill(`${E2E_PREFIX} Multi Guest`)
   await page.getByLabel('Email').fill(uniqueEmail('multi'))
+  await page.getByLabel('Mobile number', { exact: true }).fill('0917 000 3838')
   await page.getByRole('button', { name: 'Reserve and continue to payment' }).click()
   await expect(page.getByRole('heading', { name: 'Booking reserved' })).toBeVisible()
   await expect(page).toHaveURL(/\/booking\/CB-[A-Z0-9]{6}/)

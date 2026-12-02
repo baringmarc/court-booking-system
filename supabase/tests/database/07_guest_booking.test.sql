@@ -17,6 +17,8 @@ update public.operating_hours set open_time = '06:00', close_time = '22:00', is_
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'pat@test.local'),
   ('33333333-3333-3333-3333-333333333333', 'other@test.local');
+-- T38.2: checkout needs a mobile number; these users book with the one on their profile.
+update public.profiles set phone = '0917 000 1111' where phone is null and id in ('11111111-1111-1111-1111-111111111111', '33333333-3333-3333-3333-333333333333');
 insert into public.courts (venue_id, id, name, sport, default_hourly_rate) values
   (private.default_venue_id(), 'c0000000-0000-0000-0000-000000000001', 'Guest Court', 'pickleball', 400);
 

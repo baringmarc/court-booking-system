@@ -67,6 +67,10 @@ export const router = createBrowserRouter([
             lazy: () => import('../features/admin/OpenPlayPage').then((m) => ({ Component: m.OpenPlayPage })),
           },
           {
+            path: 'extras',
+            lazy: () => import('../features/admin/ExtrasPage').then((m) => ({ Component: m.ExtrasPage })),
+          },
+          {
             path: 'settings',
             children: [
               { index: true, lazy: () => import('../features/admin/SettingsPage').then((m) => ({ Component: m.SettingsPage })) },

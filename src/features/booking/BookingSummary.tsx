@@ -14,6 +14,7 @@ import { toCheckoutSearch } from './checkoutParams'
 import { nextSameTimeStart } from './rebook'
 import { RefundNotice } from './RefundNotice'
 import { groupDisplayStatus } from './group'
+import { BookedExtras } from './BookedExtras'
 
 type Props = {
   booking: BookingDetail
@@ -156,10 +157,12 @@ export function BookingSummary({ booking, paymentInstructions, timeZone, currenc
           <dl className="facts">
             <div><dt>Reference</dt><dd>{group.lead_reference_code}</dd></div>
             <div><dt>Court price</dt><dd>{formatMoney(group.total_amount, currency)}</dd></div>
+            {(group.extras_amount ?? 0) > 0 && <div><dt>Extras</dt><dd>{formatMoney(group.extras_amount ?? 0, currency)}</dd></div>}
             {group.booking_fee > 0 && <div><dt>Booking fee</dt><dd>{formatMoney(group.booking_fee, currency)}</dd></div>}
             <div><dt>Total</dt><dd>{formatMoney(group.amount_due, currency)}</dd></div>
             <div><dt>Name</dt><dd>{booking.guest_name}</dd></div>
           </dl>
+          <BookedExtras extras={group.extras} currency={currency} />
           {(ownStatus === 'confirmed' || ownStatus === 'completed') && (
             <SameTimeNextWeek booking={booking} hours={hours} timeZone={timeZone} now={now} />
           )}
@@ -182,10 +185,12 @@ export function BookingSummary({ booking, paymentInstructions, timeZone, currenc
             </dd>
           </div>
           <div><dt>Court price</dt><dd>{formatMoney(booking.total_amount, currency)}</dd></div>
+          {(booking.extras_amount ?? 0) > 0 && <div><dt>Extras</dt><dd>{formatMoney(booking.extras_amount ?? 0, currency)}</dd></div>}
           {booking.booking_fee > 0 && <div><dt>Booking fee</dt><dd>{formatMoney(booking.booking_fee, currency)}</dd></div>}
           <div><dt>Total</dt><dd>{formatMoney(booking.amount_due, currency)}</dd></div>
           <div><dt>Name</dt><dd>{booking.guest_name}</dd></div>
         </dl>
+        <BookedExtras extras={booking.extras} currency={currency} />
         {(status === 'confirmed' || status === 'completed') && (
           <SameTimeNextWeek booking={booking} hours={hours} timeZone={timeZone} now={now} />
         )}

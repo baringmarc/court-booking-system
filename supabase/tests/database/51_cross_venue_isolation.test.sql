@@ -96,7 +96,7 @@ begin
   for t in select s.tbl from pg_temp.swp s order by s.tbl loop
     -- the published catalog of an ACTIVE venue is readable by everyone on purpose (45); everything else must stay private
     continue when p_kind = 'select' and t = any (array['blackouts', 'court_photos', 'court_promo_courts', 'court_promos', 'court_rates', 'courts', 'open_play_courts', 'open_play_sessions',
-      'operating_hours', 'venue_amenities', 'venue_info_sections', 'venue_payment_accounts', 'venue_settings', 'venue_social_links']);
+      'operating_hours', 'venue_amenities', 'venue_extras', 'venue_info_sections', 'venue_payment_accounts', 'venue_settings', 'venue_social_links']);
     r := pg_temp.probe(p_kind, t, p_victim, p_own);
     if r <> 'blocked' then return next t || ': ' || r; end if;
   end loop;
@@ -276,6 +276,14 @@ insert into public.booking_groups (id, venue_id, lead_booking_id) values
   ('f6000000-0000-0000-0000-0000000000a1', 'a0000000-0000-0000-0000-00000000000a', 'b1000000-0000-0000-0000-0000000000a1'),
   ('f6000000-0000-0000-0000-0000000000b1', 'b0000000-0000-0000-0000-00000000000b', 'b1000000-0000-0000-0000-0000000000b1');
 
+-- T37.1: venue extras (staff write their own through RLS) and booking extras (staff read them; written only by the booking RPCs)
+insert into public.venue_extras (id, venue_id, name, price, price_unit) values
+  ('f7000000-0000-0000-0000-0000000000a1', 'a0000000-0000-0000-0000-00000000000a', 'E2E Iso paddle A', 50, 'per_hour'),
+  ('f7000000-0000-0000-0000-0000000000b1', 'b0000000-0000-0000-0000-00000000000b', 'E2E Iso paddle B', 50, 'per_hour');
+insert into public.booking_extras (venue_id, booking_id, extra_id, name, price, price_unit, quantity, amount) values
+  ('a0000000-0000-0000-0000-00000000000a', 'b1000000-0000-0000-0000-0000000000a1', 'f7000000-0000-0000-0000-0000000000a1', 'E2E Iso paddle A', 50, 'per_hour', 1, 50),
+  ('b0000000-0000-0000-0000-00000000000b', 'b1000000-0000-0000-0000-0000000000b1', 'f7000000-0000-0000-0000-0000000000b1', 'E2E Iso paddle B', 50, 'per_hour', 1, 50);
+
 -- T29.4: live stacks have no client grants at all (reads through get_live_stack by code only)
 insert into public.live_stacks (venue_id, code, secret_hash, title, courts) values
   ('a0000000-0000-0000-0000-00000000000a', 'e2eisolivestackaaaaaaaa', repeat('a', 64), 'E2E A stack', 2),
@@ -329,7 +337,7 @@ select is_empty(
      where tbl not in (select tbl from pg_temp.tpl where venue_id = 'a0000000-0000-0000-0000-00000000000a')
         or tbl not in (select tbl from pg_temp.tpl where venue_id = 'b0000000-0000-0000-0000-00000000000b') $$,
   'every table with a venue_id has fixture rows in venue A and in venue B (add rows here when a table is added)');
-select is((select count(*)::int from pg_temp.swp), 30, 'the catalog sweep includes the four schedule tables, the two promo tables (T19.1), live_stacks (T29.4), refunds (T30.5) and booking_groups (T33.1)');
+select is((select count(*)::int from pg_temp.swp), 32, 'the catalog sweep includes the four schedule tables, the two promo tables (T19.1), live_stacks (T29.4), refunds (T30.5), booking_groups (T33.1), venue_extras and booking_extras (T37.1)');
 select is(
   (select count(*)::int from pg_temp.swp where tbl in ('billing_charges', 'invoices', 'venue_members', 'guest_link_tokens', 'bookings', 'payments')),
   6, 'the sweep includes the billing, membership, booking and payment tables');

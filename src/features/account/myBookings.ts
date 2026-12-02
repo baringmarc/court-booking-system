@@ -74,6 +74,7 @@ export function collapseGroups(rows: MyBooking[], now = new Date()): MyBooking[]
       status: shown.status,
       expires_at: shown.expires_at,
       amount_due: courts.reduce((total, c) => total + c.amount_due, 0),
+      extras_count: courts.reduce((total, c) => total + (c.extras_count ?? 0), 0),
       slot_start: span.map((c) => c.slot_start).reduce((a, b) => (Date.parse(b) < Date.parse(a) ? b : a)),
       slot_end: span.map((c) => c.slot_end).reduce((a, b) => (Date.parse(b) > Date.parse(a) ? b : a)),
       courts,

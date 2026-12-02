@@ -11,7 +11,7 @@ import {
   fetchCourts, fetchPublicSchedule, fetchVenueSettings, type CourtWithPhotos, type PublicSchedulePeriod, type VenueSettings,
 } from '../catalog/api'
 import { fetchInfoSections } from '../venue/api'
-import { createBooking, fetchAvailability, fetchPlatformFee, type Slot } from './api'
+import { createBooking, fetchAvailability, fetchPlatformFee, fetchPublicExtras, type Slot } from './api'
 import { CheckoutPage } from './CheckoutPage'
 
 vi.mock('../catalog/api', async (importOriginal) => ({
@@ -25,6 +25,7 @@ vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   fetchAvailability: vi.fn(),
   fetchPlatformFee: vi.fn(),
+  fetchPublicExtras: vi.fn(),
   createBooking: vi.fn(),
 }))
 
@@ -66,12 +67,14 @@ beforeEach(() => {
   vi.mocked(fetchInfoSections).mockReset().mockResolvedValue([])
   vi.mocked(fetchAvailability).mockReset().mockResolvedValue(NIGHT)
   vi.mocked(fetchPlatformFee).mockReset().mockResolvedValue(10)
+  vi.mocked(fetchPublicExtras).mockReset().mockResolvedValue([])
   vi.mocked(createBooking).mockReset().mockResolvedValue({ id: 'b1', referenceCode: 'CB-AAAAAA', guestToken: 'tok' })
 })
 
 async function reserve() {
   await userEvent.type(await screen.findByLabelText('Name'), 'Gina Guest')
   await userEvent.type(screen.getByLabelText('Email'), 'gina@example.com')
+  await userEvent.type(screen.getByLabelText('Mobile number'), '09171234567')
   await userEvent.click(screen.getByRole('button', { name: 'Reserve and continue to payment' }))
 }
 

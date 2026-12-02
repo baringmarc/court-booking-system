@@ -18,6 +18,7 @@ import { qrStorageMessage } from './qrImage'
 import { PAYMENT_QR_BUCKET } from '../venue/api'
 import { clearStoredMedia, replaceStoredMedia } from './mediaReplace'
 import { setupStatusKey } from './setupKeys'
+import { toBookingExtras, type BookingExtra } from '../booking/api'
 
 export type AdminPayment = {
   id: string
@@ -87,6 +88,9 @@ export type AdminBooking = {
   booking_group_id?: string | null
   /** The group's lead (booking_groups.lead_booking_id, T33.6): the review queue titles a checkout with it. */
   group_lead_id?: string | null
+  /** The checkout's extras (T37.5), on its one booking or its group's lead; 0 and [] otherwise. */
+  extras_amount?: number
+  extras?: BookingExtra[]
 }
 
 /** Every court of one checkout (T33.4), read by group id whatever the list's filters, by start then court id. */
@@ -112,12 +116,14 @@ export const adminKeys = {
   setup: setupStatusKey,
   statement: () => [currentVenueId(), 'admin-statement'] as const,
   schedule: () => [currentVenueId(), 'admin-schedule'] as const,
+  /** Every extra of the venue, on or off (T37.2). */
+  extras: () => [currentVenueId(), 'admin-extras'] as const,
   closureConflicts: (start: string, end: string, courtId: string | null) => [currentVenueId(), 'admin-closure-conflicts', start, end, courtId] as const,
 }
 
 // One literal: supabase-js infers the row type from this string. `owed` is the same refunds read again, only for the
 // "Refund owed" filter (T30.6): filtered to owed rows and required to be non-empty, it keeps the bookings that owe one.
-const SELECT = 'id, reference_code, court_id, during, status, source, total_amount, booking_fee, amount_due, expires_at, rejection_count, guest_name, guest_email, guest_phone, created_at, cancelled_at, cancel_reason, cancelled_by_venue, parent_booking_id, booking_group_id, courts(name, sport), payments(id, method, paid_with, amount, reference_number, storage_path, submitted_at, review_status, review_note, reviewed_at, reviewed_by, provider_payment_id, provider_source), refunds(id, payment_id, amount, status, method, settled_on, reason, note, updated_at), owed:refunds(id), booking_group:booking_groups!bookings_booking_group_fkey(lead_booking_id)' as const
+const SELECT = 'id, reference_code, court_id, during, status, source, total_amount, booking_fee, amount_due, expires_at, rejection_count, guest_name, guest_email, guest_phone, created_at, cancelled_at, cancel_reason, cancelled_by_venue, parent_booking_id, booking_group_id, extras_amount, booking_extras(name, quantity, price, price_unit, amount, created_at), courts(name, sport), payments(id, method, paid_with, amount, reference_number, storage_path, submitted_at, review_status, review_note, reviewed_at, reviewed_by, provider_payment_id, provider_source), refunds(id, payment_id, amount, status, method, settled_on, reason, note, updated_at), owed:refunds(id), booking_group:booking_groups!bookings_booking_group_fkey(lead_booking_id)' as const
 
 export const ADMIN_LIST_LIMIT = 200
 
@@ -183,6 +189,8 @@ export function toAdminBooking(row: AdminBookingRow): AdminBooking {
       parent_booking_id: row.parent_booking_id,
       booking_group_id: row.booking_group_id,
       group_lead_id: row.booking_group?.lead_booking_id ?? null,
+      extras_amount: Number(row.extras_amount ?? 0),
+      extras: toBookingExtras(row.booking_extras),
       payments: [...row.payments]
         .map((p) => ({ ...p, amount: Number(p.amount) }))
         .sort((a, b) => a.submitted_at.localeCompare(b.submitted_at)),
@@ -638,6 +646,48 @@ export async function deleteInfoSection(id: string) {
 /** Stores every info section in this order (reorder_info_sections, T11.5a). */
 export async function reorderInfoSections(ids: string[]) {
   unwrap(await supabase.rpc('reorder_info_sections', { p_ids: ids }))
+}
+
+// --- Rentals & Extras (T37.2; admin RLS on venue_extras, T37.1) -----------------------------------------------------
+
+export type VenueExtra = Database['public']['Tables']['venue_extras']['Row']
+export type VenueExtraInput = {
+  name: string
+  price: number
+  price_unit: 'per_hour' | 'per_booking'
+  /** How many exist at a time; null = no limit. */
+  stock: number | null
+  /** null = every sport. */
+  sports: Enums<'sport'>[] | null
+  active: boolean
+}
+
+/** Every extra of the current venue, on or off, in the admin's order. */
+export async function fetchVenueExtras(): Promise<VenueExtra[]> {
+  return unwrap(await supabase.from('venue_extras').select('*').eq('venue_id', currentVenueId())
+    .order('sort_order').order('created_at').order('id'))
+}
+
+/** Creates an extra (it goes last) or updates one. A used extra's name and price stay copied on its bookings. */
+export async function saveVenueExtra(id: string | null, input: VenueExtraInput) {
+  if (id) return unwrap(await supabase.from('venue_extras').update(input).eq('id', id).select('id').single())
+  const venue_id = currentVenueId()
+  const { data: last } = await supabase.from('venue_extras').select('sort_order').eq('venue_id', venue_id)
+    .order('sort_order', { ascending: false }).limit(1).maybeSingle()
+  return unwrap(await supabase.from('venue_extras')
+    .insert({ ...input, venue_id, sort_order: (last?.sort_order ?? -1) + 1 }).select('id').single())
+}
+
+/** Refused for an extra any booking used (hint extra_in_use, "Turn it off instead."). */
+export async function deleteVenueExtra(id: string) {
+  unwrap(await supabase.from('venue_extras').delete().eq('id', id))
+}
+
+/** Stores the extras in this order: sort_order 0, 1, 2… (no RPC: admins update their rows through RLS). */
+export async function reorderVenueExtras(ids: string[]) {
+  for (const [i, id] of ids.entries()) {
+    unwrap(await supabase.from('venue_extras').update({ sort_order: i }).eq('id', id).select('id').single())
+  }
 }
 
 /** Switches a built-in amenity on (a row) or off (no row). */

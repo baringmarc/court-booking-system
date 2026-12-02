@@ -12,6 +12,7 @@ import type { AdminBooking, AdminGroup } from './api'
 import { checkoutOnlinePayments, groupPayment } from './groups'
 import { paymentFlags, sourceLabel } from './paymentFlags'
 import { ProofPreview, type ProofLink } from './ReviewPanel'
+import { BookedExtras } from '../booking/BookedExtras'
 
 type Props = {
   group: AdminGroup
@@ -30,8 +31,8 @@ type Props = {
   renderCourt: (booking: AdminBooking) => ReactNode
 }
 
-const sumOf = (courts: AdminBooking[], key: 'total_amount' | 'booking_fee' | 'amount_due') =>
-  courts.reduce((total, c) => total + Math.round(c[key] * 100), 0) / 100
+const sumOf = (courts: AdminBooking[], key: 'total_amount' | 'booking_fee' | 'amount_due' | 'extras_amount') =>
+  courts.reduce((total, c) => total + Math.round((c[key] ?? 0) * 100), 0) / 100
 
 export function CheckoutPanel({ group, openId, onOpen, timeZone, currency, proof, pending, error, onApprove, onReject, now, renderCourt }: Props) {
   const [note, setNote] = useState('')
@@ -44,6 +45,7 @@ export function CheckoutPanel({ group, openId, onOpen, timeZone, currency, proof
   const { payment, amount: paid } = groupPayment(courts)
   const total = sumOf(courts, 'amount_due')
   const fee = sumOf(courts, 'booking_fee')
+  const extrasAmount = sumOf(courts, 'extras_amount')
   const rejections = Math.max(0, ...courts.map((c) => c.rejection_count))
   const online = checkoutOnlinePayments(courts)
   const superseded = courts.some((c) => paymentFlags(c).supersededProofs.length > 0)
@@ -70,10 +72,13 @@ export function CheckoutPanel({ group, openId, onOpen, timeZone, currency, proof
         {lead.guest_phone && <div><dt>Phone</dt><dd><a href={`tel:${lead.guest_phone}`}>{lead.guest_phone}</a></dd></div>}
         {lead.guest_email && <div><dt>Email</dt><dd>{lead.guest_email}</dd></div>}
         <div><dt>Court price</dt><dd>{formatMoney(sumOf(courts, 'total_amount'), currency)}</dd></div>
+        {extrasAmount > 0 && <div><dt>Extras</dt><dd>{formatMoney(extrasAmount, currency)}</dd></div>}
         {fee > 0 && <div><dt>Booking fee</dt><dd>{formatMoney(fee, currency)}</dd></div>}
         <div><dt>Checkout total</dt><dd>{formatMoney(total, currency)}</dd></div>
         {rejections > 0 && <div><dt>Rejections</dt><dd>{rejections}</dd></div>}
       </dl>
+      {/* The checkout's extras sit on its lead (T37.1); listed once for the whole checkout. */}
+      <BookedExtras extras={lead.extras} currency={currency} />
 
       <ul className="list checkout-courts" aria-label="Bookings in this checkout">
         {courts.map((c) => (

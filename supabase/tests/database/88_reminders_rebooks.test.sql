@@ -120,6 +120,8 @@ insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'pat@test.local'),
   ('22222222-2222-2222-2222-222222222222', 'admin-a@test.local'),
   ('77777777-7777-7777-7777-777777777777', 'admin-b@test.local');
+-- T38.2: checkout needs a mobile number; these users book with the one on their profile.
+update public.profiles set phone = '0917 000 1111' where phone is null and id in ('11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222', '77777777-7777-7777-7777-777777777777');
 insert into public.venue_members (venue_id, user_id, role)
 select id, '22222222-2222-2222-2222-222222222222', 'owner' from public.venues where slug = 'claudex-courts';
 insert into public.venues (id, slug, status) values ('b0000000-0000-0000-0000-00000000000b', 'e2e-rem-b', 'active');
@@ -204,17 +206,17 @@ select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::
   'there is one create_booking function');
 select ok(
   exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'create_booking'
-          and p.pronargs = 8 and p.pronargdefaults = 5
+          and p.pronargs = 9 and p.pronargdefaults = 6
           and string_to_array(p.proargtypes::text, ' ') = array['uuid'::regtype::oid::text, 'timestamptz'::regtype::oid::text, 'integer'::regtype::oid::text,
                                            'text'::regtype::oid::text, 'text'::regtype::oid::text, 'text'::regtype::oid::text,
-                                           'boolean'::regtype::oid::text, 'text'::regtype::oid::text]
+                                           'boolean'::regtype::oid::text, 'text'::regtype::oid::text, 'jsonb'::regtype::oid::text]
           and p.proargnames[8] = 'p_rebook_of_reference'),
-  'create_booking(uuid, timestamptz, integer, text, text, text, boolean, p_rebook_of_reference text) has 8 arguments, 5 with defaults');
+  'create_booking(uuid, timestamptz, integer, text, text, text, boolean, p_rebook_of_reference text, jsonb) has 9 arguments, 6 with defaults (T37.1 added p_extras)');
 select is(
   (select bool_and(has_function_privilege('anon', p.oid, 'execute') and has_function_privilege('authenticated', p.oid, 'execute')
-                   and not has_function_privilege('public', p.oid, 'execute') and p.pronargs = 8)
+                   and not has_function_privilege('public', p.oid, 'execute') and p.pronargs = 9)
    from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'create_booking'),
-  true, 'anon and authenticated can still call create_booking (8 arguments), PUBLIC cannot');
+  true, 'anon and authenticated can still call create_booking (9 arguments since T37.1), PUBLIC cannot');
 select ok(
   not has_function_privilege('anon', 'public.claim_email_outbox(integer)', 'execute')
   and not has_function_privilege('authenticated', 'public.claim_email_outbox(integer)', 'execute')
@@ -442,40 +444,40 @@ select is(pg_temp.rj(pg_temp.at('Asia/Manila', 1, '18:15')), '0/0', 'and a later
 set local role anon;
 select set_config('request.jwt.claims', '{"role": "anon"}', true);
 select is(pg_temp.bk('orig', $$ select id, reference_code, guest_token from public.create_booking('c0000000-0000-0000-0000-000000000001',
-  pg_temp.at('Asia/Manila', 3, '10:00'), 1, 'Gina Original', 'gina.orig@example.com') $$), 'ok', 'a guest books without the new argument');
+  pg_temp.at('Asia/Manila', 3, '10:00'), 1, 'Gina Original', 'gina.orig@example.com', '0917 000 0000') $$), 'ok', 'a guest books without the new argument');
 select is(pg_temp.bk('orig_b', $$ select id, reference_code, guest_token from public.create_booking('c0000000-0000-0000-0000-0000000000b1',
-  pg_temp.atb(3, '10:00'), 1, 'Bea Original', 'bea.orig@example.com', null, true) $$), 'ok', 'a guest books at venue B without the new argument');
+  pg_temp.atb(3, '10:00'), 1, 'Bea Original', 'bea.orig@example.com', '0917 000 0000', true) $$), 'ok', 'a guest books at venue B without the new argument');
 select is(pg_temp.bk('rb_valid', format($$ select id, reference_code, guest_token from public.create_booking('c0000000-0000-0000-0000-000000000001',
-  pg_temp.at('Asia/Manila', 4, '10:00'), 1, 'Hank Other', 'hank@example.com', null, false, %L) $$, (select ref from b where label = 'orig'))),
+  pg_temp.at('Asia/Manila', 4, '10:00'), 1, 'Hank Other', 'hank@example.com', '0917 000 0000', false, %L) $$, (select ref from b where label = 'orig'))),
   'ok', 'a guest rebooks with the original''s reference code (someone else''s booking: the code is no secret)');
 select is(pg_temp.bk('rb_pad', format($$ select id, reference_code, guest_token from public.create_booking('c0000000-0000-0000-0000-000000000001',
-  pg_temp.at('Asia/Manila', 4, '11:00'), 1, 'Pad Guest', 'pad@example.com', null, false, p_rebook_of_reference => %L) $$,
+  pg_temp.at('Asia/Manila', 4, '11:00'), 1, 'Pad Guest', 'pad@example.com', '0917 000 0000', false, p_rebook_of_reference => %L) $$,
   '  ' || lower((select ref from b where label = 'orig')) || ' ')),
   'ok', 'a lower-case, padded code books');
 select is(pg_temp.bk('rb_unknown', $$ select id, reference_code, guest_token from public.create_booking('c0000000-0000-0000-0000-000000000001',
-  pg_temp.at('Asia/Manila', 4, '12:00'), 1, 'Una Known', 'una@example.com', null, false, 'CB-ZZZZZZ') $$),
+  pg_temp.at('Asia/Manila', 4, '12:00'), 1, 'Una Known', 'una@example.com', '0917 000 0000', false, 'CB-ZZZZZZ') $$),
   'ok', 'an unknown code is no error: the booking succeeds');
 select is(pg_temp.bk('rb_blank', $$ select id, reference_code, guest_token from public.create_booking('c0000000-0000-0000-0000-000000000001',
-  pg_temp.at('Asia/Manila', 4, '13:00'), 1, 'Blake Blank', 'blake@example.com', null, false, '   ') $$),
+  pg_temp.at('Asia/Manila', 4, '13:00'), 1, 'Blake Blank', 'blake@example.com', '0917 000 0000', false, '   ') $$),
   'ok', 'a blank code is no error');
 select is(pg_temp.bk('rb_empty', $$ select id, reference_code, guest_token from public.create_booking('c0000000-0000-0000-0000-000000000001',
-  pg_temp.at('Asia/Manila', 4, '14:00'), 1, 'Emma Empty', 'emma@example.com', null, false, '') $$),
+  pg_temp.at('Asia/Manila', 4, '14:00'), 1, 'Emma Empty', 'emma@example.com', '0917 000 0000', false, '') $$),
   'ok', 'an empty code is no error');
 select is(pg_temp.bk('rb_foreign', format($$ select id, reference_code, guest_token from public.create_booking('c0000000-0000-0000-0000-000000000001',
-  pg_temp.at('Asia/Manila', 4, '15:00'), 1, 'Fran Foreign', 'fran@example.com', null, false, %L) $$, (select ref from b where label = 'orig_b'))),
+  pg_temp.at('Asia/Manila', 4, '15:00'), 1, 'Fran Foreign', 'fran@example.com', '0917 000 0000', false, %L) $$, (select ref from b where label = 'orig_b'))),
   'ok', 'a code of a booking at another venue is no error');
 select is(pg_temp.bk('rb_b_valid', format($$ select id, reference_code, guest_token from public.create_booking('c0000000-0000-0000-0000-0000000000b1',
-  pg_temp.atb(4, '10:00'), 1, 'Bo Rebook', 'bo@example.com', null, true, %L) $$, (select ref from b where label = 'orig_b'))),
+  pg_temp.atb(4, '10:00'), 1, 'Bo Rebook', 'bo@example.com', '0917 000 0000', true, %L) $$, (select ref from b where label = 'orig_b'))),
   'ok', 'a guest rebooks at venue B with a venue B code');
 select is(pg_temp.bk('rb_b_foreign', format($$ select id, reference_code, guest_token from public.create_booking('c0000000-0000-0000-0000-0000000000b1',
-  pg_temp.atb(4, '11:00'), 1, 'Bix Foreign', 'bix@example.com', null, true, %L) $$, (select ref from b where label = 'orig'))),
+  pg_temp.atb(4, '11:00'), 1, 'Bix Foreign', 'bix@example.com', '0917 000 0000', true, %L) $$, (select ref from b where label = 'orig'))),
   'ok', 'a venue A code at venue B is no error either');
 select is(pg_temp.bk('noarg_guest', $$ select id, reference_code, guest_token from public.create_booking('c0000000-0000-0000-0000-000000000001',
-  pg_temp.at('Asia/Manila', 4, '17:00'), 1, 'Nora Noarg', 'nora@example.com') $$), 'ok', 'a guest books with 5 arguments as before');
+  pg_temp.at('Asia/Manila', 4, '17:00'), 1, 'Nora Noarg', 'nora@example.com', '0917 000 0000') $$), 'ok', 'a guest books with 6 arguments as before (the phone is required since T38.2)');
 select is((select token is not null and ref ~ '^CB-' from b where label = 'noarg_guest'), true, 'a guest still gets a token and a reference code');
 
 select is(pg_temp.hint_of(format($$ select * from public.create_booking('c0000000-0000-0000-0000-000000000001',
-  pg_temp.at('Asia/Manila', 4, '10:00'), 1, 'Dup Guest', 'dup@example.com', null, false, %L) $$, (select ref from b where label = 'orig'))),
+  pg_temp.at('Asia/Manila', 4, '10:00'), 1, 'Dup Guest', 'dup@example.com', '0917 000 0000', false, %L) $$, (select ref from b where label = 'orig'))),
   'slot_unavailable', 'a taken slot is still slot_unavailable with a code present');
 select is(pg_temp.hint_of(format($$ select * from public.create_booking('c0000000-0000-0000-0000-000000000001',
   pg_temp.at('Asia/Manila', 4, '18:00'), 1, null, null, null, false, %L) $$, (select ref from b where label = 'orig'))),
@@ -484,7 +486,7 @@ select is(pg_temp.hint_of(format($$ select * from public.create_booking('c000000
   pg_temp.at('Asia/Manila', 4, '18:00'), 1, 'Bad Mail', 'not-an-email', null, false, %L) $$, (select ref from b where label = 'orig'))),
   'invalid_guest', 'a bad email is still invalid_guest with a code present');
 select is(pg_temp.hint_of(format($$ select * from public.create_booking('c0000000-0000-0000-0000-0000000000b1',
-  pg_temp.atb(4, '12:00'), 1, 'No Waiver', 'nowaiver@example.com', null, false, %L) $$, (select ref from b where label = 'orig_b'))),
+  pg_temp.atb(4, '12:00'), 1, 'No Waiver', 'nowaiver@example.com', '0917 000 0000', false, %L) $$, (select ref from b where label = 'orig_b'))),
   'waiver_required', 'a venue with a waiver still asks for it with a code present');
 
 set local role authenticated;
@@ -536,7 +538,7 @@ select is((select count(*)::int from public.bookings where id = (select id from 
 set local role anon;
 select set_config('request.jwt.claims', '{"role": "anon"}', true);
 select is(pg_temp.bk('pc', $$ select id, reference_code, guest_token from public.create_booking('c0000000-0000-0000-0000-000000000002',
-  pg_temp.at('Asia/Manila', 5, '08:00'), 3, 'Pam Confirmed', 'pam@example.com') $$), 'ok', 'a guest books three hours');
+  pg_temp.at('Asia/Manila', 5, '08:00'), 3, 'Pam Confirmed', 'pam@example.com', '0917 000 0000') $$), 'ok', 'a guest books three hours');
 reset role;
 update public.bookings set status = 'confirmed' where id = (select id from b where label = 'pc');
 

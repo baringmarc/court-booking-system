@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { ErrorMessage } from '../../components/ErrorMessage'
 import { PageLoader } from '../../components/PageLoader'
@@ -10,7 +11,9 @@ import { CheckoutDetails } from './CheckoutDetails'
 import { guestBookingPath } from './guestLink'
 import { freeRunSlots, parseCheckoutRuns, parseRebookReference, type CheckoutParams, type CheckoutRun } from './checkoutParams'
 import { bookingErrorMessage, isSlotGone } from './errors'
-import { useAvailability, useCreateBooking, usePlatformFee } from './hooks'
+import { chosenExtras, extrasAmount, extrasFor, type Quantities } from './extras'
+import { ExtrasSection } from './ExtrasSection'
+import { useAvailability, useCreateBooking, usePlatformFee, usePublicExtras } from './hooks'
 import { GroupCheckout } from './GroupCheckout'
 import { promoLabelsOf } from './selection'
 
@@ -61,10 +64,13 @@ function Checkout({ choice, settings, court, hours }: { choice: CheckoutParams; 
   const date = period?.operating_date ?? todayInZone(tz, new Date(choice.start))
   const availability = useAvailability(date)
   const platformFee = usePlatformFee()
+  const venueExtras = usePublicExtras()
+  // Extras are never in the URL, so every checkout (a "Same time next week" one too) starts with none.
+  const [quantities, setQuantities] = useState<Quantities>({})
   const gridLink = `/book?date=${date}${court ? `&sport=${court.sport}` : ''}`
 
   if (create.isSuccess) return <PageLoader />
-  if (availability.isPending || platformFee.isPending) return <PageLoader />
+  if (availability.isPending || platformFee.isPending || venueExtras.isPending) return <PageLoader />
   if (availability.isError) return <ErrorMessage error={availability.error} onRetry={() => availability.refetch()} />
   if (platformFee.isError) return <ErrorMessage error={platformFee.error} onRetry={() => platformFee.refetch()} />
 
@@ -86,6 +92,10 @@ function Checkout({ choice, settings, court, hours }: { choice: CheckoutParams; 
   const promoLabels = promoLabelsOf(run)
   const fee = platformFee.data
   const end = run.at(-1)?.slot_end ?? choice.start
+  // Optional: if the extras can't be read, the checkout goes on without them.
+  const extras = court && venueExtras.data ? extrasFor(venueExtras.data, [court.sport]) : []
+  // Display only (the server prices the booking): per-hour extras for the booking's hours.
+  const extrasTotal = extrasAmount(extras, quantities, choice.slots)
 
   function handleSubmit(contact: { name?: string; email?: string; phone?: string }, waiverAccepted: boolean) {
     create.mutate(
@@ -96,6 +106,7 @@ function Checkout({ choice, settings, court, hours }: { choice: CheckoutParams; 
         contact,
         waiverAccepted,
         rebookOfReference,
+        extras: chosenExtras(extras, quantities),
       },
       {
         onSuccess: ({ referenceCode, guestToken }) => {
@@ -120,14 +131,20 @@ function Checkout({ choice, settings, court, hours }: { choice: CheckoutParams; 
           </div>
           {promoLabels.length > 0 && <div><dt>Promo</dt><dd>{promoLabels.join(', ')}</dd></div>}
           <div><dt>Court price</dt><dd>{formatMoney(courtPrice, settings.currency)}</dd></div>
+          {extrasTotal > 0 && <div><dt>Extras</dt><dd>{formatMoney(extrasTotal, settings.currency)}</dd></div>}
           {fee > 0 && <div><dt>Booking fee</dt><dd>{formatMoney(fee, settings.currency)}</dd></div>}
-          <div><dt>Total</dt><dd>{formatMoney(courtPrice + fee, settings.currency)}</dd></div>
+          <div><dt>Total</dt><dd>{formatMoney(courtPrice + extrasTotal + fee, settings.currency)}</dd></div>
         </dl>
         <p className="muted small">
           After you reserve, we hold these times for {settings.payment_hold_minutes} minutes while you pay by GCash, Maya or bank transfer.
         </p>
         <Link to={gridLink} className="small">Change time</Link>
       </section>
+
+      {extras.length > 0 && (
+        <ExtrasSection extras={extras} quantities={quantities} currency={settings.currency}
+          onChange={(id, quantity) => setQuantities((q) => ({ ...q, [id]: quantity }))} />
+      )}
 
       {create.isError && (
         <div className="alert alert-error" role="alert">

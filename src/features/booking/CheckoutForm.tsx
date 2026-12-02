@@ -28,7 +28,7 @@ export function CheckoutForm({ initial, isGuest, pending, waiverText = '', cance
     const waiverMissing = hasWaiver && !accepted
     setWaiverError(waiverMissing)
     if (Object.keys(next).length === 0 && !waiverMissing) {
-      // validateContact refused 'invalid', so this is the stored 09… form or blank.
+      // validateContact refused blank and 'invalid', so this is the stored 09… form.
       onSubmit({ name: contact.name.trim(), email: contact.email.trim(), phone: normalizePhMobile(contact.phone) ?? '' }, hasWaiver && accepted)
     }
   }
@@ -62,11 +62,11 @@ export function CheckoutForm({ initial, isGuest, pending, waiverText = '', cance
         {error('email')}
       </div>
       <div className="field">
-        <label htmlFor="checkout-phone">Mobile number (optional)</label>
+        <label htmlFor="checkout-phone">Mobile number</label>
         <input type="tel" autoComplete="tel" inputMode="tel" {...field('phone')}
           aria-describedby={['checkout-phone-hint', errors.phone && 'checkout-phone-error'].filter(Boolean).join(' ')} />
         <p id="checkout-phone-hint" className="muted small">
-          The venue uses it only to reach you about your booking.{!isGuest && ' Leave blank to use the number on your profile.'}
+          The venue uses it only to reach you about your booking.
         </p>
         {error('phone')}
       </div>

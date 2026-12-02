@@ -234,6 +234,60 @@ export type Database = {
           },
         ]
       }
+      booking_extras: {
+        Row: {
+          amount: number
+          booking_id: string
+          created_at: string
+          extra_id: string
+          id: string
+          name: string
+          price: number
+          price_unit: string
+          quantity: number
+          venue_id: string
+        }
+        Insert: {
+          amount: number
+          booking_id: string
+          created_at?: string
+          extra_id: string
+          id?: string
+          name: string
+          price: number
+          price_unit: string
+          quantity: number
+          venue_id: string
+        }
+        Update: {
+          amount?: number
+          booking_id?: string
+          created_at?: string
+          extra_id?: string
+          id?: string
+          name?: string
+          price?: number
+          price_unit?: string
+          quantity?: number
+          venue_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booking_extras_booking_fkey"
+            columns: ["venue_id", "booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["venue_id", "id"]
+          },
+          {
+            foreignKeyName: "booking_extras_extra_fkey"
+            columns: ["venue_id", "extra_id"]
+            isOneToOne: false
+            referencedRelation: "venue_extras"
+            referencedColumns: ["venue_id", "id"]
+          },
+        ]
+      }
       booking_groups: {
         Row: {
           created_at: string
@@ -285,6 +339,7 @@ export type Database = {
           created_by: string | null
           during: unknown
           expires_at: string | null
+          extras_amount: number
           guest_email: string | null
           guest_name: string
           guest_phone: string | null
@@ -317,6 +372,7 @@ export type Database = {
           created_by?: string | null
           during: unknown
           expires_at?: string | null
+          extras_amount?: number
           guest_email?: string | null
           guest_name: string
           guest_phone?: string | null
@@ -349,6 +405,7 @@ export type Database = {
           created_by?: string | null
           during?: unknown
           expires_at?: string | null
+          extras_amount?: number
           guest_email?: string | null
           guest_name?: string
           guest_phone?: string | null
@@ -1549,6 +1606,53 @@ export type Database = {
           },
         ]
       }
+      venue_extras: {
+        Row: {
+          active: boolean
+          created_at: string
+          id: string
+          name: string
+          price: number
+          price_unit: string
+          sort_order: number
+          sports: Database["public"]["Enums"]["sport"][] | null
+          stock: number | null
+          venue_id: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          name: string
+          price: number
+          price_unit: string
+          sort_order?: number
+          sports?: Database["public"]["Enums"]["sport"][] | null
+          stock?: number | null
+          venue_id: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          name?: string
+          price?: number
+          price_unit?: string
+          sort_order?: number
+          sports?: Database["public"]["Enums"]["sport"][] | null
+          stock?: number | null
+          venue_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "venue_extras_venue_id_fkey"
+            columns: ["venue_id"]
+            isOneToOne: false
+            referencedRelation: "venues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       venue_info_sections: {
         Row: {
           body: string
@@ -1915,6 +2019,7 @@ export type Database = {
       create_booking: {
         Args: {
           p_court_id: string
+          p_extras?: Json
           p_guest_email?: string
           p_guest_name?: string
           p_guest_phone?: string
@@ -1931,6 +2036,7 @@ export type Database = {
       }
       create_booking_group: {
         Args: {
+          p_extras?: Json
           p_guest_email?: string
           p_guest_name?: string
           p_guest_phone?: string
@@ -2034,6 +2140,8 @@ export type Database = {
           court_name: string
           created_at: string
           expires_at: string
+          extras: Json
+          extras_amount: number
           guest_email: string
           guest_name: string
           id: string

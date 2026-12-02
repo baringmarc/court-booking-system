@@ -11,7 +11,7 @@ import {
   fetchCourts, fetchPublicSchedule, fetchVenueSettings, type CourtWithPhotos, type PublicSchedulePeriod, type VenueSettings,
 } from '../catalog/api'
 import { fetchInfoSections } from '../venue/api'
-import { fetchAvailability, fetchPlatformFee, type Slot } from './api'
+import { fetchAvailability, fetchPlatformFee, fetchPublicExtras, type Slot } from './api'
 import { CheckoutPage } from './CheckoutPage'
 
 vi.mock('../catalog/api', async (importOriginal) => ({
@@ -25,6 +25,7 @@ vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   fetchAvailability: vi.fn(),
   fetchPlatformFee: vi.fn(),
+  fetchPublicExtras: vi.fn(),
   createBooking: vi.fn(),
 }))
 
@@ -77,6 +78,7 @@ beforeEach(() => {
   vi.mocked(fetchInfoSections).mockReset().mockResolvedValue([])
   vi.mocked(fetchAvailability).mockReset().mockResolvedValue([...MORNING, ...NIGHT])
   vi.mocked(fetchPlatformFee).mockReset().mockResolvedValue(10)
+  vi.mocked(fetchPublicExtras).mockReset().mockResolvedValue([])
 })
 
 describe('CheckoutPage: court price, booking fee and total (T11.13)', () => {
