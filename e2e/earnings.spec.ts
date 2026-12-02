@@ -124,12 +124,30 @@ async function checkEarnings(page: Page, before: number, reference: string) {
   // This week: Monday to Sunday, with a labelled bar per day.
   await earnings.getByRole('button', { name: 'This week' }).click()
   await expect(earnings.getByRole('button', { name: 'This week' })).toHaveAttribute('aria-pressed', 'true')
-  const bars = earnings.getByRole('list', { name: 'Collected per day' }).getByRole('listitem')
-  await expect(bars).toHaveCount(7)
-  await expect(bars.first()).toContainText('Mon')
+  // T40.5: the revenue chart, and the same days in a table behind "Show as table" (closed until opened).
+  await expect(earnings.getByRole('group', { name: 'Collected per day chart' })).toBeVisible()
+  const table = earnings.getByRole('table', { name: 'Collected per day' })
+  await expect(table).not.toBeVisible()
+  await earnings.getByText('Show as table').click()
+  await expect(table).toBeVisible()
+  const bars = table.getByRole('row')
+  await expect(bars).toHaveCount(8) // the header and 7 days
+  await expect(bars.nth(1)).toContainText('Mon')
   expect(await axeViolations(page), 'earnings, this week').toEqual([])
   const overflow = await page.evaluate<number>('document.documentElement.scrollWidth - document.documentElement.clientWidth')
   expect(overflow, 'the dashboard scrolls sideways').toBeLessThanOrEqual(0)
+
+  // T40.5: this month shows the chart and the closed disclosure; axe clean (desktop and the 360px phone project).
+  await earnings.getByRole('button', { name: 'This month' }).click()
+  await expect(earnings.getByRole('button', { name: 'This month' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(earnings.getByRole('group', { name: 'Collected per day chart' })).toBeVisible()
+  await expect(earnings.getByText('Show as table')).toBeVisible()
+  await expect(earnings.getByRole('table', { name: 'Collected per day' })).not.toBeVisible()
+  await expect(earnings.getByRole('heading', { name: 'Average per day' })).toBeVisible()
+  await expect(earnings.getByRole('heading', { name: 'Your earnings after fees' })).toBeVisible()
+  expect(await axeViolations(page), 'earnings, this month').toEqual([])
+  const monthOverflow = await page.evaluate<number>('document.documentElement.scrollWidth - document.documentElement.clientWidth')
+  expect(monthOverflow, 'the dashboard scrolls sideways on the month view').toBeLessThanOrEqual(0)
 
   // A custom range that ends before it starts is caught before loading.
   await earnings.getByRole('button', { name: 'Custom range' }).click()

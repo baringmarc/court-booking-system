@@ -61,7 +61,7 @@ async function main() {
     await page.getByRole('tab', { name: 'Insights' }).click()
     const earnings = page.getByRole('region', { name: 'Earnings' })
     await earnings.getByRole('button', { name: 'This month' }).click()
-    await earnings.getByRole('list', { name: 'Collected per day' }).waitFor()
+    await earnings.getByRole('group', { name: 'Collected per day chart' }).waitFor() // T40.5: the revenue chart
     await scrollTo(earnings)
     await shoot(page, 'earnings-desktop.png')
 

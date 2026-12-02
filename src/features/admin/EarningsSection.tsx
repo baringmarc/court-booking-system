@@ -9,9 +9,10 @@ import { addDays, formatDateLabel, zonedLocalToISO } from '../../lib/time'
 import { METHOD_LABELS } from '../booking/proofInput'
 import { SPORT_LABELS } from '../catalog/api'
 import {
-  barShares, changeText, formatHours, formatShare, hourBar, occupancy, periodRange, previousLabel, rangeDays,
-  rangeProblem, type DateRange, type Earnings, type HourTotals, type Period,
+  averagePerDay, barShares, changeText, formatHours, formatShare, hourBar, occupancy, periodRange, previousLabel,
+  rangeDays, rangeProblem, revenueChartPoints, type DateRange, type Earnings, type HourTotals, type Period,
 } from './earnings'
+import { RevenueChart } from './RevenueChart'
 import { bookingsCsv, downloadCsv, paymentsCsv } from './csv'
 import { DEFAULT_FILTERS, filtersToParams } from './bookingFilters'
 import { useEarnings, useExportRows } from './hooks'
@@ -89,73 +90,111 @@ const REFUNDS_OWED_LINK = `/admin/bookings?${filtersToParams({ ...DEFAULT_FILTER
 type BodyProps = { earnings: Earnings; period: Period; days: number; currency: string; timeZone: string }
 
 function EarningsBody({ earnings, period, days, currency, timeZone }: BodyProps) {
-  const { collected, previous, refundsDue, refunded, net, comingUp } = earnings
+  const { collected, previous, refundsDue, refunded, net, comingUp, split } = earnings
   const before = previousLabel(period, days)
   const money = (n: number) => formatMoney(n, currency)
+  const methodShares = barShares(collected.byMethod.map((m) => m.amount))
+  const chart = days > 1
+
+  const collectedCard = (
+    <section>
+      <h3>Collected</h3>
+      <p className="big-number">{money(collected.total)}</p>
+      <p className="small muted">{changeText(collected.total, previous.total, before, money)}</p>
+      {collected.byMethod.length > 0 ? (
+        <ul className="list" aria-label="Collected by method">
+          {collected.byMethod.map((m, i) => (
+            <li key={`${m.method}:${m.paidWith ?? ''}`} className="list-row method-row">
+              <span>{m.paidWith ?? METHOD_LABELS[m.method] ?? m.method} <span className="muted small">({m.count})</span></span>
+              <span>{money(m.amount)}</span>
+              <span className="method-bar" aria-hidden="true"><span className="bar" style={{ width: `${methodShares[i] * 100}%` }} /></span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted">Nothing collected in this period.</p>
+      )}
+      {refundsDue.count > 0 && (
+        <p className="form-warning" role="status">
+          Refunds owed: {money(refundsDue.total)} ({refundsDue.count} {refundsDue.count === 1 ? 'refund' : 'refunds'}).{' '}
+          <Link to={REFUNDS_OWED_LINK}>Settle them</Link>
+        </p>
+      )}
+      <RevenueSplitList split={split} before={before} money={money} />
+    </section>
+  )
+  const refundedCard = (
+    <section>
+      <h3>Refunded</h3>
+      <p className="big-number">{money(refunded.total)}</p>
+      <p className="small muted">{changeText(refunded.total, refunded.previous.total, before, money)}</p>
+      {refunded.byMethod.length > 0 ? (
+        <ul className="list" aria-label="Refunded by method">
+          {refunded.byMethod.map((m) => (
+            <li key={m.method} className="list-row">
+              <span>{METHOD_LABELS[m.method] ?? m.method} <span className="muted small">({m.count})</span></span>
+              <span>{money(m.amount)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted">Nothing refunded in this period.</p>
+      )}
+    </section>
+  )
+  const netCard = (
+    <section>
+      <h3>Net</h3>
+      <p className="big-number">{money(net.total)}</p>
+      <p className="small muted">{changeText(net.total, net.previous.total, before, money)}</p>
+      <p className="small muted">Collected minus refunded.</p>
+    </section>
+  )
+  const comingUpCard = (
+    <section>
+      <h3>Coming up</h3>
+      <p className="big-number">{comingUp.count}</p>
+      <p className="small muted">
+        {comingUp.count === 1 ? 'confirmed booking' : 'confirmed bookings'} not played yet, worth {money(comingUp.value)}.
+      </p>
+    </section>
+  )
 
   return (
     <>
-      <div className="dash-cards">
-        <section>
-          <h3>Collected</h3>
-          <p className="big-number">{money(collected.total)}</p>
-          <p className="small muted">{changeText(collected.total, previous.total, before, money)}</p>
-          {collected.byMethod.length > 0 ? (
-            <ul className="list" aria-label="Collected by method">
-              {collected.byMethod.map((m) => (
-                <li key={`${m.method}:${m.paidWith ?? ''}`} className="list-row">
-                  <span>{m.paidWith ?? METHOD_LABELS[m.method] ?? m.method} <span className="muted small">({m.count})</span></span>
-                  <span>{money(m.amount)}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="muted">Nothing collected in this period.</p>
-          )}
-          {refundsDue.count > 0 && (
-            <p className="form-warning" role="status">
-              Refunds owed: {money(refundsDue.total)} ({refundsDue.count} {refundsDue.count === 1 ? 'refund' : 'refunds'}).{' '}
-              <Link to={REFUNDS_OWED_LINK}>Settle them</Link>
-            </p>
-          )}
-          <RevenueSplitList split={earnings.split} before={before} money={money} />
-        </section>
-        <section>
-          <h3>Refunded</h3>
-          <p className="big-number">{money(refunded.total)}</p>
-          <p className="small muted">{changeText(refunded.total, refunded.previous.total, before, money)}</p>
-          {refunded.byMethod.length > 0 ? (
-            <ul className="list" aria-label="Refunded by method">
-              {refunded.byMethod.map((m) => (
-                <li key={m.method} className="list-row">
-                  <span>{METHOD_LABELS[m.method] ?? m.method} <span className="muted small">({m.count})</span></span>
-                  <span>{money(m.amount)}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="muted">Nothing refunded in this period.</p>
-          )}
-        </section>
-        <section>
-          <h3>Net</h3>
-          <p className="big-number">{money(net.total)}</p>
-          <p className="small muted">{changeText(net.total, net.previous.total, before, money)}</p>
-          <p className="small muted">Collected minus refunded.</p>
-        </section>
-        <section>
-          <h3>Coming up</h3>
-          <p className="big-number">{comingUp.count}</p>
-          <p className="small muted">
-            {comingUp.count === 1 ? 'confirmed booking' : 'confirmed bookings'} not played yet, worth {money(comingUp.value)}.
-          </p>
-        </section>
-      </div>
+      {chart ? (
+        <div className="revenue-layout">
+          <div className="revenue-main stack">
+            {collectedCard}
+            <DailyChart earnings={earnings} money={money} timeZone={timeZone} />
+          </div>
+          <div className="revenue-side">
+            <section>
+              <h3>Average per day</h3>
+              <p className="big-number">{money(averagePerDay(collected.total, days))}</p>
+              <p className="small muted">Collected over the period's {days} days.</p>
+            </section>
+            {refundedCard}
+            {netCard}
+            <section>
+              <h3>Your earnings after fees</h3>
+              <p className="big-number">{money(split.current.ownerEarnings)}</p>
+              <p className="small muted">{changeText(split.current.ownerEarnings, split.previous.ownerEarnings, before, money)}</p>
+            </section>
+            {comingUpCard}
+          </div>
+        </div>
+      ) : (
+        <div className="dash-cards">
+          {collectedCard}
+          {refundedCard}
+          {netCard}
+          {comingUpCard}
+        </div>
+      )}
       <p className="small">{`Booked again with Same time next week: ${earnings.rebooked.count}`}</p>
 
       <HoursTable earnings={earnings} />
-
-      {days > 1 && <DailyChart earnings={earnings} money={money} timeZone={timeZone} />}
     </>
   )
 }
@@ -267,22 +306,44 @@ function HoursBar({ hours }: { hours: HourTotals }) {
   )
 }
 
-/** One labelled bar per day, so the chart reads without colour and the text is its own alternative. */
+/**
+ * T40.5: collected per day against the period before (a second get_earnings call for `earnings.previous`, the range
+ * get_earnings names). While that loads, or if it fails, the chart and table show this period alone. The table in
+ * the "Show as table" disclosure is the chart's text alternative.
+ */
 function DailyChart({ earnings, money, timeZone }: { earnings: Earnings; money: (n: number) => string; timeZone: string }) {
-  const shares = barShares(earnings.daily.map((d) => d.collected))
+  const before = useEarnings(earnings.previous.from, earnings.previous.to, !!earnings.previous.from)
+  const points = revenueChartPoints(earnings.daily, before.isSuccess ? before.data.daily : undefined)
+  const hasPrevious = points.some((p) => p.previousCollected !== null)
   return (
-    <section>
+    <section className="stack">
       <h3>Collected per day</h3>
-      {earnings.daily.every((d) => d.collected === 0) && <p className="muted small">No payments in this period yet.</p>}
-      <ul className="bar-chart" aria-label="Collected per day">
-        {earnings.daily.map((d, i) => (
-          <li key={d.date}>
-            <span className="bar-label">{formatDateLabel(d.date, timeZone)}</span>
-            <span className="bar-track" aria-hidden="true"><span className="bar" style={{ width: `${shares[i] * 100}%` }} /></span>
-            <span className="bar-value">{money(d.collected)} <span className="muted">· {formatHours(d.soldHours)}</span></span>
-          </li>
-        ))}
-      </ul>
+      <RevenueChart points={points} money={money} timeZone={timeZone} />
+      <details className="chart-table">
+        <summary>Show as table</summary>
+        <div className="table-scroll" tabIndex={0} role="region" aria-label="Collected per day table">
+          <table className="data-table" aria-label="Collected per day">
+            <thead>
+              <tr>
+                <th scope="col">Day</th>
+                <th scope="col">Collected</th>
+                {hasPrevious && <th scope="col">Previous period</th>}
+                <th scope="col">Booked hours</th>
+              </tr>
+            </thead>
+            <tbody>
+              {points.map((p) => (
+                <tr key={p.date}>
+                  <td>{formatDateLabel(p.date, timeZone)}</td>
+                  <td>{money(p.collected)}</td>
+                  {hasPrevious && <td>{p.previousCollected === null ? '—' : money(p.previousCollected)}</td>}
+                  <td>{formatHours(p.soldHours)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
     </section>
   )
 }

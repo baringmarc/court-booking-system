@@ -113,7 +113,8 @@ describe('EarningsSection', () => {
     expect(hours.getByRole('heading', { name: 'Badminton' }).parentElement).toHaveTextContent('Badminton4 h booked · 25% · 2 h open play')
     expect(hours.getByText('All courts').parentElement).toHaveTextContent('All courts7 h booked · 39% · 2 h open play')
     // One day: no chart.
-    expect(screen.queryByRole('list', { name: 'Collected per day' })).toBeNull()
+    expect(screen.queryByRole('table', { name: 'Collected per day', hidden: true })).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Collected per day chart' })).toBeNull()
   })
 
   it('with one sport, its heading carries no totals (the all-courts row has them)', async () => {
@@ -131,7 +132,7 @@ describe('EarningsSection', () => {
     expect(bar.querySelector('.hours-open-play')).toHaveStyle({ width: '0%' })
   })
 
-  it('switches to this week (Monday to Sunday) and draws a labelled bar per day', async () => {
+  it('switches to this week (Monday to Sunday) and lists each day in the table', async () => {
     const user = userEvent.setup()
     renderSection()
     await screen.findByText('₱1,500', { selector: '.big-number' })
@@ -141,12 +142,15 @@ describe('EarningsSection', () => {
       previous: { from: '2026-10-12', to: '2026-10-18', total: 2000, count: 4, by_method: [] },
     }))
     await user.click(screen.getByRole('button', { name: 'This week' }))
-    expect(fetchEarnings).toHaveBeenLastCalledWith('2026-10-19', TODAY)
+    expect(fetchEarnings).toHaveBeenCalledWith('2026-10-19', TODAY)
     expect(await screen.findByText('₱500 less than last week (-25%).')).toBeInTheDocument()
-    const bars = within(screen.getByRole('list', { name: 'Collected per day' })).getAllByRole('listitem')
-    expect(bars.map((li) => li.textContent)).toEqual(['Mon, Oct 19₱400 · 2 h', 'Tue, Oct 20₱0 · 0 h'])
-    expect(bars[0].querySelector('.bar')).toHaveStyle({ width: '100%' })
-    expect(bars[1].querySelector('.bar')).toHaveStyle({ width: '0%' })
+    // T40.5: the chart is drawn and the same days are in the table behind "Show as table".
+    expect(screen.getByRole('group', { name: 'Collected per day chart' })).toBeInTheDocument()
+    await user.click(screen.getByText('Show as table'))
+    const table = screen.getByRole('table', { name: 'Collected per day' })
+    const rows = within(table).getAllByRole('row').slice(1)
+    const cells = rows.map((r) => within(r).getAllByRole('cell').map((c) => c.textContent))
+    expect(cells.map((c) => [c[0], c[1], c[c.length - 1]])).toEqual([['Mon, Oct 19', '₱400', '2 h'], ['Tue, Oct 20', '₱0', '0 h']])
   })
 
   it('asks for valid dates on a custom range before loading', async () => {
@@ -154,7 +158,7 @@ describe('EarningsSection', () => {
     renderSection()
     await screen.findByText('₱1,500', { selector: '.big-number' })
     await user.click(screen.getByRole('button', { name: 'Custom range' }))
-    expect(fetchEarnings).toHaveBeenLastCalledWith('2026-09-26', TODAY) // the last 30 days by default
+    expect(fetchEarnings).toHaveBeenCalledWith('2026-09-26', TODAY) // the last 30 days by default
     const to = screen.getByRole('group', { name: 'To' })
     await user.click(within(to).getByRole('button', { name: 'Choose a date, Sun, Oct 25' }))
     const dialog = await screen.findByRole('dialog', { name: 'To' })

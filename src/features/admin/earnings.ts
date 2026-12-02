@@ -183,3 +183,33 @@ export function barShares(values: number[]) {
   const max = Math.max(0, ...values)
   return values.map((v) => (max > 0 ? Math.max(0, v) / max : 0))
 }
+
+/** T40.5: a day on the revenue chart, paired with the same day of the period before (null past its end). */
+export type ChartPoint = {
+  date: string
+  collected: number
+  soldHours: number
+  previousDate: string | null
+  previousCollected: number | null
+}
+
+/** T40.5: the chart's days, day i of the period against day i of the one before (the same length, from get_earnings). */
+export function revenueChartPoints(current: Earnings['daily'], previous: Earnings['daily'] | undefined): ChartPoint[] {
+  return current.map((d, i) => {
+    const before = previous?.[i]
+    return {
+      date: d.date, collected: d.collected, soldHours: d.soldHours,
+      previousDate: before ? before.date : null, previousCollected: before ? before.collected : null,
+    }
+  })
+}
+
+/** T40.5: the top of the chart's scale, the largest amount on either line (0 when nothing came in). */
+export function chartMax(points: ChartPoint[]) {
+  return Math.max(0, ...points.flatMap((p) => [p.collected, p.previousCollected ?? 0]))
+}
+
+/** T40.5: collected ÷ days, to the centavo; 0 for an empty range. */
+export function averagePerDay(total: number, days: number) {
+  return days < 1 ? 0 : Math.round((total / days) * 100) / 100
+}

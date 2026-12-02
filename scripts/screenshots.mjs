@@ -155,7 +155,7 @@ async function main() {
       await adminPage.getByRole('tab', { name: 'Insights' }).click()
       const earnings = adminPage.getByRole('region', { name: 'Earnings' })
       await earnings.getByRole('button', { name: 'This month' }).click()
-      await earnings.getByRole('list', { name: 'Collected per day' }).waitFor()
+      await earnings.getByRole('group', { name: 'Collected per day chart' }).waitFor() // T40.5: the revenue chart
       const hoursHeading = kind === 'phone' ? earnings.getByRole('heading', { name: 'Booked hours' }) : earnings
       await hoursHeading.evaluate((el) => el.scrollIntoView({ block: 'start' }))
       await shoot(adminPage, 'admin-earnings', kind)
