@@ -19,7 +19,7 @@ export function DashboardTabList({ view, onView }: { view: DashboardView; onView
     refs.current[next]?.focus()
   }
   return (
-    <div className="tabs" role="tablist" aria-label="Dashboard sections" onKeyDown={handleKeyDown}>
+    <div className="tabs dashboard-tabs" role="tablist" aria-label="Dashboard sections" onKeyDown={handleKeyDown}>
       {DASHBOARD_VIEWS.map((t) => (
         <button key={t.id} ref={(el) => { refs.current[t.id] = el }} type="button" role="tab" id={tabId(t.id)}
           className="tab" aria-selected={t.id === view} aria-controls={panelId(t.id)} tabIndex={t.id === view ? 0 : -1}

@@ -569,8 +569,11 @@ button.day:focus-visible, .slot:focus-visible { outline: 2px solid var(--accent)
 .court-cards:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .court-card { scroll-snap-align: start; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--border); border-left-width: 4px; border-radius: var(--radius); background: var(--surface); min-width: 0; }
 .court-card p { margin: 0; }
-.court-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.court-card-head h3 { margin: 0; font-size: 0.95rem; }
+.court-card-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 4px 8px; }
+/* A long court name wraps beside the badge, which keeps its size on one line; on a card too narrow for both (phones),
+   the badge moves under the name instead of squeezing it. */
+.court-card-head h3 { flex: 1 1 9rem; margin: 0; font-size: 0.95rem; line-height: 1.35; min-width: 0; overflow-wrap: break-word; }
+.court-card-head .court-badge { flex-shrink: 0; white-space: nowrap; }
 .court-card-body { display: flex; flex-direction: column; gap: 4px; flex: 1; }
 .court-card-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-weight: 700; overflow-wrap: anywhere; }
 .court-card[data-state='in_use'] { border-left-color: var(--accent); }
@@ -1284,6 +1287,9 @@ details[open]::details-content { block-size: auto; }
   border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap;
 }
 .tab:hover { color: var(--text); }
+/* The dashboard's Today/Insights tabs: room between the tab line and the panel's first cards. */
+.dashboard-tabs { margin-bottom: 16px; }
+@media (min-width: 720px) { .dashboard-tabs { margin-bottom: 24px; } }
 .tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
 .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .tab-unsaved { font-size: 0; }
