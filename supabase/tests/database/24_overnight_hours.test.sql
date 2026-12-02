@@ -17,6 +17,8 @@ end $$;
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'nameless@test.local'),
   ('22222222-2222-2222-2222-222222222222', 'admin@test.local');
+-- T38.2: checkout needs a mobile number; these users book with the one on their profile.
+update public.profiles set phone = '0917 000 1111' where phone is null and id in ('11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222');
 update public.profiles set full_name = null where id = '11111111-1111-1111-1111-111111111111';
 insert into public.venue_members (venue_id, user_id, role)
 select id, '22222222-2222-2222-2222-222222222222', 'staff' from public.venues where slug = 'claudex-courts';

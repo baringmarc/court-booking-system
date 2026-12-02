@@ -93,7 +93,7 @@ check('guest: a second call reuses the same session', r.status === 200 && r.body
 // Player (session only, no token)
 const player = await signedInUser(`smoke-paymongo-${Date.now()}@example.com`)
 const p = await freeSlot(player, 6, 16)
-const { data: pb, error: pe } = await player.rpc('create_booking', { p_court_id: p.court_id, p_start: p.slot_start, p_slots: 1 })
+const { data: pb, error: pe } = await player.rpc('create_booking', { p_court_id: p.court_id, p_start: p.slot_start, p_slots: 1, p_guest_phone: '0917 000 4444' })
 if (pe) throw pe
 r = await checkout(player, { reference_code: pb[0].reference_code })
 check('player: starts a checkout with their session', r.status === 200 && r.body?.checkout_url?.startsWith('https://'), `${r.status}`)
@@ -119,7 +119,7 @@ check('malformed reference: not found', r.status === 404, `${r.status}`)
 
 // The venue's online payments switch (T11.22): with it off, a payable booking gets no session. Restored either way.
 const o = await freeSlot(guest, 6, 20)
-const { data: ob, error: oe } = await guest.rpc('create_booking', { p_court_id: o.court_id, p_start: o.slot_start, p_slots: 1, p_guest_name: 'Smoke PayMongo Switch', p_guest_email: 'smoke-paymongo@example.com' })
+const { data: ob, error: oe } = await guest.rpc('create_booking', { p_court_id: o.court_id, p_start: o.slot_start, p_slots: 1, p_guest_name: 'Smoke PayMongo Switch', p_guest_email: 'smoke-paymongo@example.com', p_guest_phone: '0917 000 2222' })
 if (oe) throw oe
 const { data: venue } = await service.from('venues').select('id').eq('slug', 'claudex-courts').single().throwOnError()
 const setOnline = async (on) => {

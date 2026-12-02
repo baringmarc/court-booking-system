@@ -65,8 +65,9 @@ create function pg_temp.cg(p_label text, p_items jsonb) returns text language pl
 declare h text;
 begin
   execute 'insert into gr select $1, (row_number() over ())::int, r.booking_group_id, r.id, r.reference_code, r.court_id, r.guest_token
-           from public.create_booking_group($2, $3, $4, null, false) r'
-    using p_label, p_items, case when auth.uid() is null then 'Gina Guest' end, case when auth.uid() is null then 'gina@example.com' end;
+           from public.create_booking_group($2, $3, $4, $5, false) r'
+    using p_label, p_items, case when auth.uid() is null then 'Gina Guest' end, case when auth.uid() is null then 'gina@example.com' end,
+      case when auth.uid() is null then '0917 000 0000' end;  -- T38.2: a guest needs a mobile number
   return 'done';
 exception when others then
   get stacked diagnostics h = pg_exception_hint;
@@ -79,7 +80,7 @@ declare h text;
 begin
   insert into gr
   select p_label, 1, null::uuid, r.id, r.reference_code, (select c.id from public.courts c where c.name = 'GE ' || p_court), r.guest_token
-  from public.create_booking((select c.id from public.courts c where c.name = 'GE ' || p_court), pg_temp.at(p_k, p_hh), 1, 'Gina Guest', p_email) r;
+  from public.create_booking((select c.id from public.courts c where c.name = 'GE ' || p_court), pg_temp.at(p_k, p_hh), 1, 'Gina Guest', p_email, '0917 000 0000') r;
   return 'done';
 exception when others then
   get stacked diagnostics h = pg_exception_hint;
@@ -164,8 +165,12 @@ insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'e2e-ge-p1@example.com'),
   ('22222222-2222-2222-2222-222222222222', 'e2e-ge-staff-a@example.com'),
   ('77777777-7777-7777-7777-777777777777', 'e2e-ge-staff-b@example.com');
+-- T38.2: checkout needs a mobile number; these users book with the one on their profile.
+update public.profiles set phone = '0917 000 1111' where phone is null and id in ('11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222', '77777777-7777-7777-7777-777777777777');
 -- A signed-in player whose account has no email: a group booked by them queues no email.
 insert into auth.users (id, email) values ('44444444-4444-4444-4444-444444444444', null);
+-- T38.2: checkout needs a mobile number; these users book with the one on their profile.
+update public.profiles set phone = '0917 000 1111' where phone is null and id in ('44444444-4444-4444-4444-444444444444');
 
 insert into public.venues (id, slug, status) values
   ('a0000000-0000-0000-0000-0000000093a1', 'e2e-ge-a', 'active'),

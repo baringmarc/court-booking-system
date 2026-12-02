@@ -119,7 +119,8 @@ declare h text;
 begin
   execute 'insert into gr select $1, (row_number() over ())::int, r.booking_group_id, r.id, r.reference_code, r.court_id, r.guest_token
            from public.create_booking_group($2, $3, $4, $5, $6) r'
-    using p_label, p_items, p_name, p_email, p_phone, p_waiver;
+    -- T38.2: a guest needs a mobile number; a signed-in caller's comes from the profile.
+    using p_label, p_items, p_name, p_email, case when auth.uid() is null then coalesce(p_phone, '0917 000 0000') else p_phone end, p_waiver;
   return 'done';
 exception when others then
   get stacked diagnostics h = pg_exception_hint;
@@ -131,7 +132,7 @@ create function pg_temp.egrp(p_items jsonb, p_name text default 'Gina Guest', p_
 returns text language plpgsql as $$
 declare h text;
 begin
-  perform public.create_booking_group(p_items, p_name, p_email, null, p_waiver);
+  perform public.create_booking_group(p_items, p_name, p_email, '0917 000 0000', p_waiver);
   return 'ok';
 exception when others then
   get stacked diagnostics h = pg_exception_hint;
@@ -156,7 +157,8 @@ begin
   insert into gr
   select p_label, 1, null::uuid, r.id, r.reference_code, pg_temp.cid(p_court), r.guest_token
   from public.create_booking(pg_temp.cid(p_court), pg_temp.at(p_k, p_hh), 1,
-         case when auth.uid() is null then 'Gina Guest' end, case when auth.uid() is null then 'gina@example.com' end) r;
+         case when auth.uid() is null then 'Gina Guest' end, case when auth.uid() is null then 'gina@example.com' end,
+         case when auth.uid() is null then '0917 000 0000' end) r;
   return 'done';
 exception when others then
   get stacked diagnostics h = pg_exception_hint;
@@ -418,6 +420,8 @@ insert into auth.users (id, email) values
   ('22222222-2222-2222-2222-222222222222', 'e2e-bg-staff-a@example.com'),
   ('33333333-3333-3333-3333-333333333333', 'e2e-bg-p2@example.com'),
   ('77777777-7777-7777-7777-777777777777', 'e2e-bg-staff-b@example.com');
+-- T38.2: checkout needs a mobile number; these users book with the one on their profile.
+update public.profiles set phone = '0917 000 1111' where phone is null and id in ('11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222', '33333333-3333-3333-3333-333333333333', '77777777-7777-7777-7777-777777777777');
 
 -- Venue A (active), B (active, another venue's admin) and S (suspended). All Asia/Manila, 06:00-22:00 every day.
 insert into public.venues (id, slug, status) values
@@ -680,18 +684,18 @@ select is(pg_temp.egrp(jsonb_build_array(pg_temp.it('A1', 11, 10), pg_temp.it('A
   'too_many_courts: seven items (six succeed, see g_six)');
 select is(pg_temp.egrp(jsonb_build_array(pg_temp.it('S1', 9, 10), pg_temp.it('S2', 9, 10))), 'P0001/venue_unavailable',
   'venue_unavailable: a venue that is not active');
-select is(pg_temp.errx($$ select public.create_booking_group(jsonb_build_array(pg_temp.it('A1', 8, 10), pg_temp.it('A2', 8, 10)), 'Gina Guest', 'gina@example.com', null, false) $$, 'A2'),
+select is(pg_temp.errx($$ select public.create_booking_group(jsonb_build_array(pg_temp.it('A1', 8, 10), pg_temp.it('A2', 8, 10)), 'Gina Guest', 'gina@example.com', '0917 000 0000', false) $$, 'A2'),
   'P0001|slot_unavailable|named|' || pg_temp.cid('A2')::text,
   'slot_unavailable: an item already taken refuses the group; the message starts with that court''s name and the detail is its id');
-select is(pg_temp.errx($$ select public.create_booking_group(jsonb_build_array(pg_temp.it('A1', 8, 10), pg_temp.it('A3', 8, 10)), 'Gina Guest', 'gina@example.com', null, false) $$, 'A3'),
+select is(pg_temp.errx($$ select public.create_booking_group(jsonb_build_array(pg_temp.it('A1', 8, 10), pg_temp.it('A3', 8, 10)), 'Gina Guest', 'gina@example.com', '0917 000 0000', false) $$, 'A3'),
   'P0001|blackout|named|' || pg_temp.cid('A3')::text, 'blackout: names the blocked court');
-select is(pg_temp.errx($$ select public.create_booking_group(jsonb_build_array(pg_temp.it('A1', 8, 10), pg_temp.it('A4', 8, 10)), 'Gina Guest', 'gina@example.com', null, false) $$, 'A4'),
+select is(pg_temp.errx($$ select public.create_booking_group(jsonb_build_array(pg_temp.it('A1', 8, 10), pg_temp.it('A4', 8, 10)), 'Gina Guest', 'gina@example.com', '0917 000 0000', false) $$, 'A4'),
   'P0001|open_play|named|' || pg_temp.cid('A4')::text, 'open_play: names the court reserved for open play');
-select is(pg_temp.errx($$ select public.create_booking_group(jsonb_build_array(pg_temp.it('A1', 8, 10), pg_temp.it('A5', 8, 21, 2)), 'Gina Guest', 'gina@example.com', null, false) $$, 'A5'),
+select is(pg_temp.errx($$ select public.create_booking_group(jsonb_build_array(pg_temp.it('A1', 8, 10), pg_temp.it('A5', 8, 21, 2)), 'Gina Guest', 'gina@example.com', '0917 000 0000', false) $$, 'A5'),
   'P0001|outside_hours|named|' || pg_temp.cid('A5')::text, 'outside_hours: an item running past closing (21:00 for 2 hours) names its court');
-select is(pg_temp.errx($$ select public.create_booking_group(jsonb_build_array(pg_temp.it('A1', 8, 10), pg_temp.it('A8', 8, 10)), 'Gina Guest', 'gina@example.com', null, false) $$, 'A8'),
+select is(pg_temp.errx($$ select public.create_booking_group(jsonb_build_array(pg_temp.it('A1', 8, 10), pg_temp.it('A8', 8, 10)), 'Gina Guest', 'gina@example.com', '0917 000 0000', false) $$, 'A8'),
   'P0001|court_inactive|named|' || pg_temp.cid('A8')::text, 'court_inactive: names the archived court');
-select is(pg_temp.errx($$ select public.create_booking_group(jsonb_build_array(pg_temp.it('A1', 8, 10), pg_temp.it('A5', 8, 10, 1, 30)), 'Gina Guest', 'gina@example.com', null, false) $$, 'A5'),
+select is(pg_temp.errx($$ select public.create_booking_group(jsonb_build_array(pg_temp.it('A1', 8, 10), pg_temp.it('A5', 8, 10, 1, 30)), 'Gina Guest', 'gina@example.com', '0917 000 0000', false) $$, 'A5'),
   'P0001|not_aligned|named|' || pg_temp.cid('A5')::text, 'not_aligned: an item that does not start on the hour names its court');
 select is(pg_temp.egrp(jsonb_build_array(pg_temp.it('A1', -1, 10), pg_temp.it('A2', -1, 10))), 'P0001/slot_started',
   'slot_started: items in the past');

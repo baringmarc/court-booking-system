@@ -96,7 +96,7 @@ const { sb: player } = await signedInUser(`smoke-${Date.now()}@example.com`)
 const { data: sess } = await player.auth.getSession()
 console.log('player: signed in'.padEnd(44), !!sess.session)
 const p = await freeSlot(player, 5, 12)
-const { data: pb, error: pe } = await player.rpc('create_booking', { p_court_id: p.court_id, p_start: p.slot_start, p_slots: 1 })
+const { data: pb, error: pe } = await player.rpc('create_booking', { p_court_id: p.court_id, p_start: p.slot_start, p_slots: 1, p_guest_phone: '0917 000 4444' })
 if (pe) throw pe
 log('player: proof without token (session only)', await invoke(player, { reference_code: pb[0].reference_code, method: 'maya', amount: 1 }, PNG))
 const { data: files } = await player.storage.from('payment-proofs').list(pb[0].id)

@@ -16,6 +16,8 @@ grant execute on function pg_temp.as_player() to anon, authenticated, service_ro
 
 update public.operating_hours set open_time = '06:00', close_time = '22:00', is_closed = false;
 insert into auth.users (id, email) values ('11111111-1111-1111-1111-111111111111', 'pat@test.local');
+-- T38.2: checkout needs a mobile number; these users book with the one on their profile.
+update public.profiles set phone = '0917 000 1111' where phone is null and id in ('11111111-1111-1111-1111-111111111111');
 
 insert into public.courts (venue_id, id, name, sport, default_hourly_rate) values
   (private.default_venue_id(), 'c0000000-0000-0000-0000-0000000036a1', 'Due Court 1', 'tennis', 350);

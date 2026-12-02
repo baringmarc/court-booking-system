@@ -106,7 +106,7 @@ do $$
 declare h text; s text;
 begin
   perform * from public.create_booking_group(${items(courts)}::jsonb, 'T33.1 race ${label}',
-    'e2e-t33-1-race-${label}@example.com', null, true);
+    'e2e-t33-1-race-${label}@example.com', '09171234567', true);
   raise notice 'T33_${label}=OK';
 exception when others then
   get stacked diagnostics h = pg_exception_hint, s = returned_sqlstate;

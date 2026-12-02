@@ -61,7 +61,8 @@ returns text language plpgsql as $$
 declare h text;
 begin
   execute 'insert into gr select $1, 1, null::uuid, r.id, r.reference_code, $2, r.guest_token
-           from public.create_booking(p_court_id => $2, p_start => $3, p_slots => $4, p_guest_name => $5, p_guest_email => $6, p_extras => $7) r'
+           from public.create_booking(p_court_id => $2, p_start => $3, p_slots => $4, p_guest_name => $5, p_guest_email => $6,
+             p_guest_phone => case when $6 is not null then ''0917 000 0000'' end, p_extras => $7) r'
     using p_label, pg_temp.cid(p_court), pg_temp.at(p_k, p_hh), p_slots, 'Gina Guest', 'gina@example.com', p_extras;
   return 'done';
 exception when others then
@@ -72,7 +73,8 @@ create function pg_temp.cgx(p_label text, p_items jsonb, p_extras jsonb default 
 declare h text;
 begin
   execute 'insert into gr select $1, (row_number() over ())::int, r.booking_group_id, r.id, r.reference_code, r.court_id, r.guest_token
-           from public.create_booking_group(p_items => $2, p_guest_name => $3, p_guest_email => $4, p_extras => $5) r'
+           from public.create_booking_group(p_items => $2, p_guest_name => $3, p_guest_email => $4,
+             p_guest_phone => case when $4 is not null then ''0917 000 0000'' end, p_extras => $5) r'
     using p_label, p_items, 'Gina Guest', 'gina@example.com', p_extras;
   return 'done';
 exception when others then

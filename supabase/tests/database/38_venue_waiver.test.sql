@@ -38,6 +38,8 @@ update public.operating_hours set open_time = '06:00', close_time = '22:00', is_
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'pat@test.local'),
   ('22222222-2222-2222-2222-222222222222', 'admin@test.local');
+-- T38.2: checkout needs a mobile number; these users book with the one on their profile.
+update public.profiles set phone = '0917 000 1111' where phone is null and id in ('11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222');
 insert into public.venue_members (venue_id, user_id, role) select id, '22222222-2222-2222-2222-222222222222', 'owner' from public.venues where slug = 'claudex-courts';
 insert into public.courts (venue_id, id, name, sport, default_hourly_rate) values
   (private.default_venue_id(), 'c0000000-0000-0000-0000-0000000038a1', 'Waiver Court 1', 'tennis', 300),
@@ -115,11 +117,11 @@ select ok(has_function_privilege('anon', 'public.create_booking(uuid, timestampt
 -- ---------------------------------------------------------------------------
 set local role anon;
 select pg_temp.as_anon();
-select is(pg_temp.hint_of($$ select * from public.create_booking('c0000000-0000-0000-0000-0000000038a1', (select t07 from fx), 1, 'No Accept', 'noaccept@example.com', null, false) $$),
+select is(pg_temp.hint_of($$ select * from public.create_booking('c0000000-0000-0000-0000-0000000038a1', (select t07 from fx), 1, 'No Accept', 'noaccept@example.com', '0917 000 0000', false) $$),
   'waiver_required', 'a guest who has not accepted is refused with waiver_required');
-select is(pg_temp.hint_of($$ select * from public.create_booking('c0000000-0000-0000-0000-0000000038a1', (select t07 from fx), 1, 'Old Client', 'old@example.com') $$),
+select is(pg_temp.hint_of($$ select * from public.create_booking('c0000000-0000-0000-0000-0000000038a1', (select t07 from fx), 1, 'Old Client', 'old@example.com', '0917 000 0000') $$),
   'waiver_required', 'the old 6-argument call (no acceptance) is refused too');
-select throws_ok($$ select * from public.create_booking('c0000000-0000-0000-0000-0000000038a1', (select t07 from fx), 1, 'No Accept', 'noaccept@example.com', null, false) $$,
+select throws_ok($$ select * from public.create_booking('c0000000-0000-0000-0000-0000000038a1', (select t07 from fx), 1, 'No Accept', 'noaccept@example.com', '0917 000 0000', false) $$,
   'P0001', 'Please read and accept the waiver to book.', 'the refusal has the exact message and SQLSTATE P0001');
 insert into b select 'guest', r.id, r.reference_code, r.guest_token
 from fx, public.create_booking('c0000000-0000-0000-0000-0000000038a1', fx.t07, 1, 'Wanda Waiver', 'wanda@example.com', '0917 333 3333', true) r;
@@ -169,9 +171,9 @@ update public.venue_settings set waiver_text = '';
 set local role anon;
 select pg_temp.as_anon();
 insert into b select 'blank', r.id, r.reference_code, r.guest_token
-from fx, public.create_booking('c0000000-0000-0000-0000-0000000038a3', fx.t07, 1, 'Blank Guest', 'blank@example.com') r;
+from fx, public.create_booking('c0000000-0000-0000-0000-0000000038a3', fx.t07, 1, 'Blank Guest', 'blank@example.com', '0917 000 0000') r;
 insert into b select 'blank_accepted', r.id, r.reference_code, r.guest_token
-from fx, public.create_booking('c0000000-0000-0000-0000-0000000038a3', fx.t07 + interval '1 hour', 1, 'Blank Yes', 'blankyes@example.com', null, true) r;
+from fx, public.create_booking('c0000000-0000-0000-0000-0000000038a3', fx.t07 + interval '1 hour', 1, 'Blank Yes', 'blankyes@example.com', '0917 000 0000', true) r;
 reset role;
 select results_eq(
   $$ select bk.waiver_text, bk.waiver_accepted_at from public.bookings bk join b on b.id = bk.id where b.label in ('blank', 'blank_accepted') $$,
@@ -181,7 +183,7 @@ select results_eq(
 update public.venue_settings set waiver_text = '   ';
 set local role anon;
 select pg_temp.as_anon();
-select lives_ok($$ select * from public.create_booking('c0000000-0000-0000-0000-0000000038a3', (select t07 + interval '2 hours' from fx), 1, 'Spaces', 'spaces@example.com') $$,
+select lives_ok($$ select * from public.create_booking('c0000000-0000-0000-0000-0000000038a3', (select t07 + interval '2 hours' from fx), 1, 'Spaces', 'spaces@example.com', '0917 000 0000') $$,
   'a whitespace-only waiver counts as blank: no acceptance needed');
 reset role;
 select results_eq(

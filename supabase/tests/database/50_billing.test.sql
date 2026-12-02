@@ -162,6 +162,8 @@ insert into auth.users (id, email) values
   ('22222222-2222-2222-2222-222222222222', 'staff-a-bill@test.local'),
   ('77777777-7777-7777-7777-777777777777', 'staff-b-bill@test.local'),
   ('44444444-4444-4444-4444-444444444444', 'platform-bill@test.local');
+-- T38.2: checkout needs a mobile number; these users book with the one on their profile.
+update public.profiles set phone = '0917 000 1111' where phone is null and id in ('11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222', '44444444-4444-4444-4444-444444444444', '77777777-7777-7777-7777-777777777777');
 insert into public.venue_members (venue_id, user_id, role)
 select id, '22222222-2222-2222-2222-222222222222', 'staff' from public.venues where slug = 'claudex-courts';
 insert into public.platform_admins (user_id) values ('44444444-4444-4444-4444-444444444444');

@@ -113,7 +113,8 @@ returns text language plpgsql as $$
 declare h text; m text; v_guest boolean := auth.uid() is null;
 begin
   execute 'insert into gr select $1, 1, null::uuid, r.id, r.reference_code, $2, r.guest_token
-           from public.create_booking(p_court_id => $2, p_start => $3, p_slots => $4, p_guest_name => $5, p_guest_email => $6, p_extras => $7) r'
+           from public.create_booking(p_court_id => $2, p_start => $3, p_slots => $4, p_guest_name => $5, p_guest_email => $6,
+             p_guest_phone => case when $6 is not null then ''0917 000 0000'' end, p_extras => $7) r'
     using p_label, pg_temp.cid(p_court), pg_temp.at(p_k, p_hh), p_slots,
           case when v_guest then 'Gina Guest' end, case when v_guest then 'gina@example.com' end, p_extras;
   return 'done';
@@ -127,7 +128,8 @@ create function pg_temp.cgx(p_label text, p_items jsonb, p_extras jsonb default 
 declare h text; m text; v_guest boolean := auth.uid() is null;
 begin
   execute 'insert into gr select $1, (row_number() over ())::int, r.booking_group_id, r.id, r.reference_code, r.court_id, r.guest_token
-           from public.create_booking_group(p_items => $2, p_guest_name => $3, p_guest_email => $4, p_extras => $5) r'
+           from public.create_booking_group(p_items => $2, p_guest_name => $3, p_guest_email => $4,
+             p_guest_phone => case when $4 is not null then ''0917 000 0000'' end, p_extras => $5) r'
     using p_label, p_items, case when v_guest then 'Gina Guest' end, case when v_guest then 'gina@example.com' end, p_extras;
   return 'done';
 exception when others then
@@ -249,6 +251,8 @@ insert into auth.users (id, email) values
   ('22222222-2222-2222-2222-222222222222', 'e2e-ex-staff-a@example.com'),
   ('33333333-3333-3333-3333-333333333333', 'e2e-ex-p2@example.com'),
   ('77777777-7777-7777-7777-777777777777', 'e2e-ex-staff-b@example.com');
+-- T38.2: checkout needs a mobile number; these users book with the one on their profile.
+update public.profiles set phone = '0917 000 1111' where phone is null and id in ('11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222', '33333333-3333-3333-3333-333333333333', '77777777-7777-7777-7777-777777777777');
 
 insert into public.venues (id, slug, status) values
   ('a0000000-0000-0000-0000-0000000095a1', 'e2e-ex-a', 'active'),
