@@ -1,5 +1,5 @@
-// T30.6: the dashboard's "Refunds owed" card, after "Next booking": the count, a link to the filtered bookings, and
-// its loading and error states.
+// T30.6: refunds owed on the dashboard: the count, a link to the filtered bookings, and the loading and error states.
+// T40.4: the Refunds owed card is gone; the same behavior lives in Needs attention's refunds row.
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
@@ -14,13 +14,17 @@ const query = (data: unknown) => ({ data, isPending: false, isError: false, erro
 vi.mock('../venue/useVenue', () => ({ useVenue: () => ({ id: 'venue-a', slug: 'a-venue', status: 'active' }) }))
 vi.mock('../catalog/hooks', () => ({
   useVenueSettings: () => query({ timezone: 'Asia/Manila', currency: 'PHP' }),
-  useCourts: () => query([]),
+  useCourts: () => query([{ id: 'c1', name: 'Court A', sport: 'tennis', is_active: true }]),
   useStaffSchedule: () => query([]),
 }))
 vi.mock('./hooks', () => ({
   useAdminBookings: () => query({ bookings: [] }),
   useProofQueueCount: () => query(0),
   useRefundsOwedCount: () => ({ ...h.owed, refetch: h.refetch }),
+  // T40.4: the headline numbers read these.
+  useEarnings: () => query({ collected: { total: 0, count: 0, byMethod: [] }, previous: { total: 0, count: 0, byMethod: [] }, daily: [], courts: [], sports: [] }),
+  usePaymentsInRange: () => query([]),
+  useBookingsInRange: () => query([]),
 }))
 vi.mock('../booking/hooks', () => ({ useAvailability: () => query([]) }))
 vi.mock('../openPlay/hooks', () => ({ useUpcomingOpenPlay: () => query([]) }))
@@ -32,11 +36,11 @@ vi.mock('./DayView', () => ({ DayView: () => <p>day view</p> }))
 async function renderDashboard() {
   const { DashboardPage } = await import('./DashboardPage')
   render(<MemoryRouter><DashboardPage /></MemoryRouter>)
-  await screen.findByRole('heading', { name: 'Proofs to review' })
+  await screen.findByRole('heading', { name: 'Bookings today' })
 }
-const card = () => within(screen.getByRole('heading', { name: 'Refunds owed' }).closest('section')!)
+const needs = async () => within((await screen.findByRole('heading', { name: 'Needs attention' })).closest('section')!)
 
-describe('DashboardPage Refunds owed card (T30.6)', () => {
+describe('DashboardPage refunds owed in Needs attention (T30.6, T40.4)', () => {
   beforeEach(() => {
     h.owed = { data: 0, isPending: false, isError: false, error: null }
     h.refetch = vi.fn()
@@ -45,34 +49,42 @@ describe('DashboardPage Refunds owed card (T30.6)', () => {
   it('shows the number of refunds owed and links to the bookings that owe one', async () => {
     h.owed = { data: 3, isPending: false, isError: false, error: null }
     await renderDashboard()
-    expect(card().getByText('3')).toHaveClass('big-number')
-    expect(card().getByRole('link', { name: 'Open refunds' })).toHaveAttribute('href', '/admin/bookings?status=all&refund=owed')
+    const n = await needs()
+    expect(n.getByText('3 refunds owed')).toBeInTheDocument()
+    expect(n.getByRole('link', { name: 'Open refunds' })).toHaveAttribute('href', '/admin/bookings?status=all&refund=owed')
   })
 
-  it('shows 0 when none are owed, with the same link', async () => {
+  it('says so in the singular for one', async () => {
+    h.owed = { data: 1, isPending: false, isError: false, error: null }
     await renderDashboard()
-    expect(card().getByText('0')).toHaveClass('big-number')
-    expect(card().getByRole('link', { name: 'Open refunds' })).toHaveAttribute('href', '/admin/bookings?status=all&refund=owed')
+    expect((await needs()).getByText('1 refund owed')).toBeInTheDocument()
   })
 
-  it('is a card after Next booking', async () => {
+  it('has no refunds row when none are owed', async () => {
     await renderDashboard()
-    const heads = screen.getAllByRole('heading', { level: 2 }).map((el) => el.textContent)
-    expect(heads.indexOf('Refunds owed')).toBe(heads.indexOf('Next booking') + 1)
-    expect(screen.getByRole('heading', { name: 'Refunds owed' }).closest('section')).toHaveClass('card')
+    const n = await needs()
+    expect(n.queryByRole('link', { name: 'Open refunds' })).not.toBeInTheDocument()
+    expect(n.getByText('Nothing needs you right now.')).toBeInTheDocument()
+  })
+
+  it('there is no separate Refunds owed card any more', async () => {
+    h.owed = { data: 3, isPending: false, isError: false, error: null }
+    await renderDashboard()
+    expect(screen.queryByRole('heading', { name: 'Refunds owed' })).not.toBeInTheDocument()
   })
 
   it('shows a loader while the count loads', async () => {
     h.owed = { data: undefined, isPending: true, isError: false, error: null }
     await renderDashboard()
-    expect(card().getByRole('status')).toHaveTextContent('Loading…')
-    expect(card().queryByRole('link', { name: 'Open refunds' })).not.toBeInTheDocument()
+    const n = await needs()
+    expect(n.getByRole('status')).toHaveTextContent('Loading…')
+    expect(n.queryByRole('link', { name: 'Open refunds' })).not.toBeInTheDocument()
   })
 
   it('shows the error with a retry when the count fails', async () => {
     h.owed = { data: undefined, isPending: false, isError: true, error: new Error('boom') }
     await renderDashboard()
-    await userEvent.click(card().getByRole('button', { name: 'Try again' }))
+    await userEvent.click((await needs()).getByRole('button', { name: 'Try again' }))
     expect(h.refetch).toHaveBeenCalledOnce()
   })
 })

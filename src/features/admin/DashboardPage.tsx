@@ -2,17 +2,16 @@ import { lazy, Suspense, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ErrorMessage } from '../../components/ErrorMessage'
 import { PageLoader } from '../../components/PageLoader'
-import { formatHour } from '../../lib/format'
-import { addDays, hourInZone, todayInZone, zonedLocalToISO } from '../../lib/time'
+import { addDays, todayInZone, zonedLocalToISO } from '../../lib/time'
 import { useAvailability } from '../booking/hooks'
 import { useUpcomingOpenPlay } from '../openPlay/hooks'
 import { displayStatus } from '../booking/status'
 import { useNow } from '../booking/useNow'
 import type { Court, VenueSettings } from '../catalog/api'
 import { useCourts, useStaffSchedule, useVenueSettings } from '../catalog/hooks'
-import { nextBooking, operatingDayBookings, todayHoursLabel } from './dashboard'
-import { useAdminBookings, useProofQueueCount, useRefundsOwedCount } from './hooks'
-import { DEFAULT_FILTERS, filtersToParams } from './bookingFilters'
+import { operatingDayBookings, todayHoursLabel } from './dashboard'
+import { useAdminBookings } from './hooks'
+import { HeadlineNumbers } from './HeadlineNumbers'
 import { DayView } from './DayView'
 import { CourtCards } from './CourtCards'
 import { NeedsAttention } from './NeedsAttention'
@@ -59,7 +58,7 @@ export function DashboardPage() {
 
 const ACTIVE = new Set(['pending_payment', 'payment_submitted', 'confirmed', 'completed'])
 
-const DAY_CARDS = ['Proofs to review', "Today's bookings", 'Next booking', 'Refunds owed']
+const DAY_CARDS = ['Collected so far today', 'Bookings today', 'Occupancy today', 'Collected this month']
 
 function Dashboard({ settings, courts, view }: { settings: VenueSettings; courts: Court[]; view: DashboardView }) {
   const tz = settings.timezone
@@ -105,8 +104,6 @@ function DashboardDay({ settings, courts, now, today }: { settings: VenueSetting
   const scheduleNext = useAdminBookings({ status: 'all', source: 'all', date: addDays(today, 1), q: '', sort: null }, pastMidnight ? tz : undefined)
   const availability = useAvailability(today, { enabled: !draft })
   const openPlay = useUpcomingOpenPlay({ enabled: !!availability.data?.some((s) => s.status === 'open_play') })
-  const queue = useProofQueueCount()
-  const refundsOwed = useRefundsOwedCount()
 
   const schedulePending = schedule.isPending || staffHours.isPending || (pastMidnight && scheduleNext.isPending)
   const scheduleError = schedule.error ?? staffHours.error ?? (pastMidnight ? scheduleNext.error : null)
@@ -116,71 +113,15 @@ function DashboardDay({ settings, courts, now, today }: { settings: VenueSetting
   const todays = operatingDayBookings(
     [schedule.data?.bookings ?? [], pastMidnight ? (scheduleNext.data?.bookings ?? []).filter((b) => Date.parse(b.slot_start) < overnightEnd) : []], null,
   ).filter((b) => ACTIVE.has(displayStatus(b, now)))
-  const next = nextBooking(todays, now)
   const [posting, setPosting] = useState(false)
   const sessionTitle = (id: string) => openPlay.data?.find((s) => s.id === id)?.title
   const gridReady = !draft && courts.length > 0 && !availability.isPending && !availability.isError && !schedulePending && !scheduleError
-  // T27.7: each card opens the bookings it counts.
-  const todayLink = `/admin/bookings?${filtersToParams({ ...DEFAULT_FILTERS, status: 'all', date: today })}`
-  const refundsLink = `/admin/bookings?${filtersToParams({ ...DEFAULT_FILTERS, status: 'all', refund: 'owed' })}`
-  const nextLink = next ? `/admin/bookings?${filtersToParams({ ...DEFAULT_FILTERS, q: next.reference_code })}` : '/admin/bookings'
 
   return (
     <div className="stack">
-      <div className="dash-cards">
-        <section className="card">
-          <h2>Proofs to review</h2>
-          {queue.isPending ? <PageLoader /> : queue.isError ? (
-            <ErrorMessage error={queue.error} onRetry={() => queue.refetch()} />
-          ) : (
-            <>
-              <p className="big-number">{queue.data}</p>
-              <Link to="/admin/bookings">{queue.data ? 'Review proofs' : 'Open bookings'}</Link>
-            </>
-          )}
-        </section>
-        <section className="card">
-          <h2>Today's bookings</h2>
-          {schedulePending ? <PageLoader /> : scheduleError ? (
-            <ErrorMessage error={scheduleError} onRetry={retrySchedule} />
-          ) : (
-            <>
-              <p className="big-number">{todays.length}</p>
-              <Link to={todayLink}>Open bookings</Link>
-            </>
-          )}
-        </section>
-        <section className="card">
-          <h2>Next booking</h2>
-          {schedulePending ? <PageLoader /> : scheduleError ? (
-            <ErrorMessage error={scheduleError} onRetry={retrySchedule} />
-          ) : next ? (
-            <>
-              <p>
-                <strong>{formatHour(hourInZone(next.slot_start, tz))}–{formatHour(hourInZone(next.slot_end, tz))}</strong> · {next.court_name}
-                <span className="muted small block">{next.guest_name}</span>
-              </p>
-              <Link to={nextLink}>Open bookings</Link>
-            </>
-          ) : (
-            <>
-              <p className="muted">No more bookings today</p>
-              <Link to="/admin/bookings">Open bookings</Link>
-            </>
-          )}
-        </section>
-        <section className="card">
-          <h2>Refunds owed</h2>
-          {refundsOwed.isPending ? <PageLoader /> : refundsOwed.isError ? (
-            <ErrorMessage error={refundsOwed.error} onRetry={() => refundsOwed.refetch()} />
-          ) : (
-            <>
-              <p className="big-number">{refundsOwed.data}</p>
-              <Link to={refundsLink}>Open refunds</Link>
-            </>
-          )}
-        </section>
-      </div>
+      {/* T40.4: the headline numbers (the old summary cards' proofs and refunds are in Needs attention, T40.3). */}
+      <HeadlineNumbers today={today} now={now} timeZone={tz} currency={currency}
+        todays={schedulePending || scheduleError ? null : todays} todaysError={scheduleError} onRetry={retrySchedule} />
 
       {settings.walk_ins_enabled && (
         <Suspense fallback={<PageLoader />}>

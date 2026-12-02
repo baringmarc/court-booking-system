@@ -47,11 +47,11 @@ test('an admin cancels a paid booking, settles the refund, and the player sees i
     await expect(row).toContainText('Refund owed')
     await expect(adminPage.getByText(/outside the app/)).toHaveCount(0)
 
-    // The dashboard counts it and links to the filtered list.
+    // The dashboard's Needs attention counts it and links to the filtered list (T40.4: the Refunds owed card is gone).
     await adminPage.goto('/admin')
-    const dashboardCard = adminPage.getByRole('heading', { name: 'Refunds owed', level: 2 }).locator('xpath=ancestor::section[1]')
-    await expect(dashboardCard.locator('.big-number')).toHaveText(/^[1-9]\d*$/)
-    const link = dashboardCard.getByRole('link', { name: 'Open refunds' })
+    const needsAttention = adminPage.getByRole('heading', { name: 'Needs attention', level: 3 }).locator('xpath=ancestor::section[1]')
+    await expect(needsAttention.getByText(/^[1-9]\d* refunds? owed$/)).toBeVisible()
+    const link = needsAttention.getByRole('link', { name: 'Open refunds' })
     await expect(link).toHaveAttribute('href', '/admin/bookings?status=all&refund=owed')
     await link.click()
     await expect(adminPage).toHaveURL(/\/admin\/bookings\?status=all&refund=owed$/)

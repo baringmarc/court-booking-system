@@ -67,7 +67,7 @@ A separate, silent, captioned recording of about 70 seconds for the admin tour o
 
 | # | On screen | Caption |
 | --- | --- | --- |
-| 1 | The Dashboard: Proofs to review, Today's bookings, Next booking; a scroll down to today's earnings and back | Your day at a glance: today’s bookings, payments to check and who is next. |
+| 1 | The Dashboard: the four headline numbers (Collected so far today, Bookings today, Occupancy today, Collected this month); a scroll down to Today's courts and back | Your day at a glance: today’s bookings, payments to check and who is next. |
 | 2 | Bookings: search a reference, the booking opens with its GCash receipt, "Approve and confirm", the confirmation message | A player sent a payment proof. Open it, check the receipt and confirm the booking. |
 | 3 | Tomorrow's bookings: open a confirmed one, Reschedule, Tomorrow, another court, 4 PM, the reason "Rain: the court is wet", "Move booking" | Rain or repairs? Move a booking to another court or time, and tell the player why. |
 | 4 | Schedule: Sunday closes at 11 PM instead of 10 PM, "Review & save", "Save changes" | Change your opening hours whenever you need to. Your booking page updates right away. |

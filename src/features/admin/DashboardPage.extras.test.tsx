@@ -18,6 +18,10 @@ vi.mock('./hooks', () => ({
   useAdminBookings: (filters: { date: string }) => query({ bookings: filters.date === '2030-01-07' ? h.bookings : [] }),
   useProofQueueCount: () => query(0),
   useRefundsOwedCount: () => query(0),
+  // T40.4: the headline numbers read these.
+  useEarnings: () => query({ collected: { total: 0, count: 0, byMethod: [] }, previous: { total: 0, count: 0, byMethod: [] }, daily: [], courts: [], sports: [] }),
+  usePaymentsInRange: () => query([]),
+  useBookingsInRange: () => query([]),
 }))
 vi.mock('../booking/hooks', () => ({ useAvailability: () => query([]) }))
 vi.mock('../openPlay/hooks', () => ({ useUpcomingOpenPlay: () => query([]) }))
@@ -39,7 +43,7 @@ const booking = (id: string, from: number, to: number, overrides: Record<string,
 async function renderDashboard() {
   const { DashboardPage } = await import('./DashboardPage')
   render(<MemoryRouter><DashboardPage /></MemoryRouter>)
-  await screen.findByRole('heading', { name: 'Proofs to review' })
+  await screen.findByRole('heading', { name: 'Bookings today' })
   await screen.findByText('day view')
 }
 

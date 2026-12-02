@@ -3,13 +3,13 @@ import { expect, test } from '@playwright/test'
 import { guardLeaks } from './support/leaks.ts'
 import { createAdmin, logInAdmin } from './support/helpers.ts'
 
-// T27.7: the Today's bookings card opens the bookings page already filtered to all statuses on the operating date.
+// T27.7 (T40.4: now the Bookings today card): it opens the bookings page already filtered to all statuses on the operating date.
 // Labels: BookingFiltersBar.tsx ("Status" select #filter-status, "Date" input #filter-date). Creates no data.
-test('T27.7 the Today\'s bookings card opens bookings filtered to today', async ({ page }) => {
+test('T27.7 the Bookings today card opens bookings filtered to today', async ({ page }) => {
   const admin = await createAdmin()
   await logInAdmin(page, admin.email, admin.password)
   await page.goto('/admin')
-  const card = page.getByRole('heading', { name: "Today's bookings", exact: true }).locator('xpath=ancestor::section[1]')
+  const card = page.getByRole('heading', { name: 'Bookings today', exact: true }).locator('xpath=ancestor::section[1]')
   await card.getByRole('link', { name: 'Open bookings' }).click()
   await expect(page).toHaveURL(/\/admin\/bookings\?(?=.*status=all)(?=.*date=\d{4}-\d{2}-\d{2})/)
   const date = new URL(page.url()).searchParams.get('date')!

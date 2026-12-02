@@ -682,10 +682,10 @@ button.day:focus-visible, .slot:focus-visible { outline: 2px solid var(--accent)
 .row-button:hover { background: var(--accent-soft); }
 .row-button.selected { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
 /* On a selected row a tinted badge stacks its tint on the row's, which drops its text under 4.5:1 (found in T10.10).
-   The plain surface keeps the contrast; the outline keeps the badge shape. */
-.row-button.selected .badge.status-confirmed, .row-button.selected .badge.status-completed,
-.row-button.selected .badge.status-expired, .row-button.selected .badge.status-rejected,
-.row-button.selected .badge.status-cancelled { background: var(--surface); box-shadow: inset 0 0 0 1px currentColor; }
+   The plain surface keeps the contrast; the outline keeps the badge shape. A hovered row has the same tint (T40.4: a
+   phone tap leaves the hover where it landed, 4.45:1 on the bookings list). */
+.row-button:is(.selected, :hover) :is(.badge.status-confirmed, .badge.status-completed, .badge.status-expired,
+  .badge.status-rejected, .badge.status-cancelled) { background: var(--surface); box-shadow: inset 0 0 0 1px currentColor; }
 .row-button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .admin-split { display: grid; gap: 16px; align-items: start; }
 @media (min-width: 900px) { .admin-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
@@ -695,6 +695,12 @@ button.day:focus-visible, .slot:focus-visible { outline: 2px solid var(--accent)
 .dash-cards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 .dash-cards .card { margin-bottom: 0; }
 .big-number { font-size: 2rem; font-weight: 700; margin: 0 0 4px; }
+/* T40.4: headline numbers: the change under each figure and a 14-day trend line in the accent colour. */
+.headline-card .big-number { margin: 0; }
+.headline-change { margin: 0; font-weight: 600; }
+.trend { display: grid; gap: 2px; color: var(--accent); }
+.trend-line { display: block; width: 100%; height: 36px; overflow: visible; }
+.trend-label { margin: 0; }
 
 /* Modal dialogs (T9.11d): the native <dialog>, sized for a phone first. */
 .dialog {

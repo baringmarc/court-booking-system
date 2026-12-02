@@ -24,7 +24,7 @@ Names are stable: plotline-site refers to them. Desktop is 1280 × 800 at 1×; p
 
 | File | Page | What it must show |
 | --- | --- | --- |
-| `dashboard-desktop.png` | Dashboard | Proofs to review, Today's bookings, Next booking, the top of Earnings |
+| `dashboard-desktop.png` | Dashboard | The four headline numbers and the top of Today's courts |
 | `earnings-desktop.png` | Dashboard, Earnings | "This month": collected, the revenue split with Plotline's ₱10 fees, booked hours |
 | `bookings-desktop.png` | Bookings | A booking list and a payment proof open for review, with the receipt and Approve |
 | `schedule-desktop.png` | Schedule | Opening hours (bottom of the tab) with Week at a glance |

@@ -25,6 +25,10 @@ vi.mock('./hooks', () => ({
   useAdminBookings: (filters: { date: string }) => query({ bookings: filters.date === '2030-01-07' ? h.bookings : [] }),
   useProofQueueCount: () => query(h.proofs),
   useRefundsOwedCount: () => query(h.refunds),
+  // T40.4: the headline numbers read these.
+  useEarnings: () => query({ collected: { total: 0, count: 0, byMethod: [] }, previous: { total: 0, count: 0, byMethod: [] }, daily: [], courts: [], sports: [] }),
+  usePaymentsInRange: () => query([]),
+  useBookingsInRange: () => query([]),
 }))
 vi.mock('../booking/hooks', () => ({
   useAvailability: () => h.availability === 'loading'
@@ -50,7 +54,7 @@ const courtB = { id: 'c2', name: 'Court B', sport: 'tennis', is_active: true }
 async function renderDashboard() {
   const { DashboardPage } = await import('./DashboardPage')
   render(<MemoryRouter><DashboardPage /></MemoryRouter>)
-  await screen.findByRole('heading', { name: 'Proofs to review' })
+  await screen.findByRole('heading', { name: 'Bookings today' })
 }
 const section = () => within(document.querySelector('section[aria-labelledby="day-view-heading"]') as HTMLElement)
 
@@ -107,9 +111,9 @@ describe('DashboardPage live cards (T40.3)', () => {
     expect(within(region).getByText('Closed')).toBeInTheDocument()
   })
 
-  it('the four existing cards stay and the level-2 headings are unchanged', async () => {
+  it('the four headline cards (T40.4) and Today\'s courts are level-2 headings', async () => {
     await renderDashboard()
-    for (const name of ['Proofs to review', "Today's bookings", 'Next booking', 'Refunds owed', "Today's courts"]) {
+    for (const name of ['Collected so far today', 'Bookings today', 'Occupancy today', 'Collected this month', "Today's courts"]) {
       expect(screen.getByRole('heading', { level: 2, name })).toBeInTheDocument()
     }
   })

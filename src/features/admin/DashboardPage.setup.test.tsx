@@ -20,6 +20,10 @@ vi.mock('./hooks', () => ({
   useAdminBookings: () => query({ bookings: [] }),
   useProofQueueCount: () => query(0),
   useRefundsOwedCount: () => query(0),
+  // T40.4: the headline numbers read these.
+  useEarnings: () => query({ collected: { total: 0, count: 0, byMethod: [] }, previous: { total: 0, count: 0, byMethod: [] }, daily: [], courts: [], sports: [] }),
+  usePaymentsInRange: () => query([]),
+  useBookingsInRange: () => query([]),
   useSetupStatus: () => query({ items: [], ready: false }),
   usePublishVenue: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false, isError: false, error: null }),
 }))
@@ -33,7 +37,7 @@ vi.mock('./SetupChecklist', () => ({ SetupChecklist: () => <h2>Set up your venue
 async function renderDashboard() {
   const { DashboardPage } = await import('./DashboardPage')
   render(<MemoryRouter><DashboardPage /></MemoryRouter>)
-  await screen.findByRole('heading', { name: 'Proofs to review' })
+  await screen.findByRole('heading', { name: 'Bookings today' })
 }
 
 describe('DashboardPage setup checklist', () => {

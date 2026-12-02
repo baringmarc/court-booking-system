@@ -9,7 +9,7 @@ import { addDays, formatDateLabel, zonedLocalToISO } from '../../lib/time'
 import { METHOD_LABELS } from '../booking/proofInput'
 import { SPORT_LABELS } from '../catalog/api'
 import {
-  barShares, changeText, formatHours, formatShare, hourBar, occupancy, parseEarnings, periodRange, previousLabel, rangeDays,
+  barShares, changeText, formatHours, formatShare, hourBar, occupancy, periodRange, previousLabel, rangeDays,
   rangeProblem, type DateRange, type Earnings, type HourTotals, type Period,
 } from './earnings'
 import { bookingsCsv, downloadCsv, paymentsCsv } from './csv'
@@ -75,7 +75,7 @@ export function EarningsSection({ today, timeZone, currency }: Props) {
       ) : earnings.isError ? (
         <ErrorMessage error={earnings.error} onRetry={() => earnings.refetch()} />
       ) : (
-        <EarningsBody earnings={parseEarnings(earnings.data)} period={period} days={rangeDays(range)} currency={currency}
+        <EarningsBody earnings={earnings.data} period={period} days={rangeDays(range)} currency={currency}
           timeZone={timeZone} />
       )}
       {!problem && <CsvExport range={range} timeZone={timeZone} currency={currency} />}
@@ -83,7 +83,7 @@ export function EarningsSection({ today, timeZone, currency }: Props) {
   )
 }
 
-/** The bookings that owe a refund (T30.6), as on the dashboard card. */
+/** The bookings that owe a refund (T30.6), as Needs attention links them (T40.3). */
 const REFUNDS_OWED_LINK = `/admin/bookings?${filtersToParams({ ...DEFAULT_FILTERS, status: 'all', refund: 'owed' })}`
 
 type BodyProps = { earnings: Earnings; period: Period; days: number; currency: string; timeZone: string }

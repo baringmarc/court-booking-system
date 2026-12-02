@@ -107,8 +107,10 @@ test('admin pages have no serious accessibility violations', async ({ page }) =>
 
   await page.goto('/admin')
   await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: "Today's bookings" })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Next booking' })).toBeVisible()
+  // T40.4: the four headline numbers replaced the old summary cards.
+  for (const name of ['Collected so far today', 'Bookings today', 'Occupancy today', 'Collected this month']) {
+    await expect(page.getByRole('heading', { level: 2, name, exact: true })).toBeVisible()
+  }
   await expect(page.getByRole('status').filter({ hasText: /Loading/ })).toHaveCount(0)
   await checkPage(page, 'admin dashboard with cards')
 })

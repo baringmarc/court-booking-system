@@ -12,7 +12,7 @@ test.describe.serial('walk-ins off', () => {
     const admin = await createAdmin()
     await logInAdmin(page, admin.email, admin.password)
     await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Proofs to review' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Bookings today' })).toBeVisible()
     await expect(page.getByRole('button', { name: '+ Walk-in' })).toHaveCount(0)
     expect(await axeBothSchemes(page)).toEqual([])
   })

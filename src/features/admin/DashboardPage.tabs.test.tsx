@@ -18,6 +18,10 @@ vi.mock('./hooks', () => ({
   useAdminBookings: () => query({ bookings: [] }),
   useProofQueueCount: () => query(0),
   useRefundsOwedCount: () => query(0),
+  // T40.4: the headline numbers read these.
+  useEarnings: () => query({ collected: { total: 0, count: 0, byMethod: [] }, previous: { total: 0, count: 0, byMethod: [] }, daily: [], courts: [], sports: [] }),
+  usePaymentsInRange: () => query([]),
+  useBookingsInRange: () => query([]),
 }))
 vi.mock('../booking/hooks', () => ({ useAvailability: () => query([]) }))
 vi.mock('../openPlay/hooks', () => ({ useUpcomingOpenPlay: () => query([]) }))
@@ -47,28 +51,28 @@ const search = () => new URLSearchParams(screen.getByTestId('loc').textContent!.
 describe('DashboardPage tabs (T40.1)', () => {
   beforeEach(() => { h.earnings.mockReset() })
 
-  it('has Today and Insights tabs, Today selected by default, with the summary cards and no Earnings', async () => {
+  it('has Today and Insights tabs, Today selected by default, with the headline cards and no Earnings', async () => {
     await renderDashboard()
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Today', 'Insights'])
     expect(tab('Today')).toHaveAttribute('aria-selected', 'true')
     expect(tab('Insights')).toHaveAttribute('aria-selected', 'false')
     expect(tab('Today')).toHaveAttribute('tabindex', '0')
     expect(tab('Insights')).toHaveAttribute('tabindex', '-1')
-    expect(await screen.findByRole('heading', { name: 'Proofs to review' })).toBeVisible()
+    expect(await screen.findByRole('heading', { name: 'Bookings today' })).toBeVisible()
     expect(screen.getByRole('tabpanel', { name: 'Today' })).toBeVisible()
     expect(screen.queryByRole('region', { name: 'Earnings' })).not.toBeInTheDocument()
   })
 
   it('does not render (or call) EarningsSection while Today is shown', async () => {
     await renderDashboard()
-    await screen.findByRole('heading', { name: 'Proofs to review' })
+    await screen.findByRole('heading', { name: 'Bookings today' })
     expect(h.earnings).not.toHaveBeenCalled()
   })
 
   it('an unknown ?view value opens Today', async () => {
     await renderDashboard('/admin?view=bogus')
     expect(tab('Today')).toHaveAttribute('aria-selected', 'true')
-    expect(await screen.findByRole('heading', { name: 'Proofs to review' })).toBeVisible()
+    expect(await screen.findByRole('heading', { name: 'Bookings today' })).toBeVisible()
   })
 
   it('clicking Insights sets view=insights and shows Earnings instead of the Today cards', async () => {
@@ -77,7 +81,7 @@ describe('DashboardPage tabs (T40.1)', () => {
     expect(await screen.findByRole('region', { name: 'Earnings' })).toBeVisible()
     expect(search().get('view')).toBe('insights')
     expect(tab('Insights')).toHaveAttribute('aria-selected', 'true')
-    expect(screen.queryByRole('heading', { name: 'Proofs to review', hidden: false })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Bookings today', hidden: false })).not.toBeInTheDocument()
     expect(h.earnings).toHaveBeenCalled()
   })
 
@@ -85,14 +89,14 @@ describe('DashboardPage tabs (T40.1)', () => {
     await renderDashboard('/admin?view=insights')
     expect(tab('Insights')).toHaveAttribute('aria-selected', 'true')
     expect(await screen.findByRole('region', { name: 'Earnings' })).toBeVisible()
-    expect(screen.queryByRole('heading', { name: 'Proofs to review', hidden: false })).not.toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: "Today's bookings", hidden: false })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Bookings today', hidden: false })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Collected so far today', hidden: false })).not.toBeInTheDocument()
   })
 
   it('choosing Today again leaves no view=insights and brings the cards back', async () => {
     await renderDashboard('/admin?view=insights')
     await userEvent.click(tab('Today'))
-    expect(await screen.findByRole('heading', { name: 'Proofs to review' })).toBeVisible()
+    expect(await screen.findByRole('heading', { name: 'Bookings today' })).toBeVisible()
     expect(search().get('view')).not.toBe('insights')
     expect(screen.queryByRole('region', { name: 'Earnings' })).not.toBeInTheDocument()
   })
@@ -122,6 +126,6 @@ describe('DashboardPage tabs (T40.1)', () => {
     await userEvent.keyboard('{Home}')
     expect(tab('Today')).toHaveFocus()
     expect(tab('Today')).toHaveAttribute('aria-selected', 'true')
-    expect(await screen.findByRole('heading', { name: 'Proofs to review' })).toBeVisible()
+    expect(await screen.findByRole('heading', { name: 'Bookings today' })).toBeVisible()
   })
 })

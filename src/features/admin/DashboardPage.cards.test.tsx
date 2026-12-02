@@ -1,5 +1,5 @@
-// T17.30: the dashboard's "Today's bookings" and "Next booking" cards, the no-courts empty state and the
-// hours line in the empty schedule.
+// T17.30: the dashboard's bookings card, the no-courts empty state and the hours line in the empty schedule.
+// T40.4: the Today's bookings card is now Bookings today (with played and to come); Next booking is gone.
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -25,6 +25,10 @@ vi.mock('./hooks', () => ({
     : query({ bookings: filters.date === '2030-01-07' ? h.bookings : [] }),
   useProofQueueCount: () => query(0),
   useRefundsOwedCount: () => query(0),
+  // T40.4: the headline numbers read these.
+  useEarnings: () => query({ collected: { total: 0, count: 0, byMethod: [] }, previous: { total: 0, count: 0, byMethod: [] }, daily: [], courts: [], sports: [] }),
+  usePaymentsInRange: () => query([]),
+  useBookingsInRange: () => query([]),
 }))
 vi.mock('../booking/hooks', () => ({ useAvailability: () => query([]) }))
 vi.mock('../openPlay/hooks', () => ({ useUpcomingOpenPlay: () => query([]) }))
@@ -44,7 +48,7 @@ const dayPeriod = { court_id: 'c1', operating_date: '2030-01-07', period_start: 
 async function renderDashboard() {
   const { DashboardPage } = await import('./DashboardPage')
   render(<MemoryRouter><DashboardPage /></MemoryRouter>)
-  await screen.findByRole('heading', { name: 'Proofs to review' })
+  await screen.findByRole('heading', { name: 'Bookings today' })
 }
 const paragraph = (text: string) => (_: string, el: Element | null) => el?.tagName === 'P' && el.textContent?.replace(/\s+/g, ' ').trim() === text
 const courtsCard = () => within(document.querySelector('section[aria-labelledby="day-view-heading"]') as HTMLElement)
@@ -59,35 +63,38 @@ describe('DashboardPage cards (T17.30)', () => {
     h.refetch = vi.fn()
   })
 
-  it("the Today's bookings card counts today's active bookings and links to the bookings page", async () => {
+  it('the Bookings today card counts today\'s active bookings and links to the bookings page', async () => {
     await renderDashboard()
-    const c = card("Today's bookings")
+    const c = card('Bookings today')
     expect(c.getByText('3')).toBeInTheDocument()
     expect(c.getByRole('link', { name: 'Open bookings' })).toHaveAttribute('href', '/admin/bookings?status=all&date=2030-01-07')
   })
 
-  it('the Next booking card shows the booking in progress first, with its court and guest', async () => {
+  it('the Bookings today card splits played (ended by now) from to come (in progress counts as to come)', async () => {
     await renderDashboard()
-    const c = card('Next booking')
-    expect(c.getByText(/10 AM–11 AM/)).toBeInTheDocument()
-    expect(c.getByText(/Court A/)).toBeInTheDocument()
-    expect(c.getByText(/Current Guest/)).toBeInTheDocument()
-    expect(c.queryByText(/Past Guest/)).not.toBeInTheDocument()
-    expect(c.getByRole('link', { name: 'Open bookings' })).toHaveAttribute('href', '/admin/bookings?q=CB-2')
+    expect(card('Bookings today').getByText(/1 played · 2 to come/)).toBeInTheDocument()
   })
 
-  it('the Next booking card skips ended bookings and says when none are left', async () => {
+  it('when every booking has ended, all are played and none to come', async () => {
     h.bookings = [booking('1', 8, 9, 'Court A', 'Past Guest')]
     await renderDashboard()
-    expect(card('Next booking').getByText('No more bookings today')).toBeInTheDocument()
-    expect(card("Today's bookings").getByText('1')).toBeInTheDocument()
+    const c = card('Bookings today')
+    expect(c.getByText('1')).toBeInTheDocument()
+    expect(c.getByText(/1 played · 0 to come/)).toBeInTheDocument()
   })
 
-  it('both cards show the error with a retry when the bookings fail to load', async () => {
+  it('the card shows the error with a retry when the bookings fail to load, and the retry refetches', async () => {
     h.bookingsError = new Error('boom')
     await renderDashboard()
-    expect(card("Today's bookings").getByRole('button', { name: /retry|try again/i })).toBeInTheDocument()
-    expect(card('Next booking').getByRole('button', { name: /retry|try again/i })).toBeInTheDocument()
+    const retry = card('Bookings today').getByRole('button', { name: /retry|try again/i })
+    expect(retry).toBeInTheDocument()
+    retry.click()
+    expect(h.refetch).toHaveBeenCalled()
+  })
+
+  it('there is no Next booking card any more', async () => {
+    await renderDashboard()
+    expect(screen.queryByRole('heading', { name: 'Next booking' })).not.toBeInTheDocument()
   })
 
   it('a venue without courts sees "No courts yet." and an Add court link instead of the day view', async () => {
