@@ -1,15 +1,14 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { formatHour } from '../../lib/format'
-import { hourInZone, localHoursInZone, todayInZone } from '../../lib/time'
+import { hourInZone, localHoursInZone } from '../../lib/time'
 import { isAfterMidnight } from '../catalog/hours'
 import { extrasSummary } from '../booking/extras'
 import type { Slot } from '../booking/selection'
 import type { Court } from '../catalog/api'
 import type { AdminBooking } from './api'
-import { filtersToParams } from './bookingFilters'
 import {
-  blockPosition, bookingTimelineState, nowLinePosition, timelineDay, timelineHourStarts, TIMELINE_STATE_LABELS,
+  blockPosition, bookingHref, bookingTimelineState, nowLinePosition, timelineDay, timelineHourStarts, TIMELINE_STATE_LABELS,
   type TimelineSpan, type TimelineState,
 } from './dashboard'
 
@@ -44,13 +43,8 @@ export function DayView({ date, courts, slots, bookings, timeZone, sessionTitle,
 
   const hour = (iso: string) => formatHour(hourInZone(iso, timeZone))
   const range = (span: TimelineSpan) => <span className="tl-range">{hour(span.start)} – {hour(span.end)}</span>
-  // Each reference opens that booking: its own calendar date's list (an after-midnight booking is on the next
-  // date, which is how /admin/bookings filters), with the booking preselected.
-  const linkTo = (id: string, start: string) => {
-    const params = filtersToParams({ status: 'all', source: 'all', date: todayInZone(timeZone, new Date(start)), q: '', sort: null })
-    params.set('booking', id)
-    return `/admin/bookings?${params}`
-  }
+  // Each reference opens that booking on /admin/bookings (its own calendar date's list, preselected).
+  const linkTo = (id: string, start: string) => bookingHref(id, start, timeZone)
   const nowAt = nowLinePosition(now, day)
   const hours = timelineHourStarts(day)
 

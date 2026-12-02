@@ -14,6 +14,8 @@ import { nextBooking, operatingDayBookings, todayHoursLabel } from './dashboard'
 import { useAdminBookings, useProofQueueCount, useRefundsOwedCount } from './hooks'
 import { DEFAULT_FILTERS, filtersToParams } from './bookingFilters'
 import { DayView } from './DayView'
+import { CourtCards } from './CourtCards'
+import { NeedsAttention } from './NeedsAttention'
 import { EarningsSection } from './EarningsSection'
 import { SetupChecklist } from './SetupChecklist'
 import { PostOpenSlotsDialog } from './PostOpenSlotsDialog'
@@ -116,6 +118,7 @@ function DashboardDay({ settings, courts, now, today }: { settings: VenueSetting
   ).filter((b) => ACTIVE.has(displayStatus(b, now)))
   const next = nextBooking(todays, now)
   const [posting, setPosting] = useState(false)
+  const sessionTitle = (id: string) => openPlay.data?.find((s) => s.id === id)?.title
   const gridReady = !draft && courts.length > 0 && !availability.isPending && !availability.isError && !schedulePending && !scheduleError
   // T27.7: each card opens the bookings it counts.
   const todayLink = `/admin/bookings?${filtersToParams({ ...DEFAULT_FILTERS, status: 'all', date: today })}`
@@ -206,10 +209,16 @@ function DashboardDay({ settings, courts, now, today }: { settings: VenueSetting
           <ErrorMessage error={scheduleError} onRetry={retrySchedule} />
         ) : (
           <>
-            {/* T40.2: the timeline carries the day's bookings (the separate Today's schedule list is gone). */}
-            <DayView date={today} courts={courts} slots={availability.data} bookings={todays} timeZone={tz} now={now}
-              sessionTitle={(id) => openPlay.data?.find((s) => s.id === id)?.title} />
-            {todays.length === 0 && <p className="muted">No bookings today. {todayHoursLabel(staffHours.data ?? [], tz, today)}</p>}
+            {/* T40.3: a live card per court above the timeline, and Needs attention beside it (above it on a phone). */}
+            <CourtCards courts={courts} slots={availability.data} bookings={todays} now={now} timeZone={tz} sessionTitle={sessionTitle} />
+            <div className="today-layout">
+              <NeedsAttention bookings={todays} now={now} timeZone={tz} />
+              <div className="today-timeline stack">
+                {/* T40.2: the timeline carries the day's bookings (the separate Today's schedule list is gone). */}
+                <DayView date={today} courts={courts} slots={availability.data} bookings={todays} timeZone={tz} now={now} sessionTitle={sessionTitle} />
+                {todays.length === 0 && <p className="muted">No bookings today. {todayHoursLabel(staffHours.data ?? [], tz, today)}</p>}
+              </div>
+            </div>
           </>
         )}
         {posting && <PostOpenSlotsDialog settings={settings} courts={courts} today={today} onClose={() => setPosting(false)} />}

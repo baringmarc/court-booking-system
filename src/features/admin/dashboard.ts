@@ -2,6 +2,8 @@
 import type { Slot } from '../booking/selection'
 import { hourOnDate, spansLabel } from '../catalog/hours'
 import type { DisplayStatus } from '../booking/status'
+import { todayInZone } from '../../lib/time'
+import { filtersToParams } from './bookingFilters'
 
 /**
  * One operating day's bookings from the calendar-date lists fetched for it (T9.10): each booking once (one that
@@ -120,4 +122,104 @@ export function nowLinePosition(now: Date, day: TimelineSpan): number | null {
   const to = Date.parse(day.end)
   const t = now.getTime()
   return t < from || t >= to ? null : ((t - from) / (to - from)) * 100
+}
+
+// T40.3: live court cards and Needs attention.
+
+/** What the live cards and Needs attention read of a booking. `status` may be a display status ('completed'). */
+export type LiveBooking = { id: string; reference_code: string; court_name: string; slot_start: string; slot_end: string; guest_name: string; status: DisplayStatus; expires_at: string | null }
+
+export type CourtNow<B extends LiveBooking = LiveBooking> =
+  | { kind: 'in_use'; booking: B; paid: boolean; freeAt: string; minutesLeft: number; progress: number }
+  | { kind: 'open_play'; sessionId: string | null; until: string }
+  | { kind: 'closed'; until: string }
+  | { kind: 'free'; until: string | null }
+
+const covers = (s: { slot_start: string; slot_end: string }, t: number) => Date.parse(s.slot_start) <= t && t < Date.parse(s.slot_end)
+
+/** A court's state at `now`: in use (a booking covers now) wins over open play and closed (its slots), else free. */
+export function courtStatusAt<B extends LiveBooking>(court: { id: string; name: string }, slots: Slot[], bookings: B[], now: Date): CourtNow<B> {
+  const t = now.getTime()
+  const own = bookings.filter((b) => b.court_name === court.name).sort((a, b) => Date.parse(a.slot_start) - Date.parse(b.slot_start))
+  const current = own.find((b) => covers(b, t))
+  if (current) {
+    // Free at the end of the unbroken run of back-to-back bookings from the current one.
+    let freeAt = current.slot_end
+    for (const b of own) if (Date.parse(b.slot_start) === Date.parse(freeAt)) freeAt = b.slot_end
+    const start = Date.parse(current.slot_start)
+    const end = Date.parse(current.slot_end)
+    return {
+      kind: 'in_use', booking: current, paid: current.status === 'confirmed' || current.status === 'completed', freeAt,
+      minutesLeft: Math.ceil((end - t) / 60_000), progress: end > start ? (t - start) / (end - start) : 1,
+    }
+  }
+  const courtSlots = slots.filter((s) => s.court_id === court.id).sort((a, b) => Date.parse(a.slot_start) - Date.parse(b.slot_start))
+  const index = courtSlots.findIndex((s) => covers(s, t) && (s.status === 'open_play' || s.status === 'blackout'))
+  if (index >= 0) {
+    const first = courtSlots[index]
+    let until = first.slot_end
+    for (const s of courtSlots.slice(index + 1)) {
+      if (s.status !== first.status || s.block_key !== first.block_key || Date.parse(s.slot_start) !== Date.parse(until)) break
+      until = s.slot_end
+    }
+    return first.status === 'open_play' ? { kind: 'open_play', sessionId: first.open_play_session_id, until } : { kind: 'closed', until }
+  }
+  return { kind: 'free', until: nextCourtBooking(court.name, bookings, now)?.slot_start ?? null }
+}
+
+/** The court's earliest booking starting after `now` (the one in progress isn't next); null when none. */
+export function nextCourtBooking<B extends LiveBooking>(courtName: string, bookings: B[], now: Date): B | null {
+  return bookings
+    .filter((b) => b.court_name === courtName && Date.parse(b.slot_start) > now.getTime())
+    .sort((a, b) => Date.parse(a.slot_start) - Date.parse(b.slot_start))[0] ?? null
+}
+
+/** "N in use · M free · next free: <court> at <time>": the earliest moment an occupied court frees up, if any. */
+export function liveSummary(rows: { courtName: string; status: CourtNow<LiveBooking> }[]): { inUse: number; free: number; nextFree: { courtName: string; at: string } | null } {
+  let nextFree: { courtName: string; at: string } | null = null
+  for (const { courtName, status } of rows) {
+    const at = status.kind === 'in_use' ? status.freeAt : status.kind === 'free' ? null : status.until
+    if (at && (!nextFree || Date.parse(at) < Date.parse(nextFree.at))) nextFree = { courtName, at }
+  }
+  return { inUse: rows.filter((r) => r.status.kind === 'in_use').length, free: rows.filter((r) => r.status.kind === 'free').length, nextFree }
+}
+
+export type AttentionItem<B extends LiveBooking = LiveBooking> =
+  | { kind: 'proofs'; count: number }
+  | { kind: 'unpaid_soon'; booking: B }
+  | { kind: 'hold_ending'; booking: B }
+  | { kind: 'refunds'; count: number }
+
+const UNPAID_SOON_MS = 60 * 60_000
+const HOLD_ENDING_MS = 15 * 60_000
+
+/**
+ * Needs attention, in order: proofs to review; unpaid bookings playing or starting within 60 minutes (by start);
+ * holds ending within 15 minutes (by expiry); refunds owed. A booking can be in both booking lists.
+ */
+export function attentionItems<B extends LiveBooking>(input: { proofs: number; refundsOwed: number; bookings: B[]; now: Date }): AttentionItem<B>[] {
+  const t = input.now.getTime()
+  const pending = input.bookings.filter((b) => b.status === 'pending_payment')
+  const unpaid = pending
+    .filter((b) => Date.parse(b.slot_end) > t && Date.parse(b.slot_start) <= t + UNPAID_SOON_MS)
+    .sort((a, b) => Date.parse(a.slot_start) - Date.parse(b.slot_start))
+  const holds = pending
+    .filter((b) => b.expires_at !== null && Date.parse(b.expires_at) > t && Date.parse(b.expires_at) <= t + HOLD_ENDING_MS)
+    .sort((a, b) => Date.parse(a.expires_at!) - Date.parse(b.expires_at!))
+  return [
+    ...(input.proofs > 0 ? [{ kind: 'proofs' as const, count: input.proofs }] : []),
+    ...unpaid.map((booking) => ({ kind: 'unpaid_soon' as const, booking })),
+    ...holds.map((booking) => ({ kind: 'hold_ending' as const, booking })),
+    ...(input.refundsOwed > 0 ? [{ kind: 'refunds' as const, count: input.refundsOwed }] : []),
+  ]
+}
+
+/**
+ * A booking on /admin/bookings (T9.8): its own calendar date's list (an after-midnight booking is on the next date,
+ * which is how that page filters), with the booking preselected.
+ */
+export function bookingHref(id: string, slotStart: string, timeZone: string): string {
+  const params = filtersToParams({ status: 'all', source: 'all', date: todayInZone(timeZone, new Date(slotStart)), q: '', sort: null })
+  params.set('booking', id)
+  return `/admin/bookings?${params}`
 }
