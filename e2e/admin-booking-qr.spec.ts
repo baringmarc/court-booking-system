@@ -81,6 +81,12 @@ test('T34.1 a collapsed sidebar shares through an icon that opens a dialog, acce
   await expect(dialog).toBeVisible()
   await drawn(dialog.getByRole('img', { name: /^QR code for / }))
   await expect(dialog.getByRole('button', { name: 'Save', exact: true })).toBeEnabled()
+  // H23: let the dialog's open animation (`dialog-in`, a fade from opacity 0) finish first. Axe started mid-fade reads
+  // the half-transparent text as a serious color-contrast violation that no one sees at rest (the flake on this line).
+  // Endless animations (a spinner) never finish, so only finite ones are awaited.
+  await dialog.evaluate((el) => Promise.all(el.getAnimations({ subtree: true })
+    .filter((anim: { effect: { getTiming(): { iterations?: number } } | null }) => anim.effect?.getTiming().iterations !== Infinity)
+    .map((anim: { finished: Promise<unknown> }) => anim.finished)))
   const axe = await new AxeBuilder({ page }).include('dialog[open]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
   expect(serious(axe.violations)).toEqual([])
   await page.keyboard.press('Escape')

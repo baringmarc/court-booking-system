@@ -4,7 +4,21 @@
 import { AxeBuilder } from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 import { guardLeaks } from './support/leaks.ts'
-import { createAdmin, E2E_PREFIX, logInAdmin, pickFirstFreeSlot, uploadProof, venueDate } from './support/helpers.ts'
+import { createAdmin, E2E_PREFIX, logInAdmin, pickFirstFreeSlot, serviceClient, uploadProof, venueDate } from './support/helpers.ts'
+
+// H23: the guest's booking (and its proof file) goes after each run, so repeated runs and the phone run after the desktop
+// one don't use up the day's Pickleball 1 hours. Global teardown still sweeps anything a killed run leaves.
+let reference: string | undefined
+test.afterEach(async () => {
+  if (!reference) return
+  const service = serviceClient()
+  const { data: booking } = await service.from('bookings').select('id').eq('reference_code', reference).maybeSingle().throwOnError()
+  reference = undefined
+  if (!booking) return
+  const { data: files } = await service.storage.from('payment-proofs').list(booking.id)
+  if (files?.length) await service.storage.from('payment-proofs').remove(files.map((f) => `${booking.id}/${f.name}`))
+  await service.from('bookings').delete().eq('id', booking.id).throwOnError()
+})
 
 test('the admin sees a new booking arrive without reloading', async ({ page, browser }) => {
   const admin = await createAdmin()
@@ -45,7 +59,7 @@ test('the admin sees a new booking arrive without reloading', async ({ page, bro
   await guest.getByLabel('Mobile number', { exact: true }).fill('0917 000 3838')
   await guest.getByRole('button', { name: 'Reserve and continue to payment' }).click()
   await expect(guest.getByRole('heading', { name: 'Booking reserved' })).toBeVisible()
-  const reference = new URL(guest.url()).pathname.split('/').pop()!
+  reference = new URL(guest.url()).pathname.split('/').pop()!
   await uploadProof(guest)
 
   // No reload on the admin page: the nav link gains the count.
