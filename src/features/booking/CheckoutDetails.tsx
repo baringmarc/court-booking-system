@@ -10,7 +10,7 @@ export function CheckoutDetails({ settings, pending, onSubmit }: {
   settings: VenueSettings
   pending: boolean
   /** The contact as the RPC takes it: a guest's in full, a signed-in player's name and phone only. */
-  onSubmit: (contact: Contact | { name: string; phone?: string }, waiverAccepted: boolean) => void
+  onSubmit: (contact: Contact | { name: string; phone: string }, waiverAccepted: boolean) => void
 }) {
   const location = useLocation()
   const { user, profile } = useAuth()
@@ -30,7 +30,7 @@ export function CheckoutDetails({ settings, pending, onSubmit }: {
       )}
       <CheckoutForm key={user?.id ?? 'guest'} initial={initial} isGuest={isGuest} pending={pending}
         waiverText={settings.waiver_text} cancelCutoffHours={settings.cancel_cutoff_hours}
-        onSubmit={(contact, waiverAccepted) => onSubmit(isGuest ? contact : { name: contact.name, phone: contact.phone || undefined }, waiverAccepted)} />
+        onSubmit={(contact, waiverAccepted) => onSubmit(isGuest ? contact : { name: contact.name, phone: contact.phone }, waiverAccepted)} />
       <CancellationPolicyLink />
     </section>
   )

@@ -18,6 +18,7 @@ test('an expired hold offers Try this time again, which reopens checkout for the
   await pickFirstFreeSlot(page, { date: venueDate(12), sport: 'pickleball', court: 'Pickleball 1' })
   await page.getByLabel('Name').fill(`${E2E_PREFIX} Retry Guest`)
   await page.getByLabel('Email').fill(`e2e-retry-${Date.now()}@example.com`)
+  await page.getByLabel('Mobile number', { exact: true }).fill('0917 000 3838')
   await page.getByRole('button', { name: 'Reserve and continue to payment' }).click()
   await expect(page.getByRole('heading', { name: 'Booking reserved' })).toBeVisible()
   const reference = new URL(page.url()).pathname.split('/').pop()!

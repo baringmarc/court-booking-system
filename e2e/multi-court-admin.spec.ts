@@ -96,6 +96,7 @@ test.describe.serial('a guest pays a two-court checkout and staff review and can
     courtTotal = await pickTwoCourts(page, venueDate(16))
     await page.getByLabel('Name').fill(`${E2E_PREFIX} Multi Guest`)
     await page.getByLabel('Email').fill(uniqueEmail('multi-admin'))
+    await page.getByLabel('Mobile number', { exact: true }).fill('0917 000 3838')
     await page.getByRole('button', { name: 'Reserve and continue to payment' }).click()
     await expect(page.getByRole('heading', { name: 'Booking reserved' })).toBeVisible()
     await expect(page).toHaveURL(/\/booking\/CB-[A-Z0-9]{6}#token=/)
@@ -246,6 +247,7 @@ test('a signed-in player books two courts and My bookings lists one entry for th
 
     const courtTotal = await pickTwoCourts(page, venueDate(17))
     await page.getByLabel('Name').fill(`${E2E_PREFIX} Multi Player`)
+    await page.getByLabel('Mobile number', { exact: true }).fill('0917 000 3838')
     await page.getByRole('button', { name: 'Reserve and continue to payment' }).click()
     await expect(page.getByRole('heading', { name: 'Booking reserved' })).toBeVisible()
     const reference = new URL(page.url()).pathname.split('/').pop()!

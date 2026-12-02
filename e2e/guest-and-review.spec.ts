@@ -55,7 +55,7 @@ test.describe.serial('guest booking and admin review', () => {
     await page.getByLabel('Name').fill(`${E2E_PREFIX} Guest`)
     const guestEmail = `e2e-guest-${Date.now()}@example.com`
     await page.getByLabel('Email').fill(guestEmail)
-    await page.getByLabel('Mobile number (optional)').fill('+63 917 123 4567')
+    await page.getByLabel('Mobile number', { exact: true }).fill('+63 917 123 4567')
     await page.getByRole('button', { name: 'Reserve and continue to payment' }).click()
 
     await expect(page.getByRole('heading', { name: 'Booking reserved' })).toBeVisible()
@@ -152,15 +152,14 @@ test.describe.serial('guest booking and admin review', () => {
     await adminContext.close()
   })
 
-  test('a guest can book without a mobile number', async ({ page }) => {
+  test('a guest without a mobile number is stopped at checkout', async ({ page }) => {
     await pickFirstFreeSlot(page, { date: venueDate(9), sport: 'pickleball', court: 'Pickleball 1' })
     await page.getByLabel('Name').fill(`${E2E_PREFIX} No Phone`)
     await page.getByLabel('Email').fill(`e2e-nophone-${Date.now()}@example.com`)
     await page.getByRole('button', { name: 'Reserve and continue to payment' }).click()
-    await expect(page.getByRole('heading', { name: 'Booking reserved' })).toBeVisible()
-    const ref = new URL(page.url()).pathname.split('/').pop()!
-    const { data } = await serviceClient().from('bookings').select('guest_phone').eq('reference_code', ref).single().throwOnError()
-    expect(data.guest_phone).toBeNull()
+    await expect(page.getByText('Please enter your mobile number.')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Booking reserved' })).toHaveCount(0)
+    await expect(page).toHaveURL(/\/book\/checkout/)
   })
 })
 

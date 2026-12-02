@@ -9,12 +9,21 @@ describe('validateContact', () => {
     expect(validateContact(ok, { isGuest: true })).toEqual({})
   })
 
-  it('requires name and email from guests, but not a phone number', () => {
+  it('requires name, email and a mobile number from guests', () => {
     expect(validateContact({ name: ' ', email: '', phone: '' }, { isGuest: true })).toEqual({
       name: 'Please enter your name.',
       email: 'Please enter your email.',
+      phone: 'Please enter your mobile number.',
     })
-    expect(validateContact({ name: 'Gina', email: 'gina@example.com', phone: '   ' }, { isGuest: true })).toEqual({})
+  })
+
+  it('requires a mobile number from guests and players, blank or whitespace only', () => {
+    for (const phone of ['', '   ', '\t']) {
+      expect(validateContact({ ...ok, phone }, { isGuest: true })).toEqual({ phone: 'Please enter your mobile number.' })
+      expect(validateContact({ name: 'Pat', email: '', phone }, { isGuest: false })).toEqual({
+        phone: 'Please enter your mobile number.',
+      })
+    }
   })
 
   it('checks email format like the server does', () => {
@@ -34,7 +43,8 @@ describe('validateContact', () => {
     }
   })
 
-  it('lets logged-in players skip email and phone', () => {
-    expect(validateContact({ name: 'Pat', email: '', phone: '' }, { isGuest: false })).toEqual({})
+  it('lets logged-in players skip email but not the phone', () => {
+    expect(validateContact({ name: 'Pat', email: '', phone: '09171234567' }, { isGuest: false })).toEqual({})
+    expect(validateContact({ name: 'Pat', email: '', phone: '' }, { isGuest: false }).email).toBeUndefined()
   })
 })

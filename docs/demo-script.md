@@ -24,7 +24,7 @@ A walkthrough of Claudex Courts, about 4 to 5 minutes. Record it at 1080p, with 
 
 ## 3. Checking out and paying (1:05 to 1:50), phone
 
-**On screen:** Continue to checkout, and fill in the guest details (the mobile number is optional). Point at the booking fee line, the cancellation policy link and the waiver checkbox. Confirm. On the booking page, tap "Pay online with PayMongo", show "Taking you to PayMongo…", and pay with a test method on PayMongo's page. Come back to "Payment received. Your booking is confirmed."
+**On screen:** Continue to checkout, and fill in the guest details (name, email and mobile number). Point at the booking fee line, the cancellation policy link and the waiver checkbox. Confirm. On the booking page, tap "Pay online with PayMongo", show "Taking you to PayMongo…", and pay with a test method on PayMongo's page. Come back to "Payment received. Your booking is confirmed."
 
 **Narration:** "Guests don't need an account. The times are held while they pay. Online payments go through PayMongo's hosted checkout in test mode, and a signed webhook confirms the booking on its own. The guest's private link lives in the URL fragment, so it never reaches a server log."
 

@@ -100,6 +100,7 @@ const up = async (name: string, times = 1) => {
 async function reserve() {
   await userEvent.type(await screen.findByLabelText('Name'), 'Gina Guest')
   await userEvent.type(screen.getByLabelText('Email'), 'gina@example.com')
+  await userEvent.type(screen.getByLabelText('Mobile number'), '09171234567')
   await userEvent.click(screen.getByRole('button', { name: 'Reserve and continue to payment' }))
 }
 

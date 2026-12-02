@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { CheckoutForm } from './CheckoutForm'
 
-const contact = { name: 'Pat', email: 'p@example.com', phone: '' }
+const contact = { name: 'Pat', email: 'p@example.com', phone: '09171234567' }
 const WAIVER = 'You play at your own risk.'
 const TICK = 'I have read and accept the waiver'
 

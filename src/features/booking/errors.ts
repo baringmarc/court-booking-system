@@ -30,6 +30,8 @@ const CODES = [
   'too_many_courts',
   // M37 (T37.1): an extra with a stock limit is taken at those hours.
   'extra_unavailable',
+  // M38 (T38.1, raised by T38.2): checkout without a mobile number.
+  'phone_required',
 ] as const
 
 export type BookingErrorCode = (typeof CODES)[number]

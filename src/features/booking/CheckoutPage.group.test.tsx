@@ -115,6 +115,7 @@ beforeEach(() => {
 async function reserve() {
   await userEvent.type(await screen.findByLabelText('Name'), 'Gina Guest')
   await userEvent.type(screen.getByLabelText('Email'), 'gina@example.com')
+  await userEvent.type(screen.getByLabelText('Mobile number'), '09171234567')
   await userEvent.click(screen.getByRole('button', { name: 'Reserve and continue to payment' }))
 }
 
@@ -237,10 +238,11 @@ describe('CheckoutPage with several runs: reserving', () => {
   it("a signed-in player lands on the lead's booking page without a token, and sends no guest email", async () => {
     vi.mocked(createBookingGroup).mockResolvedValue({ ...GROUP_RESULT, guestToken: null })
     renderCheckout(toRunsSearch(TWO_COURTS), 'player')
+    await userEvent.type(await screen.findByLabelText('Mobile number'), '09171234567')
     await userEvent.click(await screen.findByRole('button', { name: 'Reserve and continue to payment' }))
     expect((await screen.findByTestId('landing')).textContent).toBe('/booking/CB-LEAD01|justBooked=true')
     const input = vi.mocked(createBookingGroup).mock.calls[0][0]
-    expect(input.contact).toMatchObject({ name: 'Pat Player' })
+    expect(input.contact).toMatchObject({ name: 'Pat Player', phone: '09171234567' })
     expect(input.contact?.email).toBeUndefined()
   })
 

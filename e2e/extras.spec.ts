@@ -42,6 +42,7 @@ const step = (page: Page, verb: 'Increase' | 'Decrease', name: string) => page.g
 async function reserveAsGuest(page: Page) {
   await page.getByLabel('Name').fill(GUEST)
   await page.getByLabel('Email').fill(uniqueEmail('extras'))
+  await page.getByLabel('Mobile number', { exact: true }).fill('0917 000 3838')
   await page.getByRole('button', { name: 'Reserve and continue to payment' }).click()
 }
 

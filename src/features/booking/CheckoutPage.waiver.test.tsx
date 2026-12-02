@@ -83,6 +83,7 @@ const settingsWith = (waiver_text: string) => ({ ...settings, waiver_text }) as 
 async function fillAndConfirm(tick: boolean) {
   await userEvent.type(await screen.findByLabelText('Name'), 'Gina Guest')
   await userEvent.type(screen.getByLabelText('Email'), 'gina@example.com')
+  await userEvent.type(screen.getByLabelText('Mobile number'), '09171234567')
   if (tick) await userEvent.click(screen.getByRole('checkbox', { name: 'I have read and accept the waiver' }))
   await userEvent.click(screen.getByRole('button', { name: 'Reserve and continue to payment' }))
 }
