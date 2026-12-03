@@ -533,10 +533,10 @@ button.day:focus-visible, .slot:focus-visible { outline: 2px solid var(--accent)
 .tl-head { height: var(--tl-head); font-weight: 700; font-size: 0.85rem; display: flex; align-items: center; }
 .tl-body { position: relative; height: calc(var(--tl-hours) * var(--tl-hour)); }
 .tl-col .tl-body { background: repeating-linear-gradient(to bottom, var(--border) 0 1px, transparent 1px var(--tl-hour)); border-radius: 6px; }
-.tl-hour { position: absolute; right: 6px; transform: translateY(-1px); font-size: 0.75rem; color: var(--muted); text-align: right; white-space: nowrap; }
+.tl-hour { position: absolute; right: 6px; transform: translateY(-1px); font-size: 0.75rem; line-height: 1.2; color: var(--muted); text-align: right; white-space: nowrap; }
 /* T40.8: the closing time hangs just under the last row's bottom line. The room for it is on the scroll box, not the
    timeline, whose height places the now line. */
-.timeline-scroll { padding-bottom: 1.25rem; }
+.timeline-scroll { padding-bottom: 2.25rem; } /* two lines: "12 AM" over "(next day)" */
 .tl-block {
   position: absolute; left: 0; right: 0; overflow: hidden; padding: 4px 8px; border-radius: 6px;
   border: 1px solid var(--border); border-left-width: 4px; background: var(--surface); color: var(--text);

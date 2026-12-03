@@ -46,6 +46,11 @@ export function DayView({ date, courts, slots, bookings, timeZone, sessionTitle,
   const range = (span: TimelineSpan) => <span className="tl-range">{hour(span.start)} – {hour(span.end)}</span>
   // Each booking block opens that booking on /admin/bookings (its own calendar date's list, preselected).
   const linkTo = (id: string, start: string) => bookingHref(id, start, timeZone)
+  // "(next day)" goes on its own line: "12 AM (next day)" is wider than the hours column and was clipped to
+  // "M (next day)" (T40.8 follow-up). The text stays "12 AM (next day)" for a screen reader.
+  const hourLabel = (iso: string) => isAfterMidnight(iso, date, timeZone)
+    ? <>{hour(iso)}{' '}<br />(next day)</>
+    : hour(iso)
   const nowAt = nowLinePosition(now, day)
   const hours = timelineHourStarts(day)
 
@@ -116,12 +121,12 @@ export function DayView({ date, courts, slots, bookings, timeZone, sessionTitle,
             <div className="tl-body">
               {hours.map((h) => (
                 <span key={h} className="tl-hour" style={{ top: `${blockPosition({ start: h, end: h }, day).top}%` }}>
-                  {hour(h)}{isAfterMidnight(h, date, timeZone) ? ' (next day)' : ''}
+                  {hourLabel(h)}
                 </span>
               ))}
               {/* T40.8: the closing time on the last row's bottom line (the labels above mark each row's start). */}
               <span className="tl-hour tl-hour-end" style={{ top: '100%' }}>
-                {hour(day.end)}{isAfterMidnight(day.end, date, timeZone) ? ' (next day)' : ''}
+                {hourLabel(day.end)}
               </span>
             </div>
           </div>

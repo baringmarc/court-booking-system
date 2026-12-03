@@ -63,6 +63,14 @@ describe('DayView timeline', () => {
     expect(screen.getByText('2 AM (next day)')).toHaveClass('tl-hour-end')
     expect(screen.getAllByText('12 AM (next day)')).toHaveLength(1)
     expect(screen.getAllByText('1 AM (next day)')).toHaveLength(1)
+    // T40.8 follow-up: "(next day)" sits on its own line, so the label fits the hours column (it was clipped to
+    // "M (next day)"); the text a screen reader reads is unchanged.
+    for (const label of ['12 AM (next day)', '2 AM (next day)']) {
+      const el = screen.getByText(label)
+      expect(el.querySelector('br')).not.toBeNull()
+      expect(el.lastChild?.textContent).toBe('(next day)')
+    }
+    expect(screen.getByText('11 PM').querySelector('br')).toBeNull()
   })
 
   it('shows a booking as one block that is itself the link, with the full name, state label and hour range', () => {
