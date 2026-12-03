@@ -37,6 +37,13 @@ test('T40.4 the headline numbers render with trends and links, axe clean', async
   // The comparison has a text form for a screen reader, not only the arrow.
   await expect(card('Bookings today').locator('.sr-only').filter({ hasText: /^(Up|Down|The same as|Nothing to compare with)/ })).toHaveCount(1)
 
+  // T40.8: the visible change line reads "N% vs yesterday" (or the same / nothing to compare with), with no ▲/▼.
+  const bookingsLine = card('Bookings today').locator('.change-line')
+  await expect(bookingsLine).toHaveCount(1)
+  await expect(bookingsLine).toHaveAttribute('data-direction', /^(up|down|same|none)$/)
+  await expect(bookingsLine).toContainText(/vs yesterday|the same as yesterday|nothing to compare with yesterday/)
+  await expect(card('Bookings today')).not.toContainText(/[▲▼]/)
+
   expect(await axeBothSchemes(page)).toEqual([])
   const overflow = await page.evaluate<number>('document.documentElement.scrollWidth - document.documentElement.clientWidth')
   expect(overflow).toBeLessThanOrEqual(0)

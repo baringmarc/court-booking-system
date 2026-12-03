@@ -119,6 +119,10 @@ export function DayView({ date, courts, slots, bookings, timeZone, sessionTitle,
                   {hour(h)}{isAfterMidnight(h, date, timeZone) ? ' (next day)' : ''}
                 </span>
               ))}
+              {/* T40.8: the closing time on the last row's bottom line (the labels above mark each row's start). */}
+              <span className="tl-hour tl-hour-end" style={{ top: '100%' }}>
+                {hour(day.end)}{isAfterMidnight(day.end, date, timeZone) ? ' (next day)' : ''}
+              </span>
             </div>
           </div>
           {courts.map((court) => (

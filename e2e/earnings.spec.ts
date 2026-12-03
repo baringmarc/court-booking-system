@@ -213,9 +213,10 @@ test('a confirmed online booking paid today raises total revenue, your earnings 
     await expect(splitAmount(page, 'Plotline fees')).toHaveText(/^-₱/)
     await expect(split.getByRole('listitem')).toHaveText([/Total revenue/, /Plotline fees/, /Your earnings/])
     await expect(split.getByRole('listitem').last()).toHaveClass(/split-total/)
-    // Each row says how it compares with yesterday.
+    // Each row says how it compares with yesterday (T40.8: "N% vs yesterday", "the same as yesterday", or "nothing to
+    // compare with yesterday").
     for (const label of SPLIT_LABELS) {
-      await expect(split.getByRole('listitem').filter({ hasText: label })).toContainText(/(than|as) yesterday/)
+      await expect(split.getByRole('listitem').filter({ hasText: label })).toContainText(/(vs|as|with) yesterday/)
     }
     // The note explains the fee with the current fee.
     await expect(earnings.getByText(/₱10 per confirmed online booking, paid by the player/)).toBeVisible()

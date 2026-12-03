@@ -8,10 +8,12 @@ import { errorMessage } from '../../lib/errors'
 import { addDays, formatDateLabel, zonedLocalToISO } from '../../lib/time'
 import { METHOD_LABELS } from '../booking/proofInput'
 import {
-  averagePerDay, barShares, bookedHourBuckets, changeText, formatHours, openHourCells, periodRange, previousLabel,
+  averagePerDay, barShares, bookedHourBuckets, formatHours, openHourCells, periodRange, previousLabel,
   rangeDays, rangeProblem, rankCourts, revenueChartPoints, unsoldHours, type DateRange, type Earnings, type Period,
 } from './earnings'
 import { RevenueChart } from './RevenueChart'
+import { ChangeLine } from './ChangeLine'
+import { compareValues } from './headline'
 import { BookedHoursHeatmap } from './BookedHoursHeatmap'
 import { CourtsRanked } from './CourtsRanked'
 import { bookingsCsv, downloadCsv, paymentsCsv } from './csv'
@@ -101,7 +103,7 @@ function EarningsBody({ earnings, period, range, currency, timeZone }: BodyProps
     <section>
       <h3>Collected</h3>
       <p className="big-number">{money(collected.total)}</p>
-      <p className="small muted">{changeText(collected.total, previous.total, before, money)}</p>
+      <ChangeLine c={compareValues(collected.total, previous.total)} format={money} against={before} />
       {collected.byMethod.length > 0 ? (
         <ul className="list" aria-label="Collected by method">
           {collected.byMethod.map((m, i) => (
@@ -128,7 +130,7 @@ function EarningsBody({ earnings, period, range, currency, timeZone }: BodyProps
     <section>
       <h3>Refunded</h3>
       <p className="big-number">{money(refunded.total)}</p>
-      <p className="small muted">{changeText(refunded.total, refunded.previous.total, before, money)}</p>
+      <ChangeLine c={compareValues(refunded.total, refunded.previous.total)} format={money} against={before} polarity="down-good" />
       {refunded.byMethod.length > 0 ? (
         <ul className="list" aria-label="Refunded by method">
           {refunded.byMethod.map((m) => (
@@ -147,7 +149,7 @@ function EarningsBody({ earnings, period, range, currency, timeZone }: BodyProps
     <section>
       <h3>Net</h3>
       <p className="big-number">{money(net.total)}</p>
-      <p className="small muted">{changeText(net.total, net.previous.total, before, money)}</p>
+      <ChangeLine c={compareValues(net.total, net.previous.total)} format={money} against={before} />
       <p className="small muted">Collected minus refunded.</p>
     </section>
   )
@@ -180,7 +182,7 @@ function EarningsBody({ earnings, period, range, currency, timeZone }: BodyProps
             <section>
               <h3>Your earnings after fees</h3>
               <p className="big-number">{money(split.current.ownerEarnings)}</p>
-              <p className="small muted">{changeText(split.current.ownerEarnings, split.previous.ownerEarnings, before, money)}</p>
+              <ChangeLine c={compareValues(split.current.ownerEarnings, split.previous.ownerEarnings)} format={money} against={before} />
             </section>
             {comingUpCard}
           </div>
@@ -217,7 +219,8 @@ function RevenueSplitList({ split, before, money }: { split: Earnings['split']; 
           <li key={key} className={`list-row${className ? ` ${className}` : ''}`}>
             <span>
               {sign && <span className="split-sign" aria-hidden="true">{sign} </span>}{label}
-              <span className="small muted block">{changeText(split.current[key], split.previous[key], before, money)}</span>
+              <ChangeLine c={compareValues(split.current[key], split.previous[key])} format={money} against={before} as="span"
+                polarity={key === 'plotlineFees' ? 'neutral' : 'up-good'} />
             </span>
             <span className="split-amount">{money(key === 'plotlineFees' && split.current[key] > 0 ? -split.current[key] : split.current[key])}</span>
           </li>

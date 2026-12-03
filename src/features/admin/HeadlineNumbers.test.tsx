@@ -128,8 +128,11 @@ describe('HeadlineNumbers (T40.4)', () => {
     view()
     const c = card('Collected so far today')
     expect(c.getByText('₱1,250')).toBeInTheDocument()
-    expect(c.getByText('▲ ₱650 vs yesterday by 4 PM')).toBeInTheDocument()
-    expect(c.getByText('Up ₱650 on yesterday by 4 PM').closest('.sr-only')).not.toBeNull()
+    expect(c.getByText('108% vs yesterday')).toBeInTheDocument() // 650 on 600
+    expect(c.getByText('108% vs yesterday').closest('.change-line')).toHaveAttribute('data-direction', 'up')
+    expect(c.getByText('108% vs yesterday').closest('.change-line')).toHaveAttribute('data-tone', 'good')
+    expect(c.getByText('108% vs yesterday').closest('.change-line')).toHaveAttribute('title', 'Compared with yesterday by 4 PM')
+    expect(c.getByText('Up 108% on yesterday by 4 PM').closest('.sr-only')).not.toBeNull()
     expect(c.getByText(/₱300\.50 still to collect · 2 bookings/)).toBeInTheDocument()
     expect(c.getByRole('link', { name: 'See earnings' })).toHaveAttribute('href', '/admin?view=insights')
   })
@@ -149,8 +152,9 @@ describe('HeadlineNumbers (T40.4)', () => {
     const c = card('Bookings today')
     expect(c.getByText('4')).toBeInTheDocument()
     expect(c.getByText(/2 played · 2 to come/)).toBeInTheDocument()
-    expect(c.getByText('▲ 1 vs yesterday')).toBeInTheDocument()
-    expect(c.getByText('Up 1 on yesterday').closest('.sr-only')).not.toBeNull()
+    expect(c.getByText('33% vs yesterday')).toBeInTheDocument() // 4 against 3
+    expect(c.getByText('33% vs yesterday').closest('.change-line')).toHaveAttribute('data-tone', 'good')
+    expect(c.getByText('Up 33% on yesterday').closest('.sr-only')).not.toBeNull()
     expect(c.getByRole('link', { name: 'Open bookings' })).toHaveAttribute('href', '/admin/bookings?status=all&date=2030-01-07')
   })
 
@@ -158,8 +162,8 @@ describe('HeadlineNumbers (T40.4)', () => {
     view()
     const c = card('Occupancy today')
     expect(c.getByText('50%')).toBeInTheDocument()
-    expect(c.getByText(/▲ 25\D.*vs yesterday/)).toBeInTheDocument()
-    expect(c.getByText(/Up 25\D.*on yesterday/).closest('.sr-only')).not.toBeNull()
+    expect(c.getByText('25 pts vs yesterday')).toBeInTheDocument()
+    expect(c.getByText('Up 25 pts on yesterday').closest('.sr-only')).not.toBeNull()
     expect(c.getByText(/15 h of 30 h/)).toBeInTheDocument()
     expect(c.getByRole('link', { name: 'See booked hours' })).toHaveAttribute('href', '/admin?view=insights')
   })
@@ -168,8 +172,9 @@ describe('HeadlineNumbers (T40.4)', () => {
     view()
     const c = card('Collected this month')
     expect(c.getByText('₱7,000')).toBeInTheDocument()
-    expect(c.getByText(/▲ ₱2,000 vs /)).toBeInTheDocument()
-    expect(c.getByText(/Up ₱2,000 on /).closest('.sr-only')).not.toBeNull()
+    expect(c.getByText('40% vs last month')).toBeInTheDocument() // 2,000 on 5,000
+    expect(c.getByText('40% vs last month').closest('.change-line')).toHaveAttribute('title', 'Compared with the same days last month')
+    expect(c.getByText('Up 40% on the same days last month').closest('.sr-only')).not.toBeNull()
     expect(c.getByText(/₱1,000 a day on average/)).toBeInTheDocument()
     expect(c.getByRole('link', { name: 'See earnings' })).toHaveAttribute('href', '/admin?view=insights')
   })
@@ -218,7 +223,7 @@ describe('HeadlineNumbers (T40.4)', () => {
   it('a Collected card with no payments yesterday still compares (zero is not "nothing")', () => {
     h.payments = [{ amount: 250, received_at: '2030-01-07T05:00:00.000Z', review_status: 'approved' }]
     view()
-    expect(card('Collected so far today').getByText('▲ ₱250 vs yesterday by 4 PM')).toBeInTheDocument()
+    expect(card('Collected so far today').getByText('₱250 vs yesterday')).toBeInTheDocument() // no percentage from zero
   })
 
   it('loading: a card whose read is pending shows a loader while the others show their figures', () => {

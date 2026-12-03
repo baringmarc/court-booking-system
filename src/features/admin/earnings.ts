@@ -154,20 +154,6 @@ export function formatHours(hours: number) {
   return `${Number.isInteger(hours) ? hours : Math.round(hours * 10) / 10} h`
 }
 
-/** The change from the previous period: the difference, and the percentage when there was something before. */
-export function change(current: number, previous: number) {
-  const diff = Math.round((current - previous) * 100) / 100
-  return { diff, percent: previous > 0 ? Math.round((diff / previous) * 100) : null }
-}
-
-/** The change as a sentence: "The same as last week." or "₱500.00 more than last week (+25%)." */
-export function changeText(current: number, previous: number, before: string, money: (n: number) => string) {
-  const { diff, percent } = change(current, previous)
-  if (diff === 0) return `The same as ${before}.`
-  const pct = percent !== null ? ` (${diff > 0 ? '+' : ''}${percent}%)` : ''
-  return `${money(Math.abs(diff))} ${diff > 0 ? 'more' : 'less'} than ${before}${pct}.`
-}
-
 /** Each day's bar as a share of the best day, 0 to 1 (all zero when nothing came in). */
 export function barShares(values: number[]) {
   const max = Math.max(0, ...values)

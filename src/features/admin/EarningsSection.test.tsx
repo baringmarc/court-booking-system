@@ -110,7 +110,7 @@ describe('EarningsSection', () => {
     expect(await screen.findByText('₱1,500', { selector: '.big-number' })).toBeInTheDocument()
     expect(fetchEarnings).toHaveBeenCalledWith(TODAY, TODAY)
     expect(screen.getByRole('button', { name: 'Today' })).toHaveAttribute('aria-pressed', 'true')
-    expect(outsideSplit('₱500 more than yesterday (+50%).')).toHaveLength(1)
+    expect(outsideSplit('50% vs yesterday')).toHaveLength(1)
     const methods = within(screen.getByRole('list', { name: 'Collected by method' })).getAllByRole('listitem')
     expect(methods.map((li) => li.textContent)).toEqual(['Cash (2)₱1,000', 'PayMongo (1)₱500'])
     expect(screen.getByText('confirmed bookings not played yet, worth ₱1,300.')).toBeInTheDocument()
@@ -157,7 +157,7 @@ describe('EarningsSection', () => {
     }))
     await user.click(screen.getByRole('button', { name: 'This week' }))
     expect(fetchEarnings).toHaveBeenCalledWith('2026-10-19', TODAY)
-    expect(await screen.findByText('₱500 less than last week (-25%).')).toBeInTheDocument()
+    expect(await screen.findByText('25% vs last week')).toBeInTheDocument()
     // T40.5: the chart is drawn and the same days are in the table behind "Show as table".
     expect(screen.getByRole('group', { name: 'Collected per day chart' })).toBeInTheDocument()
     await user.click(screen.getByText('Show as table'))
@@ -192,11 +192,11 @@ describe('EarningsSection', () => {
     renderSection()
     expect(await screen.findByText('Nothing collected in this period.')).toBeInTheDocument()
     // The Collected total says it once, outside the split; each split row (T11.14) says it itself.
-    expect(outsideSplit('The same as yesterday.')).toHaveLength(1)
+    expect(outsideSplit('the same as yesterday')).toHaveLength(1)
     const rows = await splitRows()
-    expectRow(rows[0], 'Total revenue', '₱0', 'The same as yesterday.')
-    expectRow(rows[1], 'Plotline fees', /^-?₱0$/, 'The same as yesterday.')
-    expectRow(rows[2], 'Your earnings', '₱0', 'The same as yesterday.')
+    expectRow(rows[0], 'Total revenue', '₱0', 'the same as yesterday')
+    expectRow(rows[1], 'Plotline fees', /^-?₱0$/, 'the same as yesterday')
+    expectRow(rows[2], 'Your earnings', '₱0', 'the same as yesterday')
     expect(screen.getByRole('status')).toHaveTextContent('Refunds owed: ₱300 (1 refund). Settle them')
     expect(screen.queryByText(/received online but not accepted/)).not.toBeInTheDocument()
     expect(screen.getByText('confirmed booking not played yet, worth ₱300.')).toBeInTheDocument()
@@ -207,12 +207,25 @@ describe('EarningsSection', () => {
       renderSection()
       const rows = await splitRows()
       expect(rows).toHaveLength(3)
-      expectRow(rows[0], 'Total revenue', '₱1,500', '₱500 more than yesterday (+50%).')
-      expectRow(rows[1], 'Plotline fees', '-₱20', '₱10 more than yesterday (+100%).')
-      expectRow(rows[2], 'Your earnings', '₱1,480', '₱490 more than yesterday (+49%).')
+      expectRow(rows[0], 'Total revenue', '₱1,500', '50% vs yesterday')
+      expectRow(rows[1], 'Plotline fees', '-₱20', '100% vs yesterday')
+      expectRow(rows[2], 'Your earnings', '₱1,480', '49% vs yesterday')
       // In the Collected card, under the collected total.
       const card = screen.getByRole('heading', { name: 'Collected' }).closest('section')!
       expect(card).toContainElement(screen.getByRole('list', { name: 'Revenue split' }))
+    })
+
+    it('T40.8: the fees row is neutral, the other rows are green when up, and a split change line is a span', async () => {
+      renderSection()
+      const rows = await splitRows()
+      const line = (row: HTMLElement) => row.querySelector('.change-line')!
+      expect(line(rows[0])).toHaveAttribute('data-tone', 'good')
+      expect(line(rows[1])).toHaveAttribute('data-direction', 'up')
+      expect(line(rows[1])).toHaveAttribute('data-tone', 'neutral')
+      expect(line(rows[2])).toHaveAttribute('data-tone', 'good')
+      expect(line(rows[0]).tagName).toBe('SPAN')
+      expect(within(rows[0]).getByText('Up 50% on yesterday').closest('.sr-only')).not.toBeNull()
+      expect(rows[0].textContent).not.toMatch(/[▲▼]|more than/)
     })
 
     it('emphasizes Your earnings as the last row and shows the fees as a negative amount (T17.34)', async () => {
@@ -246,9 +259,9 @@ describe('EarningsSection', () => {
       }))
       renderSection()
       const rows = await splitRows()
-      expectRow(rows[0], 'Total revenue', '₱800', '₱200 less than yesterday (-20%).')
-      expectRow(rows[1], 'Plotline fees', /^-?₱0$/, '₱10 less than yesterday (-100%).')
-      expectRow(rows[2], 'Your earnings', '₱800', '₱190 less than yesterday (-19%).')
+      expectRow(rows[0], 'Total revenue', '₱800', '20% vs yesterday')
+      expectRow(rows[1], 'Plotline fees', /^-?₱0$/, '100% vs yesterday')
+      expectRow(rows[2], 'Your earnings', '₱800', '19% vs yesterday')
     })
 
     it('leaves out the percentage when there was nothing before', async () => {
@@ -259,11 +272,11 @@ describe('EarningsSection', () => {
       }))
       renderSection()
       const rows = await splitRows()
-      expect(rows[0]).toHaveTextContent('₱360 more than yesterday.')
-      expect(rows[1]).toHaveTextContent('₱10 more than yesterday.')
-      expectRow(rows[2], 'Your earnings', '₱350', '₱350 more than yesterday.')
-      // The Collected line words it the same way (it uses changeText too).
-      expect(outsideSplit('₱360 more than yesterday.')).toHaveLength(1)
+      expect(rows[0]).toHaveTextContent('₱360 vs yesterday')
+      expect(rows[1]).toHaveTextContent('₱10 vs yesterday')
+      expectRow(rows[2], 'Your earnings', '₱350', '₱350 vs yesterday')
+      // The Collected line words it the same way (it uses ChangeLine too).
+      expect(outsideSplit('₱360 vs yesterday')).toHaveLength(1)
     })
 
     it('compares with last week on the week view', async () => {
@@ -278,17 +291,17 @@ describe('EarningsSection', () => {
       await user.click(screen.getByRole('button', { name: 'This week' }))
       await screen.findAllByText(/last week/)
       const rows = await splitRows()
-      expect(rows[1]).toHaveTextContent('The same as last week.')
-      expect(rows[2]).toHaveTextContent('₱500 more than last week (+52%).')
+      expect(rows[1]).toHaveTextContent('the same as last week')
+      expect(rows[2]).toHaveTextContent('52% vs last week')
     })
 
     it('reads a missing split as zero', async () => {
       vi.mocked(fetchEarnings).mockResolvedValue(result({ split: null }))
       renderSection()
       const rows = await splitRows()
-      expectRow(rows[0], 'Total revenue', '₱0', 'The same as yesterday.')
-      expectRow(rows[1], 'Plotline fees', /^-?₱0$/, 'The same as yesterday.')
-      expectRow(rows[2], 'Your earnings', '₱0', 'The same as yesterday.')
+      expectRow(rows[0], 'Total revenue', '₱0', 'the same as yesterday')
+      expectRow(rows[1], 'Plotline fees', /^-?₱0$/, 'the same as yesterday')
+      expectRow(rows[2], 'Your earnings', '₱0', 'the same as yesterday')
     })
 
     it('leaves out the fee note while the fee loads, and still shows the split', async () => {

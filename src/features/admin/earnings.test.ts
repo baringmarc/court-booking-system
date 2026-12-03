@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  barShares, change, changeText, formatHours, formatShare, occupancy, parseEarnings, periodRange, previousLabel, rangeDays,
+  barShares, formatHours, formatShare, occupancy, parseEarnings, periodRange, previousLabel, rangeDays,
   rangeProblem, weekStart,
 } from './earnings'
 
@@ -111,28 +111,6 @@ describe('figures', () => {
     expect(formatShare(null)).toBe('—')
     expect(formatHours(12)).toBe('12 h')
     expect(formatHours(1.25)).toBe('1.3 h')
-  })
-
-  it('compares with the previous period', () => {
-    expect(change(1500, 1000)).toEqual({ diff: 500, percent: 50 })
-    expect(change(800, 1000)).toEqual({ diff: -200, percent: -20 })
-    expect(change(500, 0)).toEqual({ diff: 500, percent: null })
-    expect(change(0, 0)).toEqual({ diff: 0, percent: null })
-  })
-
-  it('words the change from the previous period (T11.14 changeText)', () => {
-    const peso = (n: number) => `P${n}`
-    expect(changeText(1500, 1000, 'yesterday', peso)).toBe('P500 more than yesterday (+50%).')
-    // The amount is always positive; "less" says the direction.
-    expect(changeText(800, 1000, 'last week', peso)).toBe('P200 less than last week (-20%).')
-    expect(changeText(0, 10, 'yesterday', peso)).toBe('P10 less than yesterday (-100%).')
-    // Nothing before: no percentage.
-    expect(changeText(20, 0, 'the previous 31 days', peso)).toBe('P20 more than the previous 31 days.')
-    expect(changeText(0, 0, 'yesterday', peso)).toBe('The same as yesterday.')
-    expect(changeText(990, 990, 'last week', peso)).toBe('The same as last week.')
-    // Rounded like change(): 1480 vs 990 is +49.49…% → +49%; centavo noise is not a change.
-    expect(changeText(1480, 990, 'yesterday', peso)).toBe('P490 more than yesterday (+49%).')
-    expect(changeText(0.1 + 0.2, 0.3, 'yesterday', peso)).toBe('The same as yesterday.')
   })
 
   it('sizes bars against the best day', () => {

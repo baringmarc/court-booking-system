@@ -146,12 +146,12 @@ describe('EarningsSection revenue chart (T40.5)', () => {
     expect(within(card('Average per day')).getByText('₱214.29')).toBeInTheDocument()
     const after = within(card('Your earnings after fees'))
     expect(after.getByText('₱1,480')).toBeInTheDocument()
-    expect(after.getByText('₱490 more than last week (+49%).')).toBeInTheDocument()
+    expect(after.getByText('49% vs last week')).toBeInTheDocument()
     // The headline Collected card still leads with the total and its change line.
     expect(within(card('Collected')).getByText('₱1,500', { selector: '.big-number' })).toBeInTheDocument()
     // Once outside the revenue split (whose Total revenue row repeats it).
     const split = screen.getByRole('list', { name: 'Revenue split' })
-    const changeLine = within(card('Collected')).getAllByText('₱500 more than last week (+50%).').filter((el) => !split.contains(el))
+    const changeLine = within(card('Collected')).getAllByText('50% vs last week').filter((el) => !split.contains(el))
     expect(changeLine).toHaveLength(1)
     for (const name of ['Refunded', 'Net', 'Coming up']) expect(screen.getByRole('heading', { name })).toBeInTheDocument()
   })
@@ -164,7 +164,7 @@ describe('EarningsSection revenue chart (T40.5)', () => {
     await user.click(screen.getByRole('button', { name: 'This month' }))
     await screen.findByRole('group', { name: 'Collected per day chart' })
     expect(within(card('Average per day')).getByText('₱48.39')).toBeInTheDocument()
-    expect(within(card('Your earnings after fees')).getByText('₱490 more than the previous 31 days (+49%).')).toBeInTheDocument()
+    expect(within(card('Your earnings after fees')).getByText('49% vs the previous 31 days')).toBeInTheDocument()
   })
 
   it('today shows no chart, no table, no average and no earnings-after-fees card', async () => {

@@ -8,9 +8,10 @@ import type { DisplayStatus } from '../booking/status'
 import { DEFAULT_FILTERS, filtersToParams } from './bookingFilters'
 import { formatHours, occupancy, rangeDays, type Earnings, type HourTotals } from './earnings'
 import {
-  bookingsPerDay, clockLabel, collectedBetween, compareValues, comparisonText, dailyTrend, lastDays, monthToDate,
-  playedAndToCome, sameTimeWindows, stillToCollect, type Comparison,
+  bookingsPerDay, clockLabel, collectedBetween, compareValues, dailyTrend, lastDays, monthToDate,
+  playedAndToCome, sameTimeWindows, stillToCollect,
 } from './headline'
+import { ChangeLine } from './ChangeLine'
 import { useBookingsInRange, useEarnings, usePaymentsInRange } from './hooks'
 import { TrendLine } from './TrendLine'
 
@@ -89,7 +90,7 @@ export function HeadlineNumbers({ today, now, timeZone, currency, todays, todays
           return (
             <>
               <p className="big-number">{money(sofar)}</p>
-              <Change c={compareValues(sofar, before)} format={money} against={`yesterday by ${at}`} />
+              <ChangeLine c={compareValues(sofar, before)} format={money} against={`yesterday by ${at}`} shown="yesterday" />
               {todays && (
                 <p className="small muted">{money(stillToCollect(todays))} still to collect · {unpaid.length} {unpaid.length === 1 ? 'booking' : 'bookings'}</p>
               )}
@@ -111,7 +112,7 @@ export function HeadlineNumbers({ today, now, timeZone, currency, todays, todays
           return (
             <>
               <p className="big-number">{todays.length}</p>
-              <Change c={compareValues(todays.length, perDay[dates.indexOf(yesterday)])} format={String} against="yesterday" />
+              <ChangeLine c={compareValues(todays.length, perDay[dates.indexOf(yesterday)])} format={String} against="yesterday" />
               <p className="small muted">{played} played · {toCome} to come</p>
               <TrendLine label="Bookings per day, last 14 days" values={perDay} format={String} />
               <Link to={todayLink}>Open bookings</Link>
@@ -132,8 +133,9 @@ export function HeadlineNumbers({ today, now, timeZone, currency, todays, todays
           return (
             <>
               <p className="big-number">{share === null ? '—' : `${points(share)}%`}</p>
-              <Change c={share === null || before === null ? compareValues(0, null) : compareValues(points(share), points(before))}
-                format={(n) => `${n} ${n === 1 ? 'point' : 'points'}`} against="yesterday" />
+              {/* Points, not a percent of a percentage (T40.8). */}
+              <ChangeLine c={share === null || before === null ? compareValues(0, null) : compareValues(points(share), points(before))}
+                format={(n) => `${n} pts`} unit="amount" against="yesterday" />
               <p className="small muted">{formatHours(hours.soldHours)} of {formatHours(Math.max(0, hours.openHours - hours.blackoutHours))} booked</p>
               {trendLine('Booked hours per day, last 14 days', 'soldHours', formatHours)}
               <Link to={INSIGHTS}>See booked hours</Link>
@@ -151,7 +153,7 @@ export function HeadlineNumbers({ today, now, timeZone, currency, todays, todays
           return (
             <>
               <p className="big-number">{money(total)}</p>
-              <Change c={compareValues(total, lastMonth.data.collected.total)} format={money} against="the same days last month" />
+              <ChangeLine c={compareValues(total, lastMonth.data.collected.total)} format={money} against="the same days last month" shown="last month" />
               <p className="small muted">{money(Math.round((total / rangeDays(month.current)) * 100) / 100)} a day on average</p>
               {collectedTrend}
               <Link to={INSIGHTS}>See earnings</Link>
@@ -171,15 +173,3 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
     </section>
   )
 }
-
-/** The change as shown (arrow and amount) and in words for a screen reader. */
-function Change({ c, format, against }: { c: Comparison; format: (n: number) => string; against: string }) {
-  const { visual, text } = comparisonText(c, format, against)
-  return (
-    <p className="small headline-change" data-direction={c.direction}>
-      <span aria-hidden="true">{visual}</span>
-      <span className="sr-only">{text}</span>
-    </p>
-  )
-}
-

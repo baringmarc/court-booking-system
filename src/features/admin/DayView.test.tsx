@@ -47,7 +47,9 @@ const blockOf = (el: HTMLElement) => el.closest('.tl-block') as HTMLElement
 describe('DayView timeline', () => {
   it('labels every hour of the day and gives each court a column', () => {
     renderDay()
-    for (const label of ['5 PM', '6 PM', '7 PM']) expect(screen.getByText(label)).toBeInTheDocument()
+    // Slots start 5-7 PM, so the day closes at 8 PM: that closing label shows too.
+    for (const label of ['5 PM', '6 PM', '7 PM', '8 PM']) expect(screen.getByText(label)).toBeInTheDocument()
+    expect(screen.getByText('8 PM')).toHaveClass('tl-hour', 'tl-hour-end')
     expect(column('Badminton 1')).toBeInTheDocument()
     expect(column('Badminton 2')).toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
@@ -57,7 +59,10 @@ describe('DayView timeline', () => {
     const night = [18, 19, 20, 21, 22, 23, 24, 25].map((h) => slot('A', h, 'free'))
     renderDay({ slots: night, bookings: [] })
     for (const label of ['6 PM', '11 PM', '12 AM (next day)', '1 AM (next day)']) expect(screen.getByText(label)).toBeInTheDocument()
-    expect(screen.queryByText('2 AM (next day)')).not.toBeInTheDocument()
+    // The closing hour (2 AM, the end of the last row) is labelled too, as the next day.
+    expect(screen.getByText('2 AM (next day)')).toHaveClass('tl-hour-end')
+    expect(screen.getAllByText('12 AM (next day)')).toHaveLength(1)
+    expect(screen.getAllByText('1 AM (next day)')).toHaveLength(1)
   })
 
   it('shows a booking as one block that is itself the link, with the full name, state label and hour range', () => {

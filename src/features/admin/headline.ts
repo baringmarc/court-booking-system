@@ -4,27 +4,41 @@ import { formatHour } from '../../lib/format'
 import { addDays, localHoursInZone, todayInZone, zonedLocalToISO } from '../../lib/time'
 import type { DateRange, Earnings } from './earnings'
 
-export type Comparison = { direction: 'up' | 'down' | 'same' | 'none'; diff: number }
+export type Comparison = { direction: 'up' | 'down' | 'same' | 'none'; diff: number; percent: number | null }
 
-/** The change from `previous` (null: nothing to compare with). A previous of zero is a real value. */
+/**
+ * The change from `previous` (null: nothing to compare with). A previous of zero is a real value, but it has no
+ * percent change (`percent` is null when previous is null or zero); `percent` is unrounded.
+ */
 export function compareValues(current: number, previous: number | null): Comparison {
-  if (previous === null) return { direction: 'none', diff: 0 }
+  if (previous === null) return { direction: 'none', diff: 0, percent: null }
   const diff = Math.round((current - previous) * 100) / 100
-  if (diff === 0) return { direction: 'same', diff: 0 }
-  return { direction: diff > 0 ? 'up' : 'down', diff }
+  const percent = previous > 0 ? (Math.abs(diff) / previous) * 100 : null
+  if (diff === 0) return { direction: 'same', diff: 0, percent }
+  return { direction: diff > 0 ? 'up' : 'down', diff, percent }
+}
+
+export type ComparisonOptions = {
+  /** The shorter label shown on screen ("yesterday"); `against` stays the full words for a screen reader. */
+  shown?: string
+  /** 'percent' (the default) shows the change as a share of the earlier figure; 'amount' always shows the amount. */
+  unit?: 'percent' | 'amount'
 }
 
 /**
- * The change as shown ("▲ ₱650 vs yesterday by 4 PM") and as words for a screen reader ("Up ₱650 on yesterday by
- * 4 PM"), so the arrow is never the only signal. `against` names what it's compared with.
+ * The change as shown ("8% vs yesterday", T40.8; the arrow is an icon beside it) and as words for a screen reader
+ * ("Up 8% on yesterday by 4 PM"). With no percent (an earlier figure of zero) or unit 'amount', the amount instead.
  */
-export function comparisonText(c: Comparison, format: (n: number) => string, against: string): { visual: string; text: string } {
-  const amount = format(Math.abs(c.diff))
+export function comparisonText(c: Comparison, format: (n: number) => string, against: string, options: ComparisonOptions = {}): { visual: string; text: string } {
+  const label = options.shown ?? against
+  const figure = (options.unit ?? 'percent') === 'percent' && c.percent !== null
+    ? (c.percent < 1 ? '<1%' : `${Math.round(c.percent)}%`)
+    : format(Math.abs(c.diff))
   switch (c.direction) {
-    case 'up': return { visual: `▲ ${amount} vs ${against}`, text: `Up ${amount} on ${against}` }
-    case 'down': return { visual: `▼ ${amount} vs ${against}`, text: `Down ${amount} on ${against}` }
-    case 'same': return { visual: `the same as ${against}`, text: `The same as ${against}` }
-    case 'none': return { visual: `nothing to compare with ${against}`, text: `Nothing to compare with ${against}` }
+    case 'up': return { visual: `${figure} vs ${label}`, text: `Up ${figure} on ${against}` }
+    case 'down': return { visual: `${figure} vs ${label}`, text: `Down ${figure} on ${against}` }
+    case 'same': return { visual: `the same as ${label}`, text: `The same as ${against}` }
+    case 'none': return { visual: `nothing to compare with ${label}`, text: `Nothing to compare with ${against}` }
   }
 }
 

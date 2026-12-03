@@ -82,9 +82,30 @@ describe('EarningsSection Refunded and Net (T30.6)', () => {
     renderSection()
     const card = within(await section('Refunded'))
     expect(card.getByText('₱200')).toHaveClass('big-number')
-    expect(card.getByText('₱100 more than yesterday (+100%).')).toBeInTheDocument()
+    expect(card.getByText('100% vs yesterday')).toBeInTheDocument()
     const methods = within(card.getByRole('list', { name: 'Refunded by method' })).getAllByRole('listitem')
     expect(methods.map((li) => li.textContent)).toEqual(['GCash (1)₱150', 'Cash (1)₱50'])
+  })
+
+  it('T40.8: more refunds is red (down is good), more net is green, and the sr-only text says it in words', async () => {
+    renderSection()
+    const refunded = within(await section('Refunded'))
+    const line = refunded.getByText('100% vs yesterday').closest('.change-line')!
+    expect(line).toHaveAttribute('data-direction', 'up')
+    expect(line).toHaveAttribute('data-tone', 'bad')
+    expect(refunded.getByText('Up 100% on yesterday').closest('.sr-only')).not.toBeNull()
+    const net = within(await section('Net'))
+    expect(net.getByText('44% vs yesterday').closest('.change-line')).toHaveAttribute('data-tone', 'good')
+  })
+
+  it('T40.8: fewer refunds is green', async () => {
+    vi.mocked(fetchEarnings).mockResolvedValue(result({
+      refunded: { total: 50, count: 1, by_method: [{ method: 'cash', amount: 50, count: 1 }], previous: { from: '', to: '', total: 100, count: 1, by_method: [] } },
+    }))
+    renderSection()
+    const line = within(await section('Refunded')).getByText('50% vs yesterday').closest('.change-line')!
+    expect(line).toHaveAttribute('data-direction', 'down')
+    expect(line).toHaveAttribute('data-tone', 'good')
   })
 
   it('says when nothing was refunded', async () => {
@@ -96,7 +117,7 @@ describe('EarningsSection Refunded and Net (T30.6)', () => {
     const card = within(await section('Refunded'))
     expect(card.getByText('₱0')).toHaveClass('big-number')
     expect(card.getByText('Nothing refunded in this period.')).toBeInTheDocument()
-    expect(card.getByText('The same as yesterday.')).toBeInTheDocument()
+    expect(card.getByText('the same as yesterday')).toBeInTheDocument()
     expect(card.queryByRole('list', { name: 'Refunded by method' })).not.toBeInTheDocument()
   })
 
@@ -115,14 +136,14 @@ describe('EarningsSection Refunded and Net (T30.6)', () => {
     renderSection()
     const card = within(await section('Net'))
     expect(card.getByText('₱1,300')).toHaveClass('big-number')
-    expect(card.getByText('₱400 more than yesterday (+44%).')).toBeInTheDocument()
+    expect(card.getByText('44% vs yesterday')).toBeInTheDocument()
     expect(card.getByText('Collected minus refunded.')).toBeInTheDocument()
   })
 
   it('says less when the net went down', async () => {
     vi.mocked(fetchEarnings).mockResolvedValue(result({ net: { total: 800, previous: { total: 1000 } } }))
     renderSection()
-    expect(within(await section('Net')).getByText('₱200 less than yesterday (-20%).')).toBeInTheDocument()
+    expect(within(await section('Net')).getByText('20% vs yesterday')).toBeInTheDocument()
   })
 
   it('compares with last week on the week view', async () => {
@@ -136,9 +157,9 @@ describe('EarningsSection Refunded and Net (T30.6)', () => {
       net: { total: 1200, previous: { total: 700 } },
     }))
     await user.click(screen.getByRole('button', { name: 'This week' }))
-    expect(await screen.findByText('₱500 more than last week (+71%).')).toBeInTheDocument()
-    expect(within(await section('Net')).getByText('₱500 more than last week (+71%).')).toBeInTheDocument()
-    expect(within(await section('Refunded')).getByText('The same as last week.')).toBeInTheDocument()
+    expect(await screen.findByText('71% vs last week')).toBeInTheDocument()
+    expect(within(await section('Net')).getByText('71% vs last week')).toBeInTheDocument()
+    expect(within(await section('Refunded')).getByText('the same as last week')).toBeInTheDocument()
   })
 
   it('reads missing refunded and net as zero', async () => {

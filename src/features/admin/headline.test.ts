@@ -8,22 +8,25 @@ import {
 const money = (n: number) => `₱${n}`
 
 describe('compareValues', () => {
-  it('up: the signed difference', () => {
-    expect(compareValues(1250, 600)).toEqual({ direction: 'up', diff: 650 })
+  it('up: the signed difference and the unrounded percentage', () => {
+    expect(compareValues(1250, 600)).toEqual({ direction: 'up', diff: 650, percent: (650 / 600) * 100 })
+    expect(compareValues(1500, 1000)).toEqual({ direction: 'up', diff: 500, percent: 50 })
   })
   it('down', () => {
-    expect(compareValues(3, 5)).toEqual({ direction: 'down', diff: -2 })
+    expect(compareValues(3, 5)).toEqual({ direction: 'down', diff: -2, percent: 40 })
+    expect(compareValues(800, 1000)).toEqual({ direction: 'down', diff: -200, percent: 20 })
   })
   it('same, also when float noise rounds away', () => {
-    expect(compareValues(4, 4)).toEqual({ direction: 'same', diff: 0 })
-    expect(compareValues(0.1 + 0.2, 0.3)).toEqual({ direction: 'same', diff: 0 })
+    expect(compareValues(4, 4)).toEqual({ direction: 'same', diff: 0, percent: 0 })
+    expect(compareValues(0.1 + 0.2, 0.3)).toMatchObject({ direction: 'same', diff: 0 })
   })
   it('nothing to compare with: a null previous', () => {
-    expect(compareValues(5, null).direction).toBe('none')
+    expect(compareValues(5, null)).toEqual({ direction: 'none', diff: 0, percent: null })
   })
-  it('a previous of zero is something to compare with', () => {
-    expect(compareValues(5, 0)).toEqual({ direction: 'up', diff: 5 })
-    expect(compareValues(0, 0)).toEqual({ direction: 'same', diff: 0 })
+  it('a previous of zero is something to compare with, but has no percentage', () => {
+    expect(compareValues(5, 0)).toEqual({ direction: 'up', diff: 5, percent: null })
+    expect(compareValues(500, 0)).toEqual({ direction: 'up', diff: 500, percent: null })
+    expect(compareValues(0, 0)).toEqual({ direction: 'same', diff: 0, percent: null })
   })
   it('rounds the difference to 2 decimals', () => {
     expect(compareValues(10.456, 10).diff).toBe(0.46)
@@ -31,29 +34,70 @@ describe('compareValues', () => {
 })
 
 describe('comparisonText', () => {
-  it('up', () => {
-    expect(comparisonText({ direction: 'up', diff: 650 }, money, 'yesterday by 4 PM')).toEqual({
-      visual: '▲ ₱650 vs yesterday by 4 PM',
-      text: 'Up ₱650 on yesterday by 4 PM',
+  it('up: a percentage, no arrow character; the label can be shorter than the spoken one', () => {
+    expect(comparisonText({ direction: 'up', diff: 650, percent: 8.3 }, money, 'yesterday by 4 PM', { shown: 'yesterday' })).toEqual({
+      visual: '8% vs yesterday',
+      text: 'Up 8% on yesterday by 4 PM',
     })
   })
-  it('down formats the absolute difference', () => {
-    expect(comparisonText({ direction: 'down', diff: -2 }, (n) => String(n), 'yesterday')).toEqual({
-      visual: '▼ 2 vs yesterday',
-      text: 'Down 2 on yesterday',
+  it('without options the label is the against text', () => {
+    expect(comparisonText({ direction: 'up', diff: 500, percent: 50 }, money, 'last week')).toEqual({
+      visual: '50% vs last week',
+      text: 'Up 50% on last week',
     })
+  })
+  it('down formats the absolute difference as a percentage', () => {
+    expect(comparisonText({ direction: 'down', diff: -200, percent: 20 }, money, 'yesterday')).toEqual({
+      visual: '20% vs yesterday',
+      text: 'Down 20% on yesterday',
+    })
+  })
+  it('rounds the percentage, and shows under 1% as "<1%"', () => {
+    expect(comparisonText({ direction: 'up', diff: 490, percent: 49.49 }, money, 'yesterday').visual).toBe('49% vs yesterday')
+    expect(comparisonText({ direction: 'up', diff: 5, percent: 0.4 }, money, 'yesterday').visual).toBe('<1% vs yesterday')
+    expect(comparisonText({ direction: 'down', diff: -5, percent: 0.4 }, money, 'yesterday').text).toBe('Down <1% on yesterday')
+    expect(comparisonText({ direction: 'up', diff: 1, percent: 1 }, money, 'yesterday').visual).toBe('1% vs yesterday')
+  })
+  it('from a zero earlier figure (percent null) it shows the amount', () => {
+    expect(comparisonText({ direction: 'up', diff: 360, percent: null }, money, 'yesterday')).toEqual({
+      visual: '₱360 vs yesterday',
+      text: 'Up ₱360 on yesterday',
+    })
+  })
+  it('unit amount always shows the amount, even with a percentage', () => {
+    expect(comparisonText({ direction: 'up', diff: 5, percent: 25 }, (n) => `${n} pts`, 'yesterday', { unit: 'amount' })).toEqual({
+      visual: '5 pts vs yesterday',
+      text: 'Up 5 pts on yesterday',
+    })
+    expect(comparisonText({ direction: 'down', diff: -2, percent: 40 }, (n) => String(n), 'yesterday', { unit: 'amount' }).visual).toBe('2 vs yesterday')
   })
   it('same has no arrow', () => {
-    expect(comparisonText({ direction: 'same', diff: 0 }, money, 'yesterday')).toEqual({
+    expect(comparisonText({ direction: 'same', diff: 0, percent: 0 }, money, 'yesterday')).toEqual({
       visual: 'the same as yesterday',
       text: 'The same as yesterday',
     })
+    expect(comparisonText({ direction: 'same', diff: 0, percent: 0 }, money, 'yesterday by 4 PM', { shown: 'yesterday' })).toEqual({
+      visual: 'the same as yesterday',
+      text: 'The same as yesterday by 4 PM',
+    })
   })
   it('none', () => {
-    expect(comparisonText({ direction: 'none', diff: 0 }, money, 'yesterday')).toEqual({
+    expect(comparisonText({ direction: 'none', diff: 0, percent: null }, money, 'yesterday')).toEqual({
       visual: 'nothing to compare with yesterday',
       text: 'Nothing to compare with yesterday',
     })
+  })
+  it('the full path: compareValues then comparisonText', () => {
+    const peso = (n: number) => `P${n}`
+    const words = (cur: number, prev: number | null, against: string) => comparisonText(compareValues(cur, prev), peso, against).text
+    expect(words(1500, 1000, 'yesterday')).toBe('Up 50% on yesterday')
+    expect(words(800, 1000, 'last week')).toBe('Down 20% on last week')
+    expect(words(0, 10, 'yesterday')).toBe('Down 100% on yesterday')
+    expect(words(20, 0, 'the previous 31 days')).toBe('Up P20 on the previous 31 days')
+    expect(words(0, 0, 'yesterday')).toBe('The same as yesterday')
+    expect(words(990, 990, 'last week')).toBe('The same as last week')
+    expect(words(1480, 990, 'yesterday')).toBe('Up 49% on yesterday')
+    expect(words(0.1 + 0.2, 0.3, 'yesterday')).toBe('The same as yesterday')
   })
 })
 
