@@ -58,13 +58,6 @@ export function todayHoursLabel(periods: { period_start: string; period_end: str
   return text === 'Open 24 hours' ? text : `Open ${text}`
 }
 
-/** The booking on now or the next one to start (bookings sorted or not); null when every one has ended. */
-export function nextBooking<T extends { slot_start: string; slot_end: string }>(bookings: T[], now: Date): T | null {
-  return [...bookings]
-    .sort((a, b) => Date.parse(a.slot_start) - Date.parse(b.slot_start))
-    .find((b) => Date.parse(b.slot_end) > now.getTime()) ?? null
-}
-
 // T40.2: Today's courts as a timeline. Blocks are placed by time as a percent of the day's span.
 
 export type TimelineState = 'paid' | 'waiting' | 'proof' | 'open_play' | 'closed'

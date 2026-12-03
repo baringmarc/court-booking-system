@@ -125,8 +125,8 @@ export async function withTourDemo({ port, extras = false }, run) {
     await adminClient.auth.signInWithPassword({ email: admin.email, password: admin.password })
 
     // The pictures show a mid-morning on the venue's today (the browser clock is frozen at 9 AM below), so the
-    // capture doesn't depend on when it runs. The bookings are made through create_booking in free future slots and
-    // then moved to their day and hour, because the RPC refuses the past.
+    // capture doesn't depend on when it runs. The bookings are made through create_booking in free future slots (for
+    // the price, reference and guest details) and then re-made at their day and hour, because the RPC refuses the past.
     const NOW_HOUR = 9
     const first = 10
     const today = venueDate(0)
@@ -141,12 +141,19 @@ export async function withTourDemo({ port, extras = false }, run) {
         p_court_id: court(courtName).id, p_start: at(venueDate(4 + Math.floor(spare / 12)), 6 + (spare % 12)), p_slots: slots, ...guest(name),
       })
       if (error) throw error
-      const { data: priced } = await service.from('bookings').select('amount_due').eq('id', data[0].id).single().throwOnError()
-      const row = { ...data[0], amount_due: priced.amount_due }
-      made.bookingIds.push(row.id)
+      made.bookingIds.push(data[0].id)
       const start = at(day, hour)
       const end = new Date(new Date(start).getTime() + slots * 3_600_000).toISOString()
-      await service.from('bookings').update({ during: `[${start},${end})`, ...(status ? { status } : {}) }).eq('id', row.id).throwOnError()
+      // Re-made at its day and hour (same id, reference and price) rather than moved: since T37.1 a move of `during`
+      // runs the extras stock trigger, whose private helpers service_role may not call. An insert without a parent
+      // booking doesn't run it.
+      const { data: made1 } = await service.from('bookings').select('*').eq('id', data[0].id).single().throwOnError()
+      const { amount_due: _due, booking_fee: _fee, created_at: _created, updated_at: _updated, ...copy } = made1
+      await service.from('bookings').delete().eq('id', copy.id).throwOnError()
+      const { data: placed } = await service.from('bookings')
+        .insert({ ...copy, during: `[${start},${end})`, ...(status ? { status } : {}) })
+        .select('amount_due').single().throwOnError()
+      const row = { ...data[0], amount_due: placed.amount_due }
       // Paid an hour before the play time (the morning for today's bookings), so "collected today" counts only today's.
       const paidAt = at(day, day === today ? 8 : hour - 1)
       if (status === 'confirmed') {
