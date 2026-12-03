@@ -25,7 +25,7 @@ Send this over Messenger or email. A message with photos is fine; we type it in.
 7. **Owner email**, and the email of each staff member who needs their own admin account.
 8. Optional: **logo**, **home page banner** and **court photos**.
 
-Chase anything missing now and note it in the log (section 5).
+Chase anything missing now and note it in the log (section 5). **Item 6 can't wait:** a venue can't be published without a payment account and payment instructions, and the owner review (section 3) needs the published page, so don't start the build until the payment details are in (the user's call, 2026-12-04).
 
 ## 2. Build steps (Plotline, hands-on)
 
