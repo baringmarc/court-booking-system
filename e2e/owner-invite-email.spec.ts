@@ -293,6 +293,16 @@ test('an active venue: the invite email links the venue address', async () => {
     expect(next).toBeGreaterThan(-1)
     expect(mail.HTML.slice(next)).toMatch(new RegExp(`<a [^>]*href="https?://[^"]+"[^>]*>[^<]*${venue.slug}[^<]*</a>`))
     expect(mail.Text.indexOf('What happens next')).toBeGreaterThan(-1)
+    // T41.3: an active venue's owner is asked to check the booking page and promised a walkthrough.
+    for (const body of [mail.HTML.slice(next), mail.Text.slice(mail.Text.indexOf('What happens next'))]) {
+      expect(body).toMatch(/booking page/i)
+      expect(body).toMatch(/rates/i)
+      expect(body).toMatch(/payment instructions/i)
+      expect(body).toMatch(/tell us what to change/i)
+      expect(body).toMatch(/walk your team through approving a payment proof, changing a rate and blocking a court/i)
+      expect(body).not.toMatch(/setup checklist on the dashboard/i)
+      expect(body).not.toMatch(/booking page is live/i)
+    }
   } finally {
     await cleanupUser(email)
     await deleteVenue(venue.id)

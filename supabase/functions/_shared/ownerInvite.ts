@@ -149,14 +149,21 @@ export function ownerEmail(input: OwnerEmailInput): { subject: string; html: str
   const a = (href: string, label: string, style?: string) =>
     `<a href="${escapeHtml(href)}"${style ? ` style="${style}"` : ''}>${escapeHtml(label)}</a>`
 
-  // The address goes last: a draft venue shows "Venue not found" until it is published, so it's plain text then.
-  const steps = (where: (address: string) => string) => [
-    input.kind === 'welcome' ? 'Sign in with the button above.' : 'Set up your account with the button above.',
-    live ? 'Check your setup checklist on the dashboard.' : 'Complete the setup checklist in your venue admin.',
+  // A draft venue shows "Venue not found" until it is published, so its address is plain text and goes last.
+  // An active venue was set up by Plotline and soft-launched: the owner checks it, then we launch together (T41.3).
+  const signIn = input.kind === 'welcome' ? 'Sign in with the button above.' : 'Set up your account with the button above.'
+  const steps = (where: (address: string) => string) =>
     live
-      ? address ? `Your booking page is live at ${where(address)}.` : 'Your booking page is live.'
-      : address ? `Publish your venue, and your booking page goes live at ${where(address)}.` : 'Publish your venue, and your booking page goes live.',
-  ]
+      ? [
+          signIn,
+          `Check your booking page${address ? ` at ${where(address)}` : ''}: your courts, rates and payment instructions above all, and tell us what to change.`,
+          'Then we launch together and walk your team through approving a payment proof, changing a rate and blocking a court.',
+        ]
+      : [
+          signIn,
+          'Complete the setup checklist in your venue admin.',
+          address ? `Publish your venue, and your booking page goes live at ${where(address)}.` : 'Publish your venue, and your booking page goes live.',
+        ]
   const siteLink = (label: string) => (live ? a(new URL('/', input.venueUrl).href, label) : escapeHtml(label))
 
   const guide = `Your venue owner guide is attached to help you get started, from setting up your venue to managing day-to-day operations. You can also download the guide here: ${input.guideUrl}`
