@@ -57,8 +57,10 @@ const monthBefore = () => base({ ...MONTH_BEFORE, daily: dailyRows(MONTH_BEFORE.
 
 /** The mock answers by the `from` it is asked for: the period, then the one before. */
 function serve(answers: Record<string, () => Json | Promise<Json>>) {
+  // T40.9: Earnings opens on This month, so the month and the 31 days before it are always served.
+  const all = { [MONTH.from]: monthResult, [MONTH_BEFORE.from]: monthBefore, ...answers }
   vi.mocked(fetchEarnings).mockImplementation(async (from: string) => {
-    const answer = answers[from]
+    const answer = all[from]
     if (!answer) throw new Error(`unexpected range ${from}`)
     return answer()
   })
@@ -149,10 +151,9 @@ describe('EarningsSection revenue chart (T40.5)', () => {
     expect(after.getByText('49% vs last week')).toBeInTheDocument()
     // The headline Collected card still leads with the total and its change line.
     expect(within(card('Collected')).getByText('₱1,500', { selector: '.big-number' })).toBeInTheDocument()
-    // Once outside the revenue split (whose Total revenue row repeats it).
-    const split = screen.getByRole('list', { name: 'Revenue split' })
-    const changeLine = within(card('Collected')).getAllByText('50% vs last week').filter((el) => !split.contains(el))
-    expect(changeLine).toHaveLength(1)
+    // T40.9: the revenue split is no longer inside the Collected section, so its change line is the only one there.
+    expect(within(card('Collected')).getAllByText('50% vs last week')).toHaveLength(1)
+    expect(card('Collected')).not.toContainElement(screen.getByRole('list', { name: 'Revenue split' }))
     for (const name of ['Refunded', 'Net', 'Coming up']) expect(screen.getByRole('heading', { name })).toBeInTheDocument()
   })
 
@@ -168,8 +169,12 @@ describe('EarningsSection revenue chart (T40.5)', () => {
   })
 
   it('today shows no chart, no table, no average and no earnings-after-fees card', async () => {
+    const user = userEvent.setup()
     serve({ [TODAY]: () => base({ daily: dailyRows(TODAY, 1) }) })
     renderSection()
+    await screen.findByRole('group', { name: 'Collected per day chart' })
+    await user.click(screen.getByRole('button', { name: 'Today' }))
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Collected per day chart' })).toBeNull())
     await screen.findByText('₱1,500', { selector: '.big-number' })
     expect(screen.queryByRole('group', { name: 'Collected per day chart' })).toBeNull()
     expect(screen.queryByText('Show as table')).toBeNull()

@@ -29,6 +29,14 @@ async function openInsights(page: Page) {
   await expect(page).toHaveURL(/view=insights/)
 }
 
+/** T40.9: Earnings opens on This month; the figures of one day (and "yesterday") are on its Today button. */
+async function pressToday(page: Page) {
+  const earnings = page.getByRole('region', { name: 'Earnings' })
+  await earnings.getByRole('button', { name: 'Today', exact: true }).click()
+  await expect(earnings.getByRole('button', { name: 'Today', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(earnings.getByRole('group', { name: 'Collected per day chart' })).toHaveCount(0)
+}
+
 const pesos = (text: string | null) => Number((text ?? '').replace(/[^\d.]/g, ''))
 
 const FEE = 10
@@ -64,6 +72,19 @@ test('a walk-in paid today shows up in the collected total, and the earnings sec
   await logInAdmin(page, admin.email, admin.password, '/admin')
   await openInsights(page)
   const earnings = page.getByRole('region', { name: 'Earnings' })
+  // T40.9: it opens on This month, with the chart; on a desktop viewport the side column is no taller than the main one.
+  await expect(earnings.getByRole('button', { name: 'This month', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(earnings.getByRole('group', { name: 'Collected per day chart' })).toBeVisible()
+  await expect(earnings.getByRole('heading', { name: 'After Plotline fees', exact: true })).toBeVisible()
+  const viewport = page.viewportSize()
+  if (viewport && viewport.width >= 960) {
+    const main = await earnings.locator('.revenue-main').boundingBox()
+    const side = await earnings.locator('.revenue-side').boundingBox()
+    expect(side!.height, 'the side column is no taller than the main one').toBeLessThanOrEqual(main!.height)
+  }
+  const openOverflow = await page.evaluate<number>('document.documentElement.scrollWidth - document.documentElement.clientWidth')
+  expect(openOverflow, 'the dashboard scrolls sideways on open').toBeLessThanOrEqual(0)
+  await pressToday(page)
   const total = earnings.locator('.big-number').first()
   await expect(total).toHaveText(/₱/)
   const before = pesos(await total.textContent())
@@ -101,6 +122,8 @@ async function checkEarnings(page: Page, before: number, reference: string) {
   const total = earnings.locator('.big-number').first()
 
   await page.reload()
+  // A reload opens on This month again: press Today (the first figure is then today's Collected).
+  await pressToday(page)
   await expect(total).toHaveText(/₱/)
   await expect.poll(async () => pesos(await total.textContent())).toBe(before + 1234)
   await expect(earnings.getByRole('list', { name: 'Collected by method' })).toContainText('Cash')
@@ -140,6 +163,9 @@ async function checkEarnings(page: Page, before: number, reference: string) {
   const overflow = await page.evaluate<number>('document.documentElement.scrollWidth - document.documentElement.clientWidth')
   expect(overflow, 'the dashboard scrolls sideways').toBeLessThanOrEqual(0)
 
+  // T40.9: the month's data is cached, so the chart stays mounted and keeps its open state; close the table first.
+  await earnings.getByText('Show as table').click()
+  await expect(table).not.toBeVisible()
   // T40.5: this month shows the chart and the closed disclosure; axe clean (desktop and the 360px phone project).
   await earnings.getByRole('button', { name: 'This month' }).click()
   await expect(earnings.getByRole('button', { name: 'This month' })).toHaveAttribute('aria-pressed', 'true')
@@ -177,6 +203,7 @@ test('a confirmed online booking paid today raises total revenue, your earnings 
   await logInAdmin(page, admin.email, admin.password, '/admin')
   await openInsights(page)
   const earnings = page.getByRole('region', { name: 'Earnings' })
+  await pressToday(page)
   const split = earnings.getByRole('list', { name: 'Revenue split' })
   await expect(split.getByRole('listitem')).toHaveCount(3)
   for (const label of SPLIT_LABELS) await expect(splitAmount(page, label)).toBeVisible()
@@ -205,6 +232,7 @@ test('a confirmed online booking paid today raises total revenue, your earnings 
     }).throwOnError()
 
     await page.reload()
+    await pressToday(page)
     await expect(split.getByRole('listitem')).toHaveCount(3)
     await expect.poll(async () => pesos(await splitAmount(page, 'Total revenue').textContent())).toBe(before['Total revenue'] + price + FEE)
     expect(pesos(await splitAmount(page, 'Your earnings').textContent())).toBe(before['Your earnings'] + price)
@@ -220,12 +248,16 @@ test('a confirmed online booking paid today raises total revenue, your earnings 
     }
     // The note explains the fee with the current fee.
     await expect(earnings.getByText(/₱10 per confirmed online booking, paid by the player/)).toBeVisible()
+    // T40.9: Today has four figures and no chart, average or earnings-after-fees section.
+    for (const name of ['Collected', 'Refunded', 'Net', 'Coming up']) await expect(earnings.getByRole('heading', { name, exact: true })).toBeVisible()
+    await expect(earnings.getByRole('heading', { name: 'Average per day', exact: true })).toHaveCount(0)
+    await expect(earnings.getByRole('heading', { name: 'Your earnings after fees', exact: true })).toHaveCount(0)
 
     expect(await axeViolations(page), 'earnings with the revenue split').toEqual([])
     const overflow = await page.evaluate<number>('document.documentElement.scrollWidth - document.documentElement.clientWidth')
     expect(overflow, 'the dashboard scrolls sideways').toBeLessThanOrEqual(0)
-    // Every split row fits inside the card (nothing clipped at 360px).
-    const card = await earnings.getByRole('heading', { name: 'Collected' }).locator('..').boundingBox()
+    // Every split row fits inside its After Plotline fees section (nothing clipped at 360px; T40.9).
+    const card = await earnings.getByRole('heading', { name: 'After Plotline fees', exact: true }).locator('..').boundingBox()
     for (const label of SPLIT_LABELS) {
       const row = await split.getByRole('listitem').filter({ hasText: label }).boundingBox()
       expect(row!.x + row!.width, `${label} fits the card`).toBeLessThanOrEqual(card!.x + card!.width + 1)

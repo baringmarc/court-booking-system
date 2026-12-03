@@ -119,7 +119,9 @@ describe('EarningsSection insights (T40.6)', () => {
   })
 
   it('Today: courts ranked is shown, the heatmap is not', async () => {
+    const user = userEvent.setup()
     renderSection()
+    await user.click(screen.getByRole('button', { name: 'Today' }))
     const ranking = await screen.findByRole('table', { name: RANKING })
     expect(within(ranking).getAllByRole('row').length).toBeGreaterThan(1)
     expect(screen.queryByRole('heading', { name: HEATMAP })).toBeNull()

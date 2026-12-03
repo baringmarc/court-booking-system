@@ -42,7 +42,7 @@ type Props = {
  */
 export function EarningsSection({ today, timeZone, currency }: Props) {
   const headingId = useId()
-  const [period, setPeriod] = useState<Period>('today')
+  const [period, setPeriod] = useState<Period>('month')
   const [custom, setCustom] = useState<DateRange>({ from: addDays(today, -29), to: today })
   const range = periodRange(period, today, custom)
   const problem = period === 'custom' ? rangeProblem(range) : null
@@ -99,53 +99,32 @@ function EarningsBody({ earnings, period, range, currency, timeZone }: BodyProps
   const methodShares = barShares(collected.byMethod.map((m) => m.amount))
   const chart = days > 1
 
-  const collectedCard = (
+  const refundsOwed = refundsDue.count > 0 && (
+    <p className="form-warning" role="status">
+      Refunds owed: {money(refundsDue.total)} ({refundsDue.count} {refundsDue.count === 1 ? 'refund' : 'refunds'}).{' '}
+      <Link to={REFUNDS_OWED_LINK}>Settle them</Link>
+    </p>
+  )
+  const collectedFigure = (
     <section>
       <h3>Collected</h3>
       <p className="big-number">{money(collected.total)}</p>
       <ChangeLine c={compareValues(collected.total, previous.total)} format={money} against={before} />
-      {collected.byMethod.length > 0 ? (
-        <ul className="list" aria-label="Collected by method">
-          {collected.byMethod.map((m, i) => (
-            <li key={`${m.method}:${m.paidWith ?? ''}`} className="list-row method-row">
-              <span>{m.paidWith ?? METHOD_LABELS[m.method] ?? m.method} <span className="muted small">({m.count})</span></span>
-              <span>{money(m.amount)}</span>
-              <span className="method-bar" aria-hidden="true"><span className="bar" style={{ width: `${methodShares[i] * 100}%` }} /></span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="muted">Nothing collected in this period.</p>
-      )}
-      {refundsDue.count > 0 && (
-        <p className="form-warning" role="status">
-          Refunds owed: {money(refundsDue.total)} ({refundsDue.count} {refundsDue.count === 1 ? 'refund' : 'refunds'}).{' '}
-          <Link to={REFUNDS_OWED_LINK}>Settle them</Link>
-        </p>
-      )}
-      <RevenueSplitList split={split} before={before} money={money} />
+      {/* Over one day the warning sits with the total; on Today it follows the row of figures (T40.9). */}
+      {chart && refundsOwed}
     </section>
   )
-  const refundedCard = (
+  const refundedFigure = (
     <section>
       <h3>Refunded</h3>
       <p className="big-number">{money(refunded.total)}</p>
       <ChangeLine c={compareValues(refunded.total, refunded.previous.total)} format={money} against={before} polarity="down-good" />
-      {refunded.byMethod.length > 0 ? (
-        <ul className="list" aria-label="Refunded by method">
-          {refunded.byMethod.map((m) => (
-            <li key={m.method} className="list-row">
-              <span>{METHOD_LABELS[m.method] ?? m.method} <span className="muted small">({m.count})</span></span>
-              <span>{money(m.amount)}</span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="muted">Nothing refunded in this period.</p>
-      )}
+      <p className="small muted">
+        {refunded.count === 0 ? 'Nothing refunded in this period.' : `${refunded.count} ${refunded.count === 1 ? 'refund' : 'refunds'}`}
+      </p>
     </section>
   )
-  const netCard = (
+  const netFigure = (
     <section>
       <h3>Net</h3>
       <p className="big-number">{money(net.total)}</p>
@@ -153,7 +132,7 @@ function EarningsBody({ earnings, period, range, currency, timeZone }: BodyProps
       <p className="small muted">Collected minus refunded.</p>
     </section>
   )
-  const comingUpCard = (
+  const comingUpFigure = (
     <section>
       <h3>Coming up</h3>
       <p className="big-number">{comingUp.count}</p>
@@ -162,14 +141,53 @@ function EarningsBody({ earnings, period, range, currency, timeZone }: BodyProps
       </p>
     </section>
   )
+  // T40.9 (4A): where the money came from, what went back out, and the fee receipt, side by side on a wide screen.
+  const breakdown = (
+    <div className="earnings-breakdown">
+      <section>
+        <h3>Paid with</h3>
+        {collected.byMethod.length > 0 ? (
+          <ul className="list" aria-label="Collected by method">
+            {collected.byMethod.map((m, i) => (
+              <li key={`${m.method}:${m.paidWith ?? ''}`} className="list-row method-row">
+                <span>{m.paidWith ?? METHOD_LABELS[m.method] ?? m.method} <span className="muted small">({m.count})</span></span>
+                <span>{money(m.amount)}</span>
+                <span className="method-bar" aria-hidden="true"><span className="bar" style={{ width: `${methodShares[i] * 100}%` }} /></span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted">Nothing collected in this period.</p>
+        )}
+      </section>
+      {refunded.byMethod.length > 0 && (
+        <section>
+          <h3>Refunded by method</h3>
+          <ul className="list" aria-label="Refunded by method">
+            {refunded.byMethod.map((m) => (
+              <li key={m.method} className="list-row">
+                <span>{METHOD_LABELS[m.method] ?? m.method} <span className="muted small">({m.count})</span></span>
+                <span>{money(m.amount)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <section>
+        <h3>After Plotline fees</h3>
+        <RevenueSplitList split={split} before={before} money={money} />
+      </section>
+    </div>
+  )
 
   return (
     <>
       {chart ? (
         <div className="revenue-layout">
           <div className="revenue-main stack">
-            {collectedCard}
+            {collectedFigure}
             <DailyChart earnings={earnings} money={money} timeZone={timeZone} />
+            {breakdown}
           </div>
           <div className="revenue-side">
             <section>
@@ -177,23 +195,27 @@ function EarningsBody({ earnings, period, range, currency, timeZone }: BodyProps
               <p className="big-number">{money(averagePerDay(collected.total, days))}</p>
               <p className="small muted">Collected over the period's {days} days.</p>
             </section>
-            {refundedCard}
-            {netCard}
+            {refundedFigure}
+            {netFigure}
             <section>
               <h3>Your earnings after fees</h3>
               <p className="big-number">{money(split.current.ownerEarnings)}</p>
               <ChangeLine c={compareValues(split.current.ownerEarnings, split.previous.ownerEarnings)} format={money} against={before} />
             </section>
-            {comingUpCard}
+            {comingUpFigure}
           </div>
         </div>
       ) : (
-        <div className="dash-cards">
-          {collectedCard}
-          {refundedCard}
-          {netCard}
-          {comingUpCard}
-        </div>
+        <>
+          <div className="earnings-figures">
+            {collectedFigure}
+            {refundedFigure}
+            {netFigure}
+            {comingUpFigure}
+          </div>
+          {refundsOwed}
+          {breakdown}
+        </>
       )}
       <p className="small">{`Booked again with Same time next week: ${earnings.rebooked.count}`}</p>
 

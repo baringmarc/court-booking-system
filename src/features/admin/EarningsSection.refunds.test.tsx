@@ -1,7 +1,7 @@
 // T30.6: Refunded per method and Net next to Collected, and the "Refunds owed" warning that replaces the old
 // "received online but not accepted" note.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -53,6 +53,13 @@ function renderSection() {
     </QueryClientProvider>,
   )
 }
+/** T40.9: opens on This month; "yesterday" wording and the four figures are on Today. */
+async function renderToday() {
+  const user = userEvent.setup()
+  renderSection()
+  await user.click(await screen.findByRole('button', { name: 'Today' }))
+  await waitFor(() => expect(document.querySelector('.earnings-figures')).not.toBeNull())
+}
 const section = async (name: string) => {
   const heading = await screen.findByRole('heading', { name, level: 3 })
   return heading.closest('section')!
@@ -70,25 +77,55 @@ beforeEach(() => {
 })
 
 describe('EarningsSection Refunded and Net (T30.6)', () => {
-  it('shows Collected, Refunded, Net and Coming up as cards in that order', async () => {
-    renderSection()
+  it('shows Collected, Refunded, Net and Coming up in that order on Today (T40.9: .earnings-figures)', async () => {
+    await renderToday()
     const refunded = await section('Refunded')
     const cards = refunded.parentElement!
-    expect(cards).toHaveClass('dash-cards')
+    expect(cards).toHaveClass('earnings-figures')
     expect(within(cards).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Collected', 'Refunded', 'Net', 'Coming up'])
   })
 
-  it('shows what was refunded, its change against yesterday and the methods it went out by', async () => {
-    renderSection()
+  it('shows what was refunded, its change against yesterday and how many refunds', async () => {
+    await renderToday()
     const card = within(await section('Refunded'))
     expect(card.getByText('₱200')).toHaveClass('big-number')
     expect(card.getByText('100% vs yesterday')).toBeInTheDocument()
-    const methods = within(card.getByRole('list', { name: 'Refunded by method' })).getAllByRole('listitem')
+    expect(card.getByText('2 refunds')).toBeInTheDocument()
+    expect(card.queryByRole('list', { name: 'Refunded by method' })).toBeNull()
+  })
+
+  it('T40.9: the methods it went out by are in the breakdown under Refunded by method, on Today and over a month', async () => {
+    await renderToday()
+    const breakdown = document.querySelector('.earnings-breakdown') as HTMLElement
+    expect(within(breakdown).getByRole('heading', { name: 'Refunded by method' })).toBeInTheDocument()
+    const methods = within(within(breakdown).getByRole('list', { name: 'Refunded by method' })).getAllByRole('listitem')
     expect(methods.map((li) => li.textContent)).toEqual(['GCash (1)₱150', 'Cash (1)₱50'])
+    expect(within(breakdown).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(
+      ['Paid with', 'Refunded by method', 'After Plotline fees'])
+  })
+
+  it('T40.9: over a month the Refunded side section keeps the total and count, the list is in the breakdown', async () => {
+    renderSection()
+    await screen.findByRole('group', { name: 'Collected per day chart' })
+    const side = document.querySelector('.revenue-side') as HTMLElement
+    const refunded = within(within(side).getByRole('heading', { name: 'Refunded' }).closest('section')!)
+    expect(refunded.getByText('₱200')).toHaveClass('big-number')
+    expect(refunded.getByText('2 refunds')).toBeInTheDocument()
+    expect(refunded.queryByRole('list')).toBeNull()
+    const breakdown = document.querySelector('.revenue-main .earnings-breakdown') as HTMLElement
+    expect(within(breakdown).getByRole('list', { name: 'Refunded by method' })).toBeInTheDocument()
+  })
+
+  it('T40.9: one refund reads "1 refund"', async () => {
+    vi.mocked(fetchEarnings).mockResolvedValue(result({
+      refunded: { total: 50, count: 1, by_method: [{ method: 'cash', amount: 50, count: 1 }], previous: { from: '', to: '', total: 0, count: 0, by_method: [] } },
+    }))
+    await renderToday()
+    expect(within(await section('Refunded')).getByText('1 refund')).toBeInTheDocument()
   })
 
   it('T40.8: more refunds is red (down is good), more net is green, and the sr-only text says it in words', async () => {
-    renderSection()
+    await renderToday()
     const refunded = within(await section('Refunded'))
     const line = refunded.getByText('100% vs yesterday').closest('.change-line')!
     expect(line).toHaveAttribute('data-direction', 'up')
@@ -102,7 +139,7 @@ describe('EarningsSection Refunded and Net (T30.6)', () => {
     vi.mocked(fetchEarnings).mockResolvedValue(result({
       refunded: { total: 50, count: 1, by_method: [{ method: 'cash', amount: 50, count: 1 }], previous: { from: '', to: '', total: 100, count: 1, by_method: [] } },
     }))
-    renderSection()
+    await renderToday()
     const line = within(await section('Refunded')).getByText('50% vs yesterday').closest('.change-line')!
     expect(line).toHaveAttribute('data-direction', 'down')
     expect(line).toHaveAttribute('data-tone', 'good')
@@ -113,12 +150,13 @@ describe('EarningsSection Refunded and Net (T30.6)', () => {
       refunded: { total: 0, count: 0, by_method: [], previous: { from: '2026-10-24', to: '2026-10-24', total: 0, count: 0, by_method: [] } },
       net: { total: 1500, previous: { total: 1000 } },
     }))
-    renderSection()
+    await renderToday()
     const card = within(await section('Refunded'))
     expect(card.getByText('₱0')).toHaveClass('big-number')
     expect(card.getByText('Nothing refunded in this period.')).toBeInTheDocument()
     expect(card.getByText('the same as yesterday')).toBeInTheDocument()
-    expect(card.queryByRole('list', { name: 'Refunded by method' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Refunded by method' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Refunded by method' })).not.toBeInTheDocument()
   })
 
   it('shows centavos in the refunded total', async () => {
@@ -128,12 +166,12 @@ describe('EarningsSection Refunded and Net (T30.6)', () => {
     renderSection()
     const card = within(await section('Refunded'))
     expect(card.getByText('₱150.50', { selector: '.big-number' })).toBeInTheDocument()
-    const methods = within(card.getByRole('list', { name: 'Refunded by method' })).getAllByRole('listitem')
+    const methods = within(screen.getByRole('list', { name: 'Refunded by method' })).getAllByRole('listitem')
     expect(methods.map((li) => li.textContent)).toEqual(['Maya (1)₱150.50'])
   })
 
   it('shows the net figure, its change against yesterday and what it means', async () => {
-    renderSection()
+    await renderToday()
     const card = within(await section('Net'))
     expect(card.getByText('₱1,300')).toHaveClass('big-number')
     expect(card.getByText('44% vs yesterday')).toBeInTheDocument()
@@ -142,7 +180,7 @@ describe('EarningsSection Refunded and Net (T30.6)', () => {
 
   it('says less when the net went down', async () => {
     vi.mocked(fetchEarnings).mockResolvedValue(result({ net: { total: 800, previous: { total: 1000 } } }))
-    renderSection()
+    await renderToday()
     expect(within(await section('Net')).getByText('20% vs yesterday')).toBeInTheDocument()
   })
 
@@ -173,7 +211,7 @@ describe('EarningsSection Refunded and Net (T30.6)', () => {
 })
 
 describe('EarningsSection refunds owed warning (T30.6)', () => {
-  it('shows what is owed in the Collected card with a link to settle it, and not the old note', async () => {
+  it('shows what is owed in the Collected section (periods over one day) with a link to settle it, and not the old note', async () => {
     vi.mocked(fetchEarnings).mockResolvedValue(result({ refunds_due: { count: 2, total: 700 } }))
     renderSection()
     const collected = within(await section('Collected'))
@@ -186,6 +224,18 @@ describe('EarningsSection refunds owed warning (T30.6)', () => {
     // Only in the Collected card.
     expect(within(await section('Refunded')).queryByText(/Refunds owed/)).not.toBeInTheDocument()
     expect(within(await section('Net')).queryByText(/Refunds owed/)).not.toBeInTheDocument()
+  })
+
+  it('T40.9: on Today the warning sits after the figures, outside every figure section, with the same link', async () => {
+    vi.mocked(fetchEarnings).mockResolvedValue(result({ refunds_due: { count: 2, total: 700 } }))
+    await renderToday()
+    const warning = screen.getByRole('status')
+    expect(warning).toHaveClass('form-warning')
+    expect(warning).toHaveTextContent('Refunds owed: ₱700 (2 refunds). Settle them')
+    expect(warning.closest('section.card section')).toBeNull()
+    expect(warning.closest('.earnings-figures')).toBeNull()
+    expect(document.querySelector('.earnings-figures')!.compareDocumentPosition(warning) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(warning).getByRole('link', { name: 'Settle them' })).toHaveAttribute('href', '/admin/bookings?status=all&refund=owed')
   })
 
   it('says "1 refund" for one', async () => {
