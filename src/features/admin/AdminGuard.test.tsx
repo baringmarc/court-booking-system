@@ -1,11 +1,20 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { authState } from '../../test/authState'
+import { fetchIsPlatformAdmin } from '../auth/api'
 import { AuthContext, type AuthState } from '../auth/AuthContext'
 import { VenueContext } from '../venue/VenueContext'
 import { AdminGuard } from './AdminGuard'
+
+vi.mock('../auth/api', () => ({ fetchIsPlatformAdmin: vi.fn() }))
+const platformRead = vi.mocked(fetchIsPlatformAdmin)
+beforeEach(() => {
+  platformRead.mockReset()
+  platformRead.mockResolvedValue(false)
+})
 
 const VENUE = { id: 'venue-a', slug: 'a-venue', status: 'active' as const }
 
@@ -16,6 +25,7 @@ function LoginProbe() {
 
 function renderAt(path: string, auth: AuthState) {
   render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <VenueContext.Provider value={VENUE}><AuthContext.Provider value={auth}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
@@ -25,7 +35,8 @@ function renderAt(path: string, auth: AuthState) {
           </Route>
         </Routes>
       </MemoryRouter>
-    </AuthContext.Provider></VenueContext.Provider>,
+    </AuthContext.Provider></VenueContext.Provider>
+    </QueryClientProvider>,
   )
 }
 
@@ -44,7 +55,7 @@ describe('AdminGuard', () => {
   it('refuses a signed-in player and offers to log out', async () => {
     const auth = authState('player')
     renderAt('/admin/bookings', auth)
-    expect(screen.getByRole('heading', { name: 'Admins only' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Admins only' })).toBeInTheDocument()
     expect(screen.getByText(/player@example\.com, which isn't an admin account/)).toBeInTheDocument()
     expect(screen.queryByText('Bookings page')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Log out' }))
@@ -68,14 +79,55 @@ describe('AdminGuard', () => {
     expect(refreshProfile).toHaveBeenCalledOnce()
   })
 
-  it('refuses an admin of ANOTHER venue only (T13.4): "Admins only", not the page', () => {
+  it('refuses an admin of ANOTHER venue only (T13.4): "Admins only", not the page', async () => {
     renderAt('/admin/bookings', authState('admin', { venueIds: ['venue-b'], isAdmin: true }))
-    expect(screen.getByRole('heading', { name: 'Admins only' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Admins only' })).toBeInTheDocument()
     expect(screen.queryByText('Bookings page')).not.toBeInTheDocument()
   })
 
   it('lets a member of several venues in when this venue is one of them (T13.4)', () => {
     renderAt('/admin/bookings', authState('admin', { venueIds: ['venue-b', 'venue-a'] }))
     expect(screen.getByText('Bookings page')).toBeInTheDocument()
+  })
+
+  // T41.1
+  it('T41.1: a member never triggers the platform-admin read', async () => {
+    renderAt('/admin/bookings', authState('admin'))
+    expect(await screen.findByText('Bookings page')).toBeInTheDocument()
+    expect(platformRead).not.toHaveBeenCalled()
+  })
+
+  it('T41.1: a signed-in non-member shows the loader while the platform read is pending, not "Admins only" or the page', async () => {
+    platformRead.mockReturnValue(new Promise(() => {}))
+    renderAt('/admin/bookings', authState('player'))
+    expect(await screen.findByRole('status')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Admins only' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Bookings page')).not.toBeInTheDocument()
+    expect(platformRead).toHaveBeenCalledWith('player-id')
+  })
+
+  it('T41.1: a platform admin who is not a member of this venue sees the admin page', async () => {
+    platformRead.mockResolvedValue(true)
+    renderAt('/admin/bookings', authState('player'))
+    expect(await screen.findByText('Bookings page')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Admins only' })).not.toBeInTheDocument()
+  })
+
+  it('T41.1: a non-member, non-platform account still gets "Admins only" once the read settles', async () => {
+    platformRead.mockResolvedValue(false)
+    renderAt('/admin/bookings', authState('player'))
+    expect(await screen.findByRole('heading', { name: 'Admins only' })).toBeInTheDocument()
+    expect(screen.queryByText('Bookings page')).not.toBeInTheDocument()
+  })
+
+  it('T41.1: a failed platform read shows "Couldn\'t load your account" with a retry, never "Admins only"', async () => {
+    platformRead.mockRejectedValueOnce(new Error('network down'))
+    renderAt('/admin/bookings', authState('player'))
+    expect(await screen.findByRole('heading', { name: "Couldn't load your account" })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Admins only' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Bookings page')).not.toBeInTheDocument()
+    platformRead.mockResolvedValue(true)
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('Bookings page')).toBeInTheDocument()
   })
 })

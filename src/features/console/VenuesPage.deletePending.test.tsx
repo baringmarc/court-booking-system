@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
 }))
 vi.mock('./api', async (original) => ({
   ...(await original<typeof import('./api')>()),
+  fetchLeadEmailForVenue: async () => null, // T41.2: the owner form's email seed
   fetchIsPlatformAdmin: async () => true,
   fetchVenuesPage: mocks.venues,
   fetchShowcaseApprovals: async () => [],

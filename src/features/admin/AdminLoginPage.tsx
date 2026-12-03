@@ -4,14 +4,14 @@ import { PageLoader } from '../../components/PageLoader'
 import { PlotlineLogo } from '../../components/PlotlineLogo'
 import { signInWithPassword } from '../auth/api'
 import { useAuth } from '../auth/useAuth'
-import { useIsVenueAdmin } from '../auth/useIsVenueAdmin'
+import { useVenueAccess } from '../auth/useVenueAccess'
 import { useVenueSettings } from '../catalog/hooks'
 import { AccountLoadError, AdminsOnly } from './AdminGuard'
 
 /** Staff sign-in: email + password only. There is no admin sign-up; admins are promoted in the database (SPEC §2). */
 export function AdminLoginPage() {
   const { user, loading, profileError } = useAuth()
-  const isAdmin = useIsVenueAdmin()
+  const access = useVenueAccess()
   const location = useLocation()
   const from = (location.state as { from?: string } | null)?.from ?? '/admin'
   const venueName = useVenueSettings().data?.name ?? ''
@@ -36,8 +36,10 @@ export function AdminLoginPage() {
   }
 
   if (loading) return <PageLoader />
-  if (user && isAdmin) return <Navigate to={from} replace />
+  if (user && access.isAdmin) return <Navigate to={from} replace />
   if (user && profileError) return <AccountLoadError />
+  if (user && access.isPending) return <PageLoader />
+  if (user && access.error) return <AccountLoadError error={access.error} onRetry={access.refetch} />
   if (user) return <AdminsOnly />
 
   return (

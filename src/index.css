@@ -1068,6 +1068,7 @@ details[open]::details-content { block-size: auto; }
 .admin-topbar .auth-area { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; min-width: 0; }
 /* A real flex-basis: when the name and the auth-area can't share a line, the auth-area wraps below instead of squeezing the name to a few pixels. */
 .admin-venue-name { font-weight: 700; overflow-wrap: anywhere; min-width: 0; flex: 1 1 12rem; }
+.admin-support-badge { white-space: nowrap; flex: none; }
 .admin-alert-link { display: inline-flex; align-items: center; gap: 6px; }
 .admin-sidebar { display: none; }
 .admin-navigation { display: flex; flex-direction: column; gap: 24px; }

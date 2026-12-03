@@ -24,7 +24,7 @@ import {
 import { PlotlineLogo } from "../../components/PlotlineLogo";
 import { useMainFocus } from "../../components/useMainFocus";
 import { useAuth } from "../auth/useAuth";
-import { useIsVenueAdmin } from "../auth/useIsVenueAdmin";
+import { useVenueAccess } from "../auth/useVenueAccess";
 import { useVenueSettings } from "../catalog/hooks";
 import { mediaUrl } from "../catalog/media";
 import { useVenue } from "../venue/useVenue";
@@ -57,7 +57,7 @@ const GROUPS = [
 
 export function AdminLayout() {
   const { user } = useAuth();
-  const isAdmin = useIsVenueAdmin();
+  const { isAdmin, isSupport } = useVenueAccess();
   const { mainRef, skipToMain } = useMainFocus();
   const skipLink = (
     <a href="#main" className="skip-link" onClick={skipToMain}>
@@ -72,7 +72,7 @@ export function AdminLayout() {
   // The alert owner exists only for a signed-in member of this venue, and survives page/drawer changes.
   if (isAdmin && user)
     return (
-      <AdminWorkspace key={user.id} skipLink={skipLink}>
+      <AdminWorkspace key={user.id} skipLink={skipLink} support={isSupport}>
         {content}
       </AdminWorkspace>
     );
@@ -174,9 +174,12 @@ function AccountActions() {
 function AdminWorkspace({
   children,
   skipLink,
+  support,
 }: {
   children: ReactNode;
   skipLink: ReactNode;
+  /** A platform admin who isn't a member of this venue (T41.1). */
+  support: boolean;
 }) {
   const { navCount } = useBookingAlerts();
   const { data: settings, isError: settingsFailed } = useVenueSettings();
@@ -335,6 +338,7 @@ function AdminWorkspace({
         <span className="admin-venue-name">
           {settings?.name || "Venue admin"}
         </span>
+        {support && <span className="badge admin-support-badge">Plotline support</span>}
         <div className="auth-area">
           <VenueSwitcher />
           <Link

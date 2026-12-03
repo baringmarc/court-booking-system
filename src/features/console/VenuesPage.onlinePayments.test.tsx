@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
 }))
 vi.mock('./api', async (original) => ({
   ...(await original<typeof import('./api')>()),
+  fetchLeadEmailForVenue: async () => null, // T41.2: the owner form's email seed
   fetchOnlinePayments: mocks.rows, setOnlinePayments: mocks.save,
   // T18.4: the panel also reads the walk-ins switch.
   fetchWalkIns: async () => [{ venue_id: 'v1', walk_ins_enabled: false }],

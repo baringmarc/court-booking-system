@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
 }))
 vi.mock('./api', async (original) => ({
   ...(await original<typeof import('./api')>()),
+  fetchLeadEmailForVenue: async () => null, // T41.2: the owner form's email seed
   fetchIsPlatformAdmin: mocks.admin, fetchVenuesPage: mocks.venues, suspendVenue: mocks.suspend,
   reactivateVenue: mocks.reactivate, fetchShowcaseApprovals: mocks.approvals,
   // T18.2, T18.4: the panel also reads the online payments and walk-ins switches.
@@ -118,7 +119,7 @@ describe('Venues rows and detail panel', () => {
     const second = screen.getByText('E2E Bravo').closest('li')!
     expect(within(second).getByText(/draft/i)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Suspend/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Resend invite' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Send invite' })).not.toBeInTheDocument()
     await userEvent.click(detailsFor('E2E Alpha Courts'))
     const panel = await panelFor('E2E Alpha Courts')
     expect(params().get('open')).toBe('v1')
@@ -144,7 +145,7 @@ describe('Venues rows and detail panel', () => {
       expect(within(panel).queryByRole('button', { name: /^Suspend/ }) !== null).toBe(suspend)
       expect(within(panel).queryByRole('button', { name: /^Reactivate/ }) !== null).toBe(reactivate)
       // Every venue also has "Resend invite" (T14.5d).
-      expect(within(panel).getByRole('button', { name: 'Resend invite' })).toBeInTheDocument()
+      expect(within(panel).getByRole('button', { name: 'Send invite' })).toBeInTheDocument()
       await userEvent.click(within(panel).getByRole('button', { name: /close/i }))
     }
   })

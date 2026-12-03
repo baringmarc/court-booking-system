@@ -4,17 +4,18 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { authState } from '../../test/authState'
-import { signInWithPassword } from '../auth/api'
+import { fetchIsPlatformAdmin, signInWithPassword } from '../auth/api'
 import { AuthContext, type AuthState } from '../auth/AuthContext'
 import { VenueContext } from '../venue/VenueContext'
 import { AdminLoginPage } from './AdminLoginPage'
 
-vi.mock('../auth/api', () => ({ signInWithPassword: vi.fn() }))
+vi.mock('../auth/api', () => ({ signInWithPassword: vi.fn(), fetchIsPlatformAdmin: vi.fn() }))
 vi.mock('../catalog/api', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   fetchVenueSettings: vi.fn().mockResolvedValue({ name: 'Rally Point' }),
 }))
 const signIn = vi.mocked(signInWithPassword)
+const platformRead = vi.mocked(fetchIsPlatformAdmin)
 
 function renderLogin(auth: AuthState, from?: string) {
   render(
@@ -41,6 +42,8 @@ async function submit(email: string, password: string) {
 describe('AdminLoginPage', () => {
   beforeEach(() => {
     signIn.mockReset()
+    platformRead.mockReset()
+    platformRead.mockResolvedValue(false)
   })
 
   it('offers email + password only: no Google and no sign-up', () => {
@@ -82,9 +85,9 @@ describe('AdminLoginPage', () => {
     expect(screen.getByText('Dashboard')).toBeInTheDocument()
   })
 
-  it('refuses a signed-in non-admin', () => {
+  it('refuses a signed-in non-admin', async () => {
     renderLogin(authState('player'))
-    expect(screen.getByRole('heading', { name: 'Admins only' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Admins only' })).toBeInTheDocument()
     expect(screen.queryByLabelText('Email')).not.toBeInTheDocument()
   })
 
@@ -95,9 +98,35 @@ describe('AdminLoginPage', () => {
     expect(screen.queryByRole('heading', { name: 'Admins only' })).not.toBeInTheDocument()
   })
 
-  it('refuses a signed-in admin of another venue only (T13.4)', () => {
+  it('refuses a signed-in admin of another venue only (T13.4)', async () => {
     renderLogin(authState('admin', { venueIds: ['venue-b'] }))
-    expect(screen.getByRole('heading', { name: 'Admins only' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Admins only' })).toBeInTheDocument()
     expect(screen.queryByText('Dashboard')).not.toBeInTheDocument()
+  })
+
+  it('T41.1: sends a signed-in platform admin who is not a member to the page they asked for', async () => {
+    platformRead.mockResolvedValue(true)
+    renderLogin(authState('player'), '/admin/bookings')
+    expect(await screen.findByText('Bookings page')).toBeInTheDocument()
+  })
+
+  it('T41.1: a platform admin non-member lands on the dashboard by default', async () => {
+    platformRead.mockResolvedValue(true)
+    renderLogin(authState('player'))
+    expect(await screen.findByText('Dashboard')).toBeInTheDocument()
+  })
+
+  it('T41.1: shows the loader, not "Admins only", while the platform read is pending', async () => {
+    platformRead.mockReturnValue(new Promise(() => {}))
+    renderLogin(authState('player'))
+    expect(await screen.findByRole('status')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Admins only' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Dashboard')).not.toBeInTheDocument()
+  })
+
+  it('T41.1: a member never triggers the platform read', () => {
+    renderLogin(authState('admin'))
+    expect(screen.getByText('Dashboard')).toBeInTheDocument()
+    expect(platformRead).not.toHaveBeenCalled()
   })
 })
