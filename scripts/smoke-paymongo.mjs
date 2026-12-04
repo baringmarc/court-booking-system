@@ -64,6 +64,28 @@ async function storedCheckout(bookingId) {
   return data
 }
 
+// Everything this run creates is tagged by the smoke guest email or the smoke player's user, and removed at the end
+// (also when a step throws): a leftover owed refund on Claudex Courts changes get_earnings' venue-wide refunds_due.
+const SMOKE_EMAIL = 'smoke-paymongo@example.com'
+let playerId = null
+async function cleanup() {
+  const must = (res) => { if (res.error) throw res.error; return res.data }
+  let ids = must(await service.from('bookings').select('id, booking_group_id').eq('guest_email', SMOKE_EMAIL))
+  if (playerId) ids = ids.concat(must(await service.from('bookings').select('id, booking_group_id').eq('user_id', playerId)))
+  const bookingIds = ids.map((b) => b.id)
+  const groupIds = [...new Set(ids.map((b) => b.booking_group_id).filter(Boolean))]
+  // Deleting a booking cascades to its payments, refunds, outbox rows and checkouts; group checkouts and the groups
+  // themselves reference booking_groups without a cascade, so they go in this order.
+  if (groupIds.length) must(await service.from('paymongo_checkouts').delete().in('booking_group_id', groupIds))
+  if (bookingIds.length) must(await service.from('bookings').delete().in('id', bookingIds))
+  if (groupIds.length) must(await service.from('booking_groups').delete().in('id', groupIds))
+  if (playerId) await service.auth.admin.deleteUser(playerId)
+  const left = bookingIds.length ? must(await service.from('bookings').select('id').in('id', bookingIds)) : []
+  const leftRefunds = bookingIds.length ? must(await service.from('refunds').select('id').in('booking_id', bookingIds)) : []
+  check('cleanup removed the smoke bookings and their refunds', left.length === 0 && leftRefunds.length === 0, `${left.length} booking(s), ${leftRefunds.length} refund(s) left`)
+}
+
+try {
 // Guest
 const guest = client()
 const g = await freeSlot(guest, 6, 14)
@@ -92,6 +114,7 @@ check('guest: a second call reuses the same session', r.status === 200 && r.body
 
 // Player (session only, no token)
 const player = await signedInUser(`smoke-paymongo-${Date.now()}@example.com`)
+playerId = (await player.auth.getUser()).data.user.id
 const p = await freeSlot(player, 6, 16)
 const { data: pb, error: pe } = await player.rpc('create_booking', { p_court_id: p.court_id, p_start: p.slot_start, p_slots: 1, p_guest_phone: '0917 000 4444' })
 if (pe) throw pe
@@ -282,5 +305,11 @@ check('group: one approved PayMongo payment per court, adding up to the total',
 const { data: groupEmails } = await service.from('email_outbox').select('booking_id, kind').in('booking_id', [lead.id, other.id]).eq('kind', 'payment_confirmed')
 check('group: one confirmation email, on the lead', groupEmails?.length === 1 && groupEmails[0].booking_id === lead.id, JSON.stringify(groupEmails))
 
-console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed')
-process.exit(failures ? 1 : 0)
+} catch (e) {
+  failures++
+  console.error('FAIL  a step threw:', e)
+} finally {
+  try { await cleanup() } catch (e) { failures++; console.error('FAIL  cleanup threw:', e) }
+  console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed')
+  process.exit(failures ? 1 : 0)
+}

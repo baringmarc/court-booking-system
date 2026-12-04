@@ -11,25 +11,26 @@ function errorText(error: { message: string; hint?: string }) {
   return error.message
 }
 
-/** Creates a draft venue from a lead, invites the owner and marks the lead won (T14.6). */
+/** Creates a draft venue from a lead and marks the lead won (T14.6; no owner invite since T41.2). */
 export function CreateVenueForm({ lead, onClose }: { lead: Lead; onClose: () => void }) {
   const create = useCreateVenueFromLead()
   const [name, setName] = useState(lead.venue_name)
   const [slug, setSlug] = useState(suggestSlug(lead.venue_name))
   const [timezone, setTimezone] = useState('Asia/Manila')
-  const [email, setEmail] = useState(lead.email)
 
   function onSubmit(e: FormEvent) {
     e.preventDefault()
-    create.mutate({ lead, slug: slug.trim(), name: name.trim(), timezone: timezone.trim(), email: email.trim() })
+    create.mutate({ lead, slug: slug.trim(), name: name.trim(), timezone: timezone.trim() })
   }
 
   if (create.isSuccess) {
+    const host = `${create.variables.slug}.${ROOT_DOMAIN}`
     return (
       <div className="stack">
-        <p role="status">{name} is created as a draft at {slug}.plotline.fit and {email} is invited as its owner.</p>
+        <p role="status">{create.variables.name} is created as a draft at {host} and is ready to set up.</p>
         <div className="form-actions">
-          <button type="button" className="btn" onClick={onClose}>Close</button>
+          <a className="btn" href={`https://${host}/admin`}>Open admin</a>
+          <button type="button" className="btn btn-ghost" onClick={onClose}>Close</button>
         </div>
       </div>
     )
@@ -51,13 +52,9 @@ export function CreateVenueForm({ lead, onClose }: { lead: Lead; onClose: () => 
         <label htmlFor={`cv-tz-${lead.id}`}>Timezone</label>
         <input id={`cv-tz-${lead.id}`} value={timezone} onChange={(e) => setTimezone(e.target.value)} required />
       </div>
-      <div className="field">
-        <label htmlFor={`cv-email-${lead.id}`}>Owner email</label>
-        <input id={`cv-email-${lead.id}`} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-      </div>
       {error && <p className="form-error" role="alert">{errorText(error)}</p>}
       <div className="form-actions">
-        <button type="submit" className="btn" disabled={create.isPending}>Create venue and invite owner</button>
+        <button type="submit" className="btn" disabled={create.isPending}>Create venue</button>
         <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
       </div>
     </form>

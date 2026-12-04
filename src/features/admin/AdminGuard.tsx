@@ -4,7 +4,7 @@ import { ErrorMessage } from '../../components/ErrorMessage'
 import { PageLoader } from '../../components/PageLoader'
 import { useAuth } from '../auth/useAuth'
 import { needsPassword } from '../auth/needsPassword'
-import { useIsVenueAdmin } from '../auth/useIsVenueAdmin'
+import { useVenueAccess } from '../auth/useVenueAccess'
 import { SetPasswordPrompt } from './SetPasswordPrompt'
 
 /** Shown to a signed-in account that isn't an admin. Admin access itself is enforced by RLS (`private.is_venue_admin`). */
@@ -24,8 +24,11 @@ export function AdminsOnly() {
   )
 }
 
-/** The account (profile and venue memberships) couldn't be loaded: don't claim it isn't an admin, offer a retry. */
-export function AccountLoadError() {
+/**
+ * The account (profile and venue memberships, or the platform-admin read) couldn't be loaded: don't claim it isn't an
+ * admin, offer a retry. With no props it retries the profile; the platform-admin read passes its own error and refetch.
+ */
+export function AccountLoadError({ error, onRetry }: { error?: Error | null; onRetry?: () => void } = {}) {
   const { profileError, refreshProfile, signOut } = useAuth()
   const [retrying, setRetrying] = useState(false)
   async function retry() {
@@ -40,7 +43,7 @@ export function AccountLoadError() {
   return (
     <section className="page narrow">
       <h1>Couldn't load your account</h1>
-      <ErrorMessage error={profileError} onRetry={retry} />
+      <ErrorMessage error={onRetry ? error : profileError} onRetry={onRetry ?? retry} />
       <div className="form-actions">
         <button type="button" className="btn btn-ghost" onClick={signOut}>Log out</button>
       </div>
@@ -51,7 +54,7 @@ export function AccountLoadError() {
 /** Layout route for every admin page except /admin/login. */
 export function AdminGuard() {
   const { user, loading, profileError } = useAuth()
-  const isAdmin = useIsVenueAdmin()
+  const access = useVenueAccess()
   const location = useLocation()
   const [passwordHandled, setPasswordHandled] = useState(false)
 
@@ -60,7 +63,9 @@ export function AdminGuard() {
     return <Navigate to="/admin/login" replace state={{ from: location.pathname + location.search }} />
   }
   if (profileError) return <AccountLoadError />
-  if (!isAdmin) return <AdminsOnly />
+  if (access.isPending) return <PageLoader />
+  if (access.error) return <AccountLoadError error={access.error} onRetry={access.refetch} />
+  if (!access.isAdmin) return <AdminsOnly />
   if (!passwordHandled && needsPassword(user)) return <SetPasswordPrompt onDone={() => setPasswordHandled(true)} />
   return <Outlet />
 }

@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
 }))
 vi.mock('./api', async (original) => ({
   ...(await original<typeof import('./api')>()),
+  fetchLeadEmailForVenue: async () => null, // T41.2: the owner form's email seed
   fetchShowcaseApprovals: mocks.approvals,
   // T18.2, T18.4: the panel also reads the online payments and walk-ins switches.
   fetchOnlinePayments: async () => [{ venue_id: 'v1', online_payments_enabled: false }],
@@ -63,7 +64,7 @@ describe('T17.8 console showcase controls in the venue panel', () => {
     expect(await within(second).findByText('Showcase: Approved')).toBeInTheDocument()
     expect(within(second).getByRole('button', { name: 'Remove from showcase' })).toBeInTheDocument()
     expect(within(second).getByRole('button', { name: 'Reactivate' })).toBeInTheDocument()
-    expect(within(second).getByRole('button', { name: 'Resend invite' })).toBeInTheDocument()
+    expect(within(second).getByRole('button', { name: 'Send invite' })).toBeInTheDocument()
   })
 
   it('shows Not approved and Approve showcase for an unapproved active venue', async () => {
@@ -126,7 +127,7 @@ describe('T17.8 console showcase controls in the venue panel', () => {
     mount()
     await userEvent.click(await screen.findByRole('button', { name: 'Retry showcase' }))
     expect(await screen.findByRole('button', { name: 'Approve showcase' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'Resend invite' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Send invite' })).toBeEnabled()
     expect(mocks.approvals).toHaveBeenCalledTimes(2)
   })
 

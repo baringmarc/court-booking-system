@@ -55,7 +55,7 @@ test('a platform admin re-sends the invite and the owner signs in with the new l
     await page.getByRole('button', { name: 'Sign in' }).click()
     // The venue's detail panel (T17.19) stays open from the URL after signing in.
     const card = page.getByRole('dialog', { name: new RegExp(venue.name) }).or(page.getByRole('region', { name: new RegExp(venue.name) }))
-    await card.getByRole('button', { name: 'Resend invite' }).click()
+    await card.getByRole('button', { name: 'Send invite', exact: true }).click()
     await card.getByLabel('Owner email').fill(email)
     await card.getByRole('button', { name: 'Send invite' }).click()
     await expect(card.getByRole('status')).toContainText('fresh access link is on its way')

@@ -327,7 +327,7 @@ Expand-then-contract migrations, as the M9 contract migration did.
 - [ ] Sentry free tier, for both sites and the Edge Functions.
 - [ ] Uptime check on `claudex-courts.plotline.fit` and the Supabase API.
 - [ ] Supabase Pro when the first venue pays.
-- [ ] A runbook: onboarding a venue (manual and PayMongo, including the test payment), monthly invoicing and reconciliation, suspending a venue, restoring a backup, a leaked or broken PayMongo key.
+- [ ] A runbook: onboarding a venue (manual and PayMongo, including the test payment; the assisted manual flow is written up in [`docs/ops/ONBOARDING.md`](ops/ONBOARDING.md), M41), monthly invoicing and reconciliation, suspending a venue, restoring a backup, a leaked or broken PayMongo key.
 
 ## 8. Later, only when needed
 

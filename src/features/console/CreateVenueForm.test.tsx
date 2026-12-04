@@ -1,4 +1,4 @@
-// T14.6: create a venue from a lead: seeding, success and failure paths.
+// T14.6 reworked for T41.2 (no owner email, no invite): create a venue from a lead: seeding, success and failure paths.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -30,7 +30,7 @@ function renderForm(l: Lead = lead()) {
   render(<QueryClientProvider client={client}><CreateVenueForm lead={l} onClose={onClose} /></QueryClientProvider>)
 }
 
-const submit = () => userEvent.click(screen.getByRole('button', { name: 'Create venue and invite owner' }))
+const submit = () => userEvent.click(screen.getByRole('button', { name: 'Create venue' }))
 
 beforeEach(() => {
   for (const f of [createVenue, inviteVenueOwner, updateLead]) vi.mocked(f).mockReset()
@@ -41,12 +41,13 @@ beforeEach(() => {
 })
 
 describe('CreateVenueForm seeding', () => {
-  it('seeds name, subdomain, timezone and owner email from the lead', () => {
+  it('seeds name, subdomain and timezone from the lead, with no owner email field', () => {
     renderForm()
     expect(screen.getByLabelText('Venue name')).toHaveValue('Smash Pickleball Club')
     expect(screen.getByLabelText('Subdomain')).toHaveValue('smash-pickleball-club')
     expect(screen.getByLabelText('Timezone')).toHaveValue('Asia/Manila')
-    expect(screen.getByLabelText('Owner email')).toHaveValue('ana@example.com')
+    expect(screen.queryByLabelText('Owner email')).toBeNull()
+    expect(screen.queryByRole('textbox', { name: /email/i })).toBeNull()
     expect(screen.getByText(/smash-pickleball-club\.plotline\.fit/)).toBeInTheDocument()
   })
 
@@ -60,15 +61,33 @@ describe('CreateVenueForm seeding', () => {
 })
 
 describe('CreateVenueForm success', () => {
-  it('creates the venue, invites the owner, marks the lead won and says so', async () => {
+  it('creates the venue, marks the lead won, sends no invite and says the venue is ready to set up', async () => {
     renderForm()
     await submit()
     const status = await screen.findByRole('status')
-    expect(status).toHaveTextContent(/invited/i)
+    expect(status).not.toHaveTextContent(/invit/i)
     expect(status).toHaveTextContent('smash-pickleball-club.plotline.fit')
+    expect(status).toHaveTextContent('Smash Pickleball Club')
     expect(createVenue).toHaveBeenCalledWith({ slug: 'smash-pickleball-club', name: 'Smash Pickleball Club', timezone: 'Asia/Manila' })
-    expect(inviteVenueOwner).toHaveBeenCalledWith({ venueId: 'v-1', email: 'ana@example.com' })
+    expect(inviteVenueOwner).not.toHaveBeenCalled()
     expect(updateLead).toHaveBeenCalledWith('l1', { status: 'won' })
+  })
+
+  it('links to the new venue\'s admin after creating it', async () => {
+    renderForm()
+    await submit()
+    await screen.findByRole('status')
+    expect(screen.getByRole('link', { name: 'Open admin' })).toHaveAttribute('href', 'https://smash-pickleball-club.plotline.fit/admin')
+  })
+
+  it('links to the edited subdomain, not the suggested one', async () => {
+    renderForm()
+    const sub = screen.getByLabelText('Subdomain')
+    await userEvent.clear(sub)
+    await userEvent.type(sub, 'smash')
+    await submit()
+    await screen.findByRole('status')
+    expect(screen.getByRole('link', { name: 'Open admin' })).toHaveAttribute('href', 'https://smash.plotline.fit/admin')
   })
 
   it('uses the edited values when creating', async () => {
@@ -76,13 +95,10 @@ describe('CreateVenueForm success', () => {
     const sub = screen.getByLabelText('Subdomain')
     await userEvent.clear(sub)
     await userEvent.type(sub, 'smash')
-    const email = screen.getByLabelText('Owner email')
-    await userEvent.clear(email)
-    await userEvent.type(email, 'owner@example.com')
     await submit()
     await screen.findByRole('status')
     expect(createVenue).toHaveBeenCalledWith(expect.objectContaining({ slug: 'smash' }))
-    expect(inviteVenueOwner).toHaveBeenCalledWith({ venueId: 'v-1', email: 'owner@example.com' })
+    expect(inviteVenueOwner).not.toHaveBeenCalled()
   })
 
   it('the Close button calls onClose', async () => {
@@ -97,12 +113,12 @@ describe('CreateVenueForm success', () => {
     vi.mocked(createVenue).mockReturnValue(new Promise(() => {}))
     renderForm()
     await submit()
-    expect(await screen.findByRole('button', { name: /Create venue and invite owner/ })).toBeDisabled()
+    expect(await screen.findByRole('button', { name: 'Create venue' })).toBeDisabled()
   })
 })
 
 describe('CreateVenueForm failures', () => {
-  it('slug_taken says the subdomain is taken, keeps typed values, does not invite or mark won', async () => {
+  it('slug_taken says the subdomain is taken, keeps typed values, does not mark the lead won', async () => {
     vi.mocked(createVenue).mockRejectedValue(new ApiError('slug taken', 'P0001', 'slug_taken'))
     renderForm()
     const sub = screen.getByLabelText('Subdomain')
@@ -128,20 +144,5 @@ describe('CreateVenueForm failures', () => {
     await submit()
     expect(await screen.findByRole('alert')).toHaveTextContent('Platform admins only.')
     expect(screen.getByLabelText('Venue name')).toHaveValue('Smash Pickleball Club')
-  })
-
-  it('a failed invite does not mark the lead won, and a retry reuses the created venue', async () => {
-    vi.mocked(inviteVenueOwner).mockRejectedValueOnce(new ApiError('Email failed.')).mockResolvedValue({ invited: true })
-    renderForm()
-    await submit()
-    expect(await screen.findByRole('alert')).toHaveTextContent('Email failed.')
-    expect(createVenue).toHaveBeenCalledTimes(1)
-    expect(updateLead).not.toHaveBeenCalled()
-    await submit()
-    expect(await screen.findByRole('status')).toHaveTextContent(/invited/i)
-    expect(createVenue).toHaveBeenCalledTimes(1)
-    expect(inviteVenueOwner).toHaveBeenCalledTimes(2)
-    expect(inviteVenueOwner).toHaveBeenLastCalledWith({ venueId: 'v-1', email: 'ana@example.com' })
-    expect(updateLead).toHaveBeenCalledWith('l1', { status: 'won' })
   })
 })

@@ -1,9 +1,6 @@
-import { useVenue } from '../venue/useVenue'
-import { useAuth } from './useAuth'
+import { useVenueAccess } from './useVenueAccess'
 
-/** Staff or owner of the page's venue. A member of another venue only is not an admin here. RLS is the real check. */
+/** Staff or owner of the page's venue, or a Plotline platform admin (T41.1). A member of another venue only is not an admin here. RLS is the real check. */
 export function useIsVenueAdmin(): boolean {
-  const { venueIds } = useAuth()
-  const venue = useVenue()
-  return venueIds.includes(venue.id)
+  return useVenueAccess().isAdmin
 }

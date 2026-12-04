@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
 }))
 vi.mock('./api', async (original) => ({
   ...(await original<typeof import('./api')>()),
+  fetchLeadEmailForVenue: async () => null, // T41.2: the owner form's email seed
   fetchIsPlatformAdmin: mocks.admin, fetchVenuesPage: mocks.venues, fetchVenueDeletionPreview: mocks.preview,
   deleteUnusedVenue: mocks.remove, retryVenueFileCleanup: mocks.retry, fetchShowcaseApprovals: mocks.approvals,
   // T18.2, T18.4: the panel also reads the online payments and walk-ins switches.

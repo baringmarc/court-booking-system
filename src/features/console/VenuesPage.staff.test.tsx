@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
 }))
 vi.mock('./api', async (original) => ({
   ...(await original<typeof import('./api')>()),
+  fetchLeadEmailForVenue: async () => null, // T41.2: the owner form's email seed
   fetchIsPlatformAdmin: mocks.admin, fetchVenuesPage: mocks.venues, inviteVenueStaff: mocks.staff,
   resendOwnerInvite: mocks.resend, fetchShowcaseApprovals: mocks.approvals,
   fetchOnlinePayments: async () => [{ venue_id: 'v1', online_payments_enabled: false }],
@@ -108,7 +109,7 @@ describe('Venue detail invite staff (T24.2)', () => {
 
   it('keeps the owner form independent of the staff form', async () => {
     const panel = await openForm()
-    await userEvent.click(within(panel).getByRole('button', { name: 'Resend invite' }))
+    await userEvent.click(within(panel).getByRole('button', { name: 'Send invite' }))
     expect(within(panel).getByLabelText('Owner email')).toBeInTheDocument()
     expect(within(panel).getByLabelText('Staff email')).toBeInTheDocument()
     expect(within(panel).getByRole('button', { name: 'Send invite' })).toBeInTheDocument()

@@ -6,11 +6,8 @@ import type { PaymentAccountInput, QrChange } from '../admin/api'
 import { clearStoredMedia, replaceStoredMedia } from '../admin/mediaReplace'
 import { qrStorageMessage } from '../admin/qrImage'
 
-/** Whether the user is a platform admin (RLS lets them read only their own `platform_admins` row). */
-export async function fetchIsPlatformAdmin(userId: string): Promise<boolean> {
-  const row = unwrap(await supabase.from('platform_admins').select('user_id').eq('user_id', userId).maybeSingle())
-  return row !== null
-}
+// Shared with the venue admin pages (T41.1), so it lives in auth and stays out of the console chunk's way.
+export { fetchIsPlatformAdmin } from '../auth/api'
 
 export type Lead = Tables<'leads'>
 export type LeadStatus = 'new' | 'talking' | 'won' | 'lost'
@@ -25,6 +22,16 @@ export async function fetchLeads(status: LeadStatus | 'all'): Promise<Lead[]> {
 /** Platform admins may change only `status` and `notes` (column grant). */
 export async function updateLead(id: string, patch: { status?: LeadStatus; notes?: string | null }): Promise<void> {
   unwrap(await supabase.from('leads').update(patch).eq('id', id))
+}
+
+/**
+ * The email of the won lead a venue was created from (T41.2), to seed the owner invite. There is no venue-to-lead
+ * column, so it matches by venue name, and gives an email only when exactly one address matches.
+ */
+export async function fetchLeadEmailForVenue(venueName: string): Promise<string | null> {
+  const rows = unwrap(await supabase.from('leads').select('email').eq('status', 'won').eq('venue_name', venueName))
+  const emails = [...new Set(rows.map((r) => r.email))]
+  return emails.length === 1 ? emails[0] : null
 }
 
 /** Creates a draft venue (platform admins only) and returns its id. Errors carry the RPC's hint, e.g. `slug_taken`. */
