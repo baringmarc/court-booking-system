@@ -65,9 +65,9 @@ describe('DashboardPage today-first order and links (T27.7, T40.4)', () => {
     h.walkIns = false
   })
 
-  it('shows the four headline cards, then the courts timeline on Today (no separate schedule list, T40.2) (Earnings moved to Insights, T40.1)', async () => {
+  it('shows the four headline cards, then Courts now and the courts timeline on Today (no separate schedule list, T40.2) (Earnings moved to Insights, T40.1)', async () => {
     await renderDashboard()
-    expect(headings()).toEqual([...HEADLINE, "Today's courts"])
+    expect(headings()).toEqual([...HEADLINE, 'Courts now', "Today's courts"])
   })
 
   it("puts \"+ Walk-in\" in the page head, the flow above the tabs, and Needs attention, the headline cards and Today's courts inside the Today panel when walk-ins are on", async () => {

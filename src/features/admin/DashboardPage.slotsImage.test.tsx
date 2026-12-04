@@ -65,9 +65,9 @@ describe('DashboardPage post open slots (T31.1b)', () => {
     h.dialogProps = []
   })
 
-  it("the Post open slots button is in the Today's courts card header", async () => {
+  it("the Post open slots button is in the Courts now card header (T42.2)", async () => {
     await renderDashboard()
-    const card = screen.getByRole('heading', { name: "Today's courts" }).closest('section')!
+    const card = screen.getByRole('heading', { name: 'Courts now' }).closest('section')!
     expect(within(card).getByRole('button', { name: 'Post open slots' })).toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'Slots image' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Download image' })).not.toBeInTheDocument()

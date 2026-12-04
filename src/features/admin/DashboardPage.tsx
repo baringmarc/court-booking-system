@@ -181,13 +181,16 @@ function DashboardDay({ settings, courts, now, today, view, onView }: DayProps) 
           <HeadlineNumbers today={today} now={now} timeZone={tz} currency={currency}
             todays={schedulePending || scheduleError ? null : todays} todaysError={scheduleError} onRetry={retrySchedule} />
 
+          {/* T40.3, T42.2: Courts now, its own card above the timeline once the grid has loaded. T31.1b: Post open slots
+              (the day's open slots as a picture and caption for Facebook) sits in its heading. */}
+          {gridReady && availability.data && (
+            <CourtCards courts={courts} slots={availability.data} bookings={todays} now={now} timeZone={tz} sessionTitle={sessionTitle}
+              onPostOpenSlots={() => setPosting(true)} />
+          )}
+
           <section className="card stack" aria-labelledby="day-view-heading">
             <div className="page-head">
               <h2 id="day-view-heading">Today's courts</h2>
-              {/* T31.1b: the day's open slots as a picture and caption for Facebook, once the grid it mirrors has loaded. */}
-              {gridReady && (
-                <button type="button" className="btn btn-small" onClick={() => setPosting(true)}>Post open slots</button>
-              )}
             </div>
             {courts.length === 0 ? (
               <div>
@@ -202,8 +205,6 @@ function DashboardDay({ settings, courts, now, today, view, onView }: DayProps) 
               <ErrorMessage error={scheduleError} onRetry={retrySchedule} />
             ) : (
               <>
-                {/* T40.3: a live card per court above the timeline. */}
-                <CourtCards courts={courts} slots={availability.data} bookings={todays} now={now} timeZone={tz} sessionTitle={sessionTitle} />
                 {/* T40.2: the timeline carries the day's bookings (the separate Today's schedule list is gone). */}
                 <DayView date={today} courts={courts} slots={availability.data} bookings={todays} timeZone={tz} now={now} sessionTitle={sessionTitle} />
                 {todays.length === 0 && <p className="muted">No bookings today. {todayHoursLabel(staffHours.data ?? [], tz, today)}</p>}

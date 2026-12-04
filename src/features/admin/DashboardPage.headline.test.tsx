@@ -46,11 +46,11 @@ describe('DashboardPage headline numbers (T40.4)', () => {
     for (const name of OLD_CARDS) expect(screen.queryByRole('heading', { name })).not.toBeInTheDocument()
   })
 
-  it('shows the headline cards above Today\'s courts', async () => {
+  it('shows the headline cards, then Courts now, then Today\'s courts', async () => {
     await renderDashboard()
     await screen.findByRole('heading', { name: 'Bookings today' })
     const names = screen.getAllByRole('heading', { level: 2 }).map((el) => el.textContent)
-    expect(names).toEqual([...NEW_CARDS, "Today's courts"])
+    expect(names).toEqual([...NEW_CARDS, 'Courts now', "Today's courts"])
   })
 
   it('while the schedule loads, the page shows the four new card titles as placeholders', async () => {

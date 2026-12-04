@@ -62,6 +62,7 @@ async function renderDashboard() {
   await screen.findByRole('heading', { name: 'Bookings today' })
 }
 const section = () => within(document.querySelector('section[aria-labelledby="day-view-heading"]') as HTMLElement)
+const courtsNow = () => within(screen.getByRole('heading', { level: 2, name: 'Courts now' }).closest('section') as HTMLElement)
 
 describe('DashboardPage live cards (T40.3)', () => {
   beforeEach(() => {
@@ -76,16 +77,21 @@ describe('DashboardPage live cards (T40.3)', () => {
     h.refundRows = []
   })
 
-  it('shows the summary and a card per court in the Court status region, above the day view', async () => {
+  it('shows the summary, a card for the court in use and a chip for the court free all day in Courts now, above Today\'s courts (T42.2)', async () => {
     await renderDashboard()
-    const s = section()
+    const s = courtsNow()
     const region = await s.findByRole('region', { name: 'Court status' })
-    expect(within(region).getAllByRole('heading', { level: 3 }).map((x) => x.textContent)).toEqual(['Court A', 'Court B'])
+    expect(within(region).getAllByRole('heading', { level: 3 }).map((x) => x.textContent)).toEqual(['Court A'])
     expect(within(region).getByText('In use')).toBeInTheDocument()
     expect(within(region).getByText('Current Guest')).toBeInTheDocument()
-    expect(within(region).getByText('Free now')).toBeInTheDocument()
+    expect(within(region).getByText('10–11 AM · 30 min left · free at 11 AM')).toBeInTheDocument()
+    expect(s.getByLabelText('Court B, free for the rest of the day')).toBeInTheDocument()
     expect(s.getByText((_, el) => el?.tagName === 'P' && el.textContent?.replace(/\s+/g, ' ').trim() === '1 in use · 1 free · next free: Court A at 11 AM')).toBeInTheDocument()
-    expect(region.compareDocumentPosition(s.getByText('day view')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(s.getByRole('button', { name: 'Post open slots' })).toBeInTheDocument()
+    expect(section().queryByRole('region', { name: 'Court status' })).not.toBeInTheDocument()
+    const courtsHeading = screen.getByRole('heading', { level: 2, name: 'Courts now' })
+    expect(courtsHeading.compareDocumentPosition(screen.getByRole('heading', { level: 2, name: "Today's courts" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 2, name: 'Bookings today' }).compareDocumentPosition(courtsHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it("shows Needs attention as the first block of the Today panel, before Today's courts, with the All clear line when nothing is due", async () => {
@@ -127,7 +133,7 @@ describe('DashboardPage live cards (T40.3)', () => {
       { court_id: 'c2', slot_start: at(10), slot_end: at(12), price: 1, status: 'blackout', booker_first_name: null, open_play_session_id: null, block_key: 'b1' },
     ]
     await renderDashboard()
-    const region = await section().findByRole('region', { name: 'Court status' })
+    const region = await courtsNow().findByRole('region', { name: 'Court status' })
     expect(within(region).getByText('Friday Doubles')).toBeInTheDocument()
     expect(within(region).getByText('Closed')).toBeInTheDocument()
   })

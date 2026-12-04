@@ -578,9 +578,14 @@ a.tl-block:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px
 /* T40.3: live court cards above the timeline (a row that scrolls sideways with snap points on a phone) and Needs
    attention beside the timeline on a laptop, above it on a phone. Each state is named in words on its badge. */
 .court-cards-summary { margin: 0; font-weight: 600; }
-.court-cards { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(200px, 1fr); gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 4px; }
+/* T42.2: Courts now. The cards wrap into a grid (every busy court shows at 1280px) and the courts free all day are
+   one line of chips. In use is the strong fill: the accent on the card surface, the pair already used for accent
+   text on cards, so it holds 4.5:1 in every theme and mode; Free is the quiet outline. No coloured left border. */
+.courts-now-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; min-width: 0; }
+.courts-now-title h2 { margin: 0; }
+.court-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 10px; }
 .court-cards:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.court-card { scroll-snap-align: start; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--border); border-left-width: 4px; border-radius: var(--radius); background: var(--surface); min-width: 0; }
+.court-card { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); min-width: 0; }
 .court-card p { margin: 0; }
 .court-card-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 4px 8px; }
 /* A long court name wraps beside the badge, which keeps its size on one line; on a card too narrow for both (phones),
@@ -589,16 +594,17 @@ a.tl-block:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px
 .court-card-head .court-badge { flex-shrink: 0; white-space: nowrap; }
 .court-card-body { display: flex; flex-direction: column; gap: 4px; flex: 1; }
 .court-card-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-weight: 700; overflow-wrap: anywhere; }
-.court-card[data-state='in_use'] { border-left-color: var(--accent); }
-.court-card[data-state='open_play'] { border-left-color: var(--open-play); }
-.court-card[data-state='closed'] { border-left-color: var(--slot-closed-stripe); border-left-style: dashed; }
-.court-badge-in_use, .badge.badge-paid { background: var(--accent-soft); color: var(--accent); }
+.court-badge-in_use { background: var(--accent); color: var(--surface); }
+.badge.badge-paid { background: var(--accent-soft); color: var(--accent); }
 .court-badge-open_play { background: var(--slot-open-bg); color: var(--text); }
 .badge.badge-unpaid { background: var(--pending-bg); color: var(--text); }
 .court-badge-free { background: var(--surface); color: var(--text); box-shadow: inset 0 0 0 1px var(--border-strong); }
 .court-card-progress { height: 6px; border-radius: 999px; background: var(--border); overflow: hidden; }
 .court-card-progress span { display: block; height: 100%; background: var(--accent); }
 .court-card-next { border-top: 1px solid var(--border); padding-top: 6px; }
+.courts-free-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; }
+.court-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.court-chip { padding: 2px 10px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--border-strong); background: var(--surface); font-size: 0.85rem; font-weight: 600; }
 /* T42.1: Needs attention is Today's first card, full width; its heading band turns rose while anything is due,
    and with nothing due it is a single "All clear" line. */
 .needs-attention h3 { font-size: 0.95rem; display: flex; align-items: center; gap: 8px; }
