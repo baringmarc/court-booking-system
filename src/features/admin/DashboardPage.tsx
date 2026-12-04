@@ -1,7 +1,8 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ErrorMessage } from '../../components/ErrorMessage'
 import { PageLoader } from '../../components/PageLoader'
+import { formatDayAndTime } from '../../lib/format'
 import { addDays, todayInZone, zonedLocalToISO } from '../../lib/time'
 import { useAvailability } from '../booking/hooks'
 import { useUpcomingOpenPlay } from '../openPlay/hooks'
@@ -15,6 +16,7 @@ import { HeadlineNumbers } from './HeadlineNumbers'
 import { DayView } from './DayView'
 import { CourtCards } from './CourtCards'
 import { NeedsAttention } from './NeedsAttention'
+import { useAttention } from './useAttention'
 import { EarningsSection } from './EarningsSection'
 import { SetupChecklist } from './SetupChecklist'
 import { PostOpenSlotsDialog } from './PostOpenSlotsDialog'
@@ -27,31 +29,60 @@ import { dashboardPanelProps, useDashboardView, type DashboardView } from './das
 const WalkInSection = lazy(() => import('./WalkInSection').then((m) => ({ default: m.WalkInSection })))
 
 export function DashboardPage() {
-  const venue = useVenue()
   const settings = useVenueSettings()
   const courts = useCourts()
   const [view, setView] = useDashboardView()
 
+  if (settings.data && courts.data) return <LoadedDashboard settings={settings.data} courts={courts.data} view={view} onView={setView} />
+  return (
+    <DashboardFrame view={view} onView={setView}>
+      {settings.isError ? (
+        <ErrorMessage error={settings.error} onRetry={() => settings.refetch()} />
+      ) : courts.isError ? (
+        <ErrorMessage error={courts.error} onRetry={() => courts.refetch()} />
+      ) : (
+        <PageLoader />
+      )}
+    </DashboardFrame>
+  )
+}
+
+type FrameProps = {
+  view: DashboardView
+  onView: (view: DashboardView) => void
+  /** The operating day and the venue's clock time, once the day is known. */
+  clock?: string
+  /** The page head's "+ Walk-in" (T42.1), only while the venue has walk-ins on and the day is known. */
+  walkIn?: { open: boolean; onToggle: () => void; section: ReactNode }
+  attentionCount?: number | null
+  children: ReactNode
+}
+
+/**
+ * The page head, the walk-in card under it, the setup checklist and the tabs (T40.1, T42.1). The "+ Walk-in" button
+ * sits at the far right of the title row on both tabs and opens the walk-in card under the page head.
+ */
+function DashboardFrame({ view, onView, clock, walkIn, attentionCount, children }: FrameProps) {
+  const venue = useVenue()
   return (
     <section className="page">
-      <div className="page-head">
-        <h1>Dashboard</h1>
-        <a className="btn btn-small btn-outline" href="/guides/venue-owner-manual.pdf" download>Download owner manual (PDF)</a>
+      <div className="page-head dashboard-head">
+        <div className="dashboard-title">
+          <h1>Dashboard</h1>
+          {clock && <p className="muted dashboard-clock">{clock}</p>}
+        </div>
+        <div className="dashboard-head-actions">
+          <a className="btn btn-small btn-outline" href="/guides/venue-owner-manual.pdf" download>Download owner manual (PDF)</a>
+          {walkIn && (
+            <button type="button" className="btn btn-small" aria-expanded={walkIn.open} onClick={walkIn.onToggle}>+ Walk-in</button>
+          )}
+        </div>
       </div>
+      {walkIn?.section}
       {venue.status === 'draft' && <SetupChecklist />}
-      {/* T40.1: Today and Insights. Only the open view renders, so Insights fetches nothing until it's opened. */}
-      <DashboardTabList view={view} onView={setView} />
-      <div {...dashboardPanelProps(view)}>
-        {settings.isPending || courts.isPending ? (
-          <PageLoader />
-        ) : settings.isError ? (
-          <ErrorMessage error={settings.error} onRetry={() => settings.refetch()} />
-        ) : courts.isError ? (
-          <ErrorMessage error={courts.error} onRetry={() => courts.refetch()} />
-        ) : (
-          <Dashboard settings={settings.data} courts={courts.data} view={view} />
-        )}
-      </div>
+      {/* T40.1: Today and Insights. Only the open view renders, so Insights fetches nothing of its own until it's opened. */}
+      <DashboardTabList view={view} onView={onView} attentionCount={attentionCount} />
+      <div {...dashboardPanelProps(view)}>{children}</div>
     </section>
   )
 }
@@ -60,7 +91,9 @@ const ACTIVE = new Set(['pending_payment', 'payment_submitted', 'confirmed', 'co
 
 const DAY_CARDS = ['Collected so far today', 'Bookings today', 'Occupancy today', 'Collected this month']
 
-function Dashboard({ settings, courts, view }: { settings: VenueSettings; courts: Court[]; view: DashboardView }) {
+type LoadedProps = { settings: VenueSettings; courts: Court[]; view: DashboardView; onView: (view: DashboardView) => void }
+
+function LoadedDashboard({ settings, courts, view, onView }: LoadedProps) {
   const tz = settings.timezone
   const now = useNow(30_000)
   // "Today" is the operating day running now (T9.10), read from the effective schedule (get_staff_schedule, T32.2):
@@ -71,25 +104,29 @@ function Dashboard({ settings, courts, view }: { settings: VenueSettings; courts
   if (yesterday.isPending || current.isPending || yesterday.isError || current.isError) {
     const failed = yesterday.isError ? yesterday : current.isError ? current : null
     const retry = () => { if (yesterday.isError) yesterday.refetch(); if (current.isError) current.refetch() }
-    if (view === 'insights') return failed ? <ErrorMessage error={failed.error} onRetry={retry} /> : <PageLoader />
     return (
-      <div className="dash-cards">
-        {DAY_CARDS.map((title) => (
-          <section className="card" key={title}>
-            <h2>{title}</h2>
-            {failed ? <ErrorMessage error={failed.error} onRetry={retry} /> : <PageLoader />}
-          </section>
-        ))}
-      </div>
+      <DashboardFrame view={view} onView={onView}>
+        {view === 'insights' ? (failed ? <ErrorMessage error={failed.error} onRetry={retry} /> : <PageLoader />) : (
+          <div className="dash-cards">
+            {DAY_CARDS.map((title) => (
+              <section className="card" key={title}>
+                <h2>{title}</h2>
+                {failed ? <ErrorMessage error={failed.error} onRetry={retry} /> : <PageLoader />}
+              </section>
+            ))}
+          </div>
+        )}
+      </DashboardFrame>
     )
   }
   const yesterdayRunning = yesterday.data.some((p) => Date.parse(p.period_start) <= now.getTime() && now.getTime() < Date.parse(p.period_end))
   const today = yesterdayRunning ? addDays(localDate, -1) : localDate
-  if (view === 'insights') return <EarningsSection today={today} timeZone={tz} currency={settings.currency} />
-  return <DashboardDay settings={settings} courts={courts} now={now} today={today} />
+  return <DashboardDay settings={settings} courts={courts} now={now} today={today} view={view} onView={onView} />
 }
 
-function DashboardDay({ settings, courts, now, today }: { settings: VenueSettings; courts: Court[]; now: Date; today: string }) {
+type DayProps = LoadedProps & { now: Date; today: string }
+
+function DashboardDay({ settings, courts, now, today, view, onView }: DayProps) {
   const tz = settings.timezone
   // The public availability refuses a draft venue (venue_unavailable), so a draft's grid waits for publishing (T35.1).
   const draft = useVenue().status === 'draft'
@@ -102,7 +139,8 @@ function DashboardDay({ settings, courts, now, today }: { settings: VenueSetting
   const schedule = useAdminBookings({ status: 'all', source: 'all', date: today, q: '', sort: null }, tz)
   // An overnight day also has bookings on the next calendar date.
   const scheduleNext = useAdminBookings({ status: 'all', source: 'all', date: addDays(today, 1), q: '', sort: null }, pastMidnight ? tz : undefined)
-  const availability = useAvailability(today, { enabled: !draft })
+  // The grid's reads wait for the Today tab; today's bookings are read on both tabs for the tab's badge (T42.1).
+  const availability = useAvailability(today, { enabled: !draft && view === 'today' })
   const openPlay = useUpcomingOpenPlay({ enabled: !!availability.data?.some((s) => s.status === 'open_play') })
 
   const schedulePending = schedule.isPending || staffHours.isPending || (pastMidnight && scheduleNext.isPending)
@@ -114,56 +152,67 @@ function DashboardDay({ settings, courts, now, today }: { settings: VenueSetting
     [schedule.data?.bookings ?? [], pastMidnight ? (scheduleNext.data?.bookings ?? []).filter((b) => Date.parse(b.slot_start) < overnightEnd) : []], null,
   ).filter((b) => ACTIVE.has(displayStatus(b, now)))
   const [posting, setPosting] = useState(false)
+  const [walkInOpen, setWalkInOpen] = useState(false)
+  // Needs attention's total for the Today tab; unknown while today's bookings load (an error counts none of them).
+  const attentionBookings = schedulePending ? null : scheduleError ? [] : todays
+  const attention = useAttention(attentionBookings, now, tz)
   const sessionTitle = (id: string) => openPlay.data?.find((s) => s.id === id)?.title
   const gridReady = !draft && courts.length > 0 && !availability.isPending && !availability.isError && !schedulePending && !scheduleError
 
+  const walkIn = settings.walk_ins_enabled ? {
+    open: walkInOpen,
+    onToggle: () => setWalkInOpen((open) => !open),
+    section: (
+      <Suspense fallback={walkInOpen ? <PageLoader /> : null}>
+        <WalkInSection open={walkInOpen} onClose={() => setWalkInOpen(false)} today={today} courts={courts} now={now} timeZone={tz}
+          currency={currency} periods={staffHours.data ?? []} />
+      </Suspense>
+    ),
+  } : undefined
+
   return (
-    <div className="stack">
-      {/* T40.4: the headline numbers (the old summary cards' proofs and refunds are in Needs attention, T40.3). */}
-      <HeadlineNumbers today={today} now={now} timeZone={tz} currency={currency}
-        todays={schedulePending || scheduleError ? null : todays} todaysError={scheduleError} onRetry={retrySchedule} />
+    <DashboardFrame view={view} onView={onView} clock={formatDayAndTime(today, now, tz)} walkIn={walkIn} attentionCount={attention.total}>
+      {view === 'insights' ? <EarningsSection today={today} timeZone={tz} currency={currency} /> : (
+        <div className="stack">
+          {/* T42.1: what staff must act on comes first, full width. */}
+          <NeedsAttention bookings={attentionBookings} now={now} timeZone={tz} currency={currency} today={today} />
 
-      {settings.walk_ins_enabled && (
-        <Suspense fallback={<PageLoader />}>
-          <WalkInSection today={today} courts={courts} now={now} timeZone={tz} currency={currency} periods={staffHours.data ?? []} />
-        </Suspense>
-      )}
+          {/* T40.4: the headline numbers (the old summary cards' proofs and refunds are in Needs attention, T40.3). */}
+          <HeadlineNumbers today={today} now={now} timeZone={tz} currency={currency}
+            todays={schedulePending || scheduleError ? null : todays} todaysError={scheduleError} onRetry={retrySchedule} />
 
-      <section className="card stack" aria-labelledby="day-view-heading">
-        <div className="page-head">
-          <h2 id="day-view-heading">Today's courts</h2>
-          {/* T31.1b: the day's open slots as a picture and caption for Facebook, once the grid it mirrors has loaded. */}
-          {gridReady && (
-            <button type="button" className="btn btn-small" onClick={() => setPosting(true)}>Post open slots</button>
-          )}
-        </div>
-        {courts.length === 0 ? (
-          <div>
-            <p className="muted">No courts yet.</p>
-            <Link to="/admin/courts/new" className="btn btn-small">Add court</Link>
-          </div>
-        ) : draft ? (
-          <p className="muted">Players can book once you publish your venue. Your courts and their free times show here then.</p>
-        ) : availability.isPending || schedulePending ? <PageLoader /> : availability.isError ? (
-          <ErrorMessage error={availability.error} onRetry={() => availability.refetch()} />
-        ) : scheduleError ? (
-          <ErrorMessage error={scheduleError} onRetry={retrySchedule} />
-        ) : (
-          <>
-            {/* T40.3: a live card per court above the timeline, and Needs attention beside it (above it on a phone). */}
-            <CourtCards courts={courts} slots={availability.data} bookings={todays} now={now} timeZone={tz} sessionTitle={sessionTitle} />
-            <div className="today-layout">
-              <NeedsAttention bookings={todays} now={now} timeZone={tz} currency={currency} today={today} />
-              <div className="today-timeline stack">
+          <section className="card stack" aria-labelledby="day-view-heading">
+            <div className="page-head">
+              <h2 id="day-view-heading">Today's courts</h2>
+              {/* T31.1b: the day's open slots as a picture and caption for Facebook, once the grid it mirrors has loaded. */}
+              {gridReady && (
+                <button type="button" className="btn btn-small" onClick={() => setPosting(true)}>Post open slots</button>
+              )}
+            </div>
+            {courts.length === 0 ? (
+              <div>
+                <p className="muted">No courts yet.</p>
+                <Link to="/admin/courts/new" className="btn btn-small">Add court</Link>
+              </div>
+            ) : draft ? (
+              <p className="muted">Players can book once you publish your venue. Your courts and their free times show here then.</p>
+            ) : availability.isPending || schedulePending ? <PageLoader /> : availability.isError ? (
+              <ErrorMessage error={availability.error} onRetry={() => availability.refetch()} />
+            ) : scheduleError ? (
+              <ErrorMessage error={scheduleError} onRetry={retrySchedule} />
+            ) : (
+              <>
+                {/* T40.3: a live card per court above the timeline. */}
+                <CourtCards courts={courts} slots={availability.data} bookings={todays} now={now} timeZone={tz} sessionTitle={sessionTitle} />
                 {/* T40.2: the timeline carries the day's bookings (the separate Today's schedule list is gone). */}
                 <DayView date={today} courts={courts} slots={availability.data} bookings={todays} timeZone={tz} now={now} sessionTitle={sessionTitle} />
                 {todays.length === 0 && <p className="muted">No bookings today. {todayHoursLabel(staffHours.data ?? [], tz, today)}</p>}
-              </div>
-            </div>
-          </>
-        )}
-        {posting && <PostOpenSlotsDialog settings={settings} courts={courts} today={today} onClose={() => setPosting(false)} />}
-      </section>
-    </div>
+              </>
+            )}
+            {posting && <PostOpenSlotsDialog settings={settings} courts={courts} today={today} onClose={() => setPosting(false)} />}
+          </section>
+        </div>
+      )}
+    </DashboardFrame>
   )
 }

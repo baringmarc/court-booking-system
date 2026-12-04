@@ -88,10 +88,15 @@ describe('DashboardPage live cards (T40.3)', () => {
     expect(region.compareDocumentPosition(s.getByText('day view')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('shows Needs attention (h3) inside Today\'s courts with the empty state', async () => {
+  it("shows Needs attention as the first block of the Today panel, before Today's courts, with the All clear line when nothing is due", async () => {
     await renderDashboard()
-    expect(await section().findByRole('heading', { level: 3, name: 'Needs attention' })).toBeInTheDocument()
-    expect(section().getByText('Nothing needs you right now.')).toBeInTheDocument()
+    const panel = within(screen.getByRole('tabpanel', { name: /^Today/ }))
+    const needs = await panel.findByRole('region', { name: 'Needs attention' })
+    expect(within(needs).getByRole('status')).toHaveTextContent('All clear. No proofs, refunds or holds need you right now.')
+    expect(within(needs).queryByRole('heading')).not.toBeInTheDocument()
+    expect(section().queryByText('All clear. No proofs, refunds or holds need you right now.')).not.toBeInTheDocument()
+    const courts = panel.getByRole('heading', { name: "Today's courts" })
+    expect(needs.compareDocumentPosition(courts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('Needs attention shows the proof and refund cards and an unpaid booking in progress', async () => {
@@ -107,7 +112,7 @@ describe('DashboardPage live cards (T40.3)', () => {
     }]
     h.bookings = [booking('1', 10, 11, 'Court A', 'Debtor Dan', 'pending_payment')]
     await renderDashboard()
-    const s = section()
+    const s = within(screen.getByRole('tabpanel', { name: /^Today/ }))
     expect(await s.findAllByText('Proof to review', { selector: '.attention-title' })).toHaveLength(2)
     expect(s.getByText('Refund owed ₱200', { selector: '.attention-title' })).toBeInTheDocument()
     expect(s.getByText('Unpaid and playing now', { selector: '.attention-title' })).toBeInTheDocument()

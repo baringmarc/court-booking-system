@@ -49,7 +49,8 @@ async function renderDashboard() {
   const { DashboardPage } = await import('./DashboardPage')
   render(<MemoryRouter><DashboardPage /></MemoryRouter>)
 }
-const dates = () => adminBookings.mock.calls.map((c) => (c[0] as { date: string }).date)
+// Needs attention's proof and refund queues also call useAdminBookings with date: null (T42.1); the T32.2 point is the schedule dates.
+const dates = () => adminBookings.mock.calls.map((c) => (c[0] as { date: string | null }).date).filter(Boolean)
 
 beforeEach(() => {
   adminBookings.mockReset()

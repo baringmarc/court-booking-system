@@ -2,7 +2,7 @@
 import type { Slot } from '../booking/selection'
 import { hourOnDate, spansLabel } from '../catalog/hours'
 import type { DisplayStatus } from '../booking/status'
-import { todayInZone } from '../../lib/time'
+import { addDays, formatInZone, todayInZone } from '../../lib/time'
 import { filtersToParams } from './bookingFilters'
 
 /**
@@ -240,4 +240,17 @@ export function bookingHref(id: string, slotStart: string, timeZone: string): st
   const params = filtersToParams({ status: 'all', source: 'all', date: todayInZone(timeZone, new Date(slotStart)), q: '', sort: null })
   params.set('booking', id)
   return `/admin/bookings?${params}`
+}
+
+/**
+ * How long ago something happened, for Needs attention's proof cards (T42.1): "just now", "N min ago", "N h ago" up
+ * to 23 hours, then "yesterday" when it fell on the venue's previous calendar date, else the short date ("Jan 5").
+ */
+export function waitedText(iso: string, now: Date, timeZone: string): string {
+  const minutes = Math.floor((now.getTime() - Date.parse(iso)) / 60_000)
+  if (minutes < 1) return 'just now'
+  if (minutes < 60) return `${minutes} min ago`
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)} h ago`
+  if (todayInZone(timeZone, new Date(iso)) === addDays(todayInZone(timeZone, now), -1)) return 'yesterday'
+  return formatInZone(iso, timeZone, { month: 'short', day: 'numeric' })
 }

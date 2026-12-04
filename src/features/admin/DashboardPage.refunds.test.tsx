@@ -80,9 +80,12 @@ describe('DashboardPage refunds owed in Needs attention (T30.6, T40.4)', () => {
 
   it('has no refunds row when none are owed', async () => {
     await renderDashboard()
-    const n = await needs()
+    const region = await screen.findByRole('region', { name: 'Needs attention' })
+    const n = within(region)
     expect(n.queryByRole('link', { name: /refund/i })).not.toBeInTheDocument()
-    expect(n.getByText('Nothing needs you right now.')).toBeInTheDocument()
+    expect(n.queryByText(/Refund owed/)).not.toBeInTheDocument()
+    expect(n.getByRole('status')).toHaveTextContent('All clear. No proofs, refunds or holds need you right now.')
+    expect(n.queryByRole('heading')).not.toBeInTheDocument()
   })
 
   it('there is no separate Refunds owed card any more', async () => {

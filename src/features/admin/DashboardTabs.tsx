@@ -2,7 +2,12 @@ import { useRef, type KeyboardEvent } from 'react'
 import { DASHBOARD_VIEWS, panelId, tabId, type DashboardView } from './dashboardTabState'
 
 /** Tabs with automatic activation: arrows (wrapping), Home and End move focus and select, as ScheduleTabList does. */
-export function DashboardTabList({ view, onView }: { view: DashboardView; onView: (view: DashboardView) => void }) {
+/**
+ * T42.1: `attentionCount` (Needs attention's total) shows as a badge on the Today tab from 1, and names the tab
+ * "Today, N need attention".
+ */
+export function DashboardTabList({ view, onView, attentionCount }: { view: DashboardView; onView: (view: DashboardView) => void; attentionCount?: number | null }) {
+  const count = attentionCount ?? 0
   const refs = useRef<Partial<Record<DashboardView, HTMLButtonElement | null>>>({})
   function handleKeyDown(e: KeyboardEvent) {
     // From the focused tab, not `view`: the router commits in a transition, so quick key presses can run first.
@@ -23,8 +28,10 @@ export function DashboardTabList({ view, onView }: { view: DashboardView; onView
       {DASHBOARD_VIEWS.map((t) => (
         <button key={t.id} ref={(el) => { refs.current[t.id] = el }} type="button" role="tab" id={tabId(t.id)}
           className="tab" aria-selected={t.id === view} aria-controls={panelId(t.id)} tabIndex={t.id === view ? 0 : -1}
+          aria-label={t.id === 'today' && count > 0 ? `Today, ${count} ${count === 1 ? 'needs' : 'need'} attention` : undefined}
           onClick={() => { if (t.id !== view) onView(t.id) }}>
           {t.label}
+          {t.id === 'today' && count > 0 && <span className="tab-badge" aria-hidden="true">{count}</span>}
         </button>
       ))}
     </div>

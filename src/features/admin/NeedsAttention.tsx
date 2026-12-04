@@ -4,50 +4,51 @@ import { ErrorMessage } from '../../components/ErrorMessage'
 import { PageLoader } from '../../components/PageLoader'
 import { formatHour, formatMoney } from '../../lib/format'
 import { formatDateLabel, hourInZone, todayInZone } from '../../lib/time'
+import { paymentLabel } from '../booking/proofInput'
 import { pendingPayment, type AdminBooking } from './api'
-import { DEFAULT_FILTERS, filtersToParams, type BookingFilters } from './bookingFilters'
-import { attentionItems, attentionTotal, bookingHref, owedRefundAmount, type AttentionItem, type LiveBooking } from './dashboard'
-import { useAdminBookings, useProofQueueCount, useRefundsOwedCount } from './hooks'
+import { DEFAULT_FILTERS, filtersToParams } from './bookingFilters'
+import { bookingHref, owedRefundAmount, waitedText, type LiveBooking } from './dashboard'
+import { useAttention, type AttentionCard } from './useAttention'
 
-type Props = { bookings: LiveBooking[]; now: Date; timeZone: string; currency: string; today: string }
+/** `bookings`: today's active bookings, or null while they load (Needs attention waits for them). */
+type Props = { bookings: LiveBooking[] | null; now: Date; timeZone: string; currency: string; today: string }
 
 const REFUNDS_LINK = `/admin/bookings?${filtersToParams({ ...DEFAULT_FILTERS, status: 'all', refund: 'owed' })}`
-// T40.4b: the proof queue and the owed refunds, earliest play first, so the cards list who to deal with first.
-const PROOF_FILTERS: BookingFilters = { ...DEFAULT_FILTERS, sort: 'play-asc' }
-const REFUND_FILTERS: BookingFilters = { ...DEFAULT_FILTERS, status: 'all', refund: 'owed', sort: 'play-asc' }
 
-type Item = AttentionItem<LiveBooking, AdminBooking, AdminBooking>
+type Item = AttentionCard
 
 /**
  * T40.3, T40.4b: what staff should act on now, as cards with one action each (design 3A): proofs to review and refunds
  * owed one per booking (up to three each, then "+N more"), unpaid bookings playing or starting within the hour and
- * holds about to end. The badge counts every item.
+ * holds about to end. The badge counts every item. T42.1: the first block on Today, its heading band rose while
+ * anything is due, and one "All clear" line when nothing is.
  */
 export function NeedsAttention({ bookings, now, timeZone, currency, today }: Props) {
   const headingId = useId()
-  const proofCount = useProofQueueCount()
-  const refundCount = useRefundsOwedCount()
-  const proofs = useAdminBookings(PROOF_FILTERS, timeZone)
-  const refunds = useAdminBookings(REFUND_FILTERS, timeZone)
-  const reads = [proofCount, refundCount, proofs, refunds]
-  const failed = reads.filter((q) => q.isError)
-  const ready = !failed.length && !reads.some((q) => q.isPending)
+  const attention = useAttention(bookings, now, timeZone)
+  const { items, total, failed, retry } = attention
+  const ready = attention.ready && bookings !== null
 
-  const counts = { proofCount: proofCount.data ?? 0, refundCount: refundCount.data ?? 0 }
-  const items: Item[] = ready
-    ? attentionItems({ proofs: proofs.data?.bookings ?? [], refunds: refunds.data?.bookings ?? [], bookings, now, ...counts })
-    : []
-  const total = ready ? attentionTotal(items, counts) : 0
-
+  if (ready && !failed.length && items.length === 0) {
+    return (
+      <section className="card needs-attention needs-attention-clear" aria-label="Needs attention">
+        <p className="attention-clear" role="status">
+          <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4.5 10.5l3.5 3.5 7.5-8" />
+          </svg>
+          All clear. No proofs, refunds or holds need you right now.
+        </p>
+      </section>
+    )
+  }
+  const due = ready && (total ?? 0) > 0
   return (
-    <section className="needs-attention stack" aria-labelledby={headingId}>
-      <h3 id={headingId}>Needs attention{total > 0 && <> <span className="attention-count">{total}</span></>}</h3>
+    <section className={`card needs-attention stack${due ? ' needs-attention-due' : ''}`} aria-labelledby={headingId}>
+      <h3 id={headingId}>Needs attention{due && <> <span className="attention-count">{total}</span></>}</h3>
       {failed.length ? (
-        <ErrorMessage error={failed[0].error} onRetry={() => failed.forEach((q) => q.refetch())} />
+        <ErrorMessage error={failed[0].error} onRetry={retry} />
       ) : !ready ? (
         <PageLoader />
-      ) : items.length === 0 ? (
-        <p className="muted">Nothing needs you right now.</p>
       ) : (
         <ul className="attention-list">
           {items.map((item) => <Card key={itemKey(item)} item={item} now={now} timeZone={timeZone} currency={currency} today={today} />)}
@@ -55,6 +56,13 @@ export function NeedsAttention({ bookings, now, timeZone, currency, today }: Pro
       )}
     </section>
   )
+}
+
+/** "GCash proof sent 25 min ago": the pending attempt's method and how long since the latest one was sent (T42.1). */
+function proofSent(b: Pick<AdminBooking, 'payments'>, now: Date, timeZone: string): string | null {
+  const payment = pendingPayment(b)
+  const sentAt = b.payments.reduce<string | null>((latest, p) => (p.submitted_at && (!latest || p.submitted_at > latest) ? p.submitted_at : latest), null)
+  return payment && sentAt ? `${paymentLabel(payment)} proof sent ${waitedText(sentAt, now, timeZone)}` : null
 }
 
 function itemKey(item: Item) {
@@ -75,7 +83,7 @@ function Card({ item, now, timeZone, currency, today }: CardProps) {
       const payment = pendingPayment(b)
       return (
         <Row title="Proof to review" detail={`${b.guest_name} · ${b.court_name}, ${day(b.slot_start)} ${time(b.slot_start)}${payment ? ` · ${money(payment.amount)}` : ''}`}
-          to={href(b)} action="Review" label={`Review ${b.guest_name}'s proof`} />
+          sent={proofSent(b, now, timeZone)} to={href(b)} action="Review" label={`Review ${b.guest_name}'s proof`} />
       )
     }
     case 'more_proofs':
@@ -109,12 +117,13 @@ function Card({ item, now, timeZone, currency, today }: CardProps) {
   }
 }
 
-function Row({ title, detail, to, action, label }: { title: string; detail?: string; to: string; action: string; label: string }) {
+function Row({ title, detail, sent, to, action, label }: { title: string; detail?: string; sent?: string | null; to: string; action: string; label: string }) {
   return (
     <li className="attention-item">
       <span className="attention-title">{title}</span>
       <Link className="attention-go" to={to} aria-label={label}>{action}</Link>
       {detail && <span className="attention-detail">{detail}</span>}
+      {sent && <span className="attention-sent">{sent}</span>}
     </li>
   )
 }

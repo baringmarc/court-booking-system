@@ -1,6 +1,7 @@
 // T27.7: the owner dashboard puts today first (fixed section order) and its cards link to the filtered bookings page.
 // T40.4: the four headline cards replace the old summary cards; proofs and refunds link from Needs attention.
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -37,7 +38,9 @@ vi.mock('../openPlay/hooks', () => ({ useUpcomingOpenPlay: () => query([]) }))
 vi.mock('../booking/useNow', () => ({ useNow: () => new Date('2030-01-07T02:30:00.000Z') }))
 vi.mock('./EarningsSection', () => ({ EarningsSection: () => <h2>Earnings</h2> }))
 vi.mock('./DayView', () => ({ DayView: () => <p>day view</p> }))
-vi.mock('./WalkInSection', () => ({ WalkInSection: () => <h2>Walk-in booking</h2> }))
+vi.mock('./WalkInSection', () => ({
+  WalkInSection: ({ open }: { open: boolean }) => (open ? <section aria-label="Walk-in panel"><h2>Walk-in booking</h2></section> : null),
+}))
 
 const at = (hour: number) => new Date(Date.UTC(2030, 0, 7, hour - 8)).toISOString()
 const booking = (id: string, from: number, to: number) => ({
@@ -67,11 +70,30 @@ describe('DashboardPage today-first order and links (T27.7, T40.4)', () => {
     expect(headings()).toEqual([...HEADLINE, "Today's courts"])
   })
 
-  it("puts the walk-in section after the headline cards and before Today's courts when walk-ins are on", async () => {
+  it("puts \"+ Walk-in\" in the page head, the flow above the tabs, and Needs attention, the headline cards and Today's courts inside the Today panel when walk-ins are on", async () => {
     h.walkIns = true
+    h.queue = 1
+    h.proofRows = [{
+      id: 'p1', reference_code: 'CB-P1', court_name: 'Court A', slot_start: at(17), slot_end: at(18), guest_name: 'Pat 1',
+      status: 'payment_submitted', expires_at: null, refunds: [], payments: [{ id: 'pay1', amount: 350, review_status: 'pending' }],
+    }]
     await renderDashboard()
-    await screen.findByRole('heading', { name: 'Walk-in booking' })
-    expect(headings()).toEqual([...HEADLINE, 'Walk-in booking', "Today's courts"])
+    const user = userEvent.setup()
+    const title = screen.getByRole('heading', { level: 1, name: 'Dashboard' })
+    const button = within(title.closest('.page-head') as HTMLElement).getByRole('button', { name: '+ Walk-in' })
+    expect(screen.queryByRole('heading', { name: 'Walk-in booking' })).not.toBeInTheDocument()
+    await user.click(button)
+    const walkIn = await screen.findByRole('heading', { name: 'Walk-in booking' })
+    const panel = screen.getByRole('tabpanel', { name: /^Today/ })
+    expect(panel.contains(walkIn)).toBe(false)
+    const tablist = screen.getByRole('tablist')
+    expect(Boolean(walkIn.compareDocumentPosition(tablist) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
+    const needs = await within(panel).findByRole('heading', { level: 3, name: /^Needs attention/ })
+    const headlineCard = within(panel).getByRole('heading', { name: 'Collected so far today' })
+    const courts = within(panel).getByRole('heading', { name: "Today's courts" })
+    const before = (x: Element, y: Element) => Boolean(x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(before(needs, headlineCard)).toBe(true)
+    expect(before(headlineCard, courts)).toBe(true)
   })
 
   it('the Bookings today link opens all of today\'s bookings (status=all, the operating date)', async () => {

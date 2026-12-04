@@ -54,6 +54,15 @@ test.describe.serial('needs attention cards and clickable timeline blocks', () =
         await expect(review).toHaveText('Review')
         await expect(review).toHaveAttribute('href', /\/admin\/bookings\?status=all&date=\d{4}-\d{2}-\d{2}&booking=[0-9a-f-]+$/)
 
+        // T42.1: the Today tab carries the count (the demo venue's own proofs add to it, so a regex, never an exact
+        // number), and the proof card says how long ago it was sent (payments.submitted_at defaults to now: "just now"
+        // or a few minutes). Desktop and phone each upload their own proof (the project's own court and date).
+        await expect(adminPage.getByRole('tab', { name: /^Today, [1-9]\d* needs? attention$/ })).toBeVisible()
+        // The seed holds an older pending proof that sorts first, so read the card for this spec's own guest.
+        const ownCard = needs.locator('li.attention-item').filter({ has: adminPage.locator('.attention-detail', { hasText: GUEST }) })
+        await expect(ownCard.locator('.attention-sent')).toHaveText(/\bproof sent (just now|\d+ min ago)$/)
+        await expect(ownCard.locator('.attention-sent')).toContainText('GCash proof sent')
+
         expect(await axeBothSchemes(adminPage)).toEqual([])
         const overflow = await adminPage.evaluate<number>('document.documentElement.scrollWidth - document.documentElement.clientWidth')
         expect(overflow).toBeLessThanOrEqual(0)

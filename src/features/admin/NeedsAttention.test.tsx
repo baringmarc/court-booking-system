@@ -65,10 +65,11 @@ beforeEach(() => {
 })
 
 describe('NeedsAttention cards (T40.4b)', () => {
-  it('empty: nothing to do has "Nothing needs you right now.", no badge and the heading name is exactly "Needs attention"', () => {
+  it('empty: nothing to do is the All clear line in a named section, with no heading and no badge', () => {
     renderIt()
-    expect(screen.getByRole('heading', { level: 3, name: 'Needs attention' })).toBeInTheDocument()
-    expect(screen.getByText('Nothing needs you right now.')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Needs attention' })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('All clear. No proofs, refunds or holds need you right now.')
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument()
     expect(document.querySelector('.attention-count')).toBeNull()
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
