@@ -6,14 +6,21 @@
 //
 // If another run holds the lock, this one waits (up to 15 minutes) and says who it's waiting for.
 // A lock whose process is gone is taken over automatically.
+//
+// H21: the lock is machine-wide, keyed by supabase/config.toml's project_id (a file under os.tmpdir()), because
+// every worktree of this repo shares one local Supabase stack (same project_id, same ports). The lock records
+// which worktree holds it. See docs/ops/LOCAL-STACK.md.
 
 import { spawn } from 'node:child_process'
 import { mkdirSync, openSync, readFileSync, rmSync, writeSync, closeSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { describeHolder, lockPathFor, readProjectId } from './lib/local-stack.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
-const lockPath = join(root, '.claude', 'state', 'local-stack.lock')
+const projectId = readProjectId(readFileSync(join(root, 'supabase', 'config.toml'), 'utf8')) ?? 'court-booking-system'
+const lockPath = lockPathFor(projectId, tmpdir())
 const WAIT_MS = 15 * 60 * 1000
 const POLL_MS = 2000
 
@@ -36,7 +43,7 @@ function tryAcquire() {
   mkdirSync(dirname(lockPath), { recursive: true })
   try {
     const fd = openSync(lockPath, 'wx')
-    writeSync(fd, JSON.stringify({ pid: process.pid, cmd: [cmd, ...args].join(' '), since: new Date().toISOString() }))
+    writeSync(fd, JSON.stringify({ pid: process.pid, cmd: [cmd, ...args].join(' '), since: new Date().toISOString(), worktree: root }))
     closeSync(fd)
     return null
   } catch (e) {
@@ -59,10 +66,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 const start = Date.now()
 let holder = tryAcquire()
-if (holder) console.error(`[with-lock] Waiting for another run to finish: ${holder.cmd} (pid ${holder.pid}, since ${holder.since})`)
+if (holder) console.error(`[with-lock] Waiting for another run to finish: ${describeHolder(holder)}`)
 while (holder) {
   if (Date.now() - start > WAIT_MS) {
-    console.error(`[with-lock] Gave up after ${WAIT_MS / 60000} minutes waiting for: ${holder.cmd}. Is it stuck? Check \`pgrep -fl "[p]laywright|[s]upabase test"\`.`)
+    console.error(`[with-lock] Gave up after ${WAIT_MS / 60000} minutes waiting for: ${describeHolder(holder)}. Is it stuck? Check \`pgrep -fl "[p]laywright|[s]upabase test"\`.`)
     process.exit(1)
   }
   await sleep(POLL_MS)
