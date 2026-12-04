@@ -250,8 +250,9 @@ try {
   await shot('day-view', page.getByRole('region', { name: "Today's courts" }), { pad: 4 })
   // T40.1: Earnings is on the dashboard's Insights tab.
   await page.getByRole('tab', { name: 'Insights' }).click()
-  await expect(page.getByRole('list', { name: 'Revenue split' })).toContainText('₱410')
-  await shot('earnings', page.getByRole('list', { name: 'Revenue split' }), { pad: 4 })
+  // T42.6: the earnings receipt (Collected − Refunded − Plotline fees = Your earnings).
+  await expect(page.getByRole('list', { name: 'Earnings receipt' })).toContainText('₱410')
+  await shot('earnings', page.getByRole('list', { name: 'Earnings receipt' }), { pad: 4 })
 
   // 10. Reports
   await visit('/reports')

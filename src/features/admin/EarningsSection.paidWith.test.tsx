@@ -1,6 +1,7 @@
 // T11.28: "Collected by method" names payment accounts by their label.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchPlatformFee } from '../booking/api'
 import { fetchBookingsInRange, fetchEarnings, fetchSchedule, type ScheduleData } from './api'
@@ -44,7 +45,7 @@ beforeEach(() => {
 describe('EarningsSection paid with', () => {
   it('lists an account payment under its label and the rest under their method', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(<QueryClientProvider client={client}><EarningsSection today={TODAY} timeZone="Asia/Manila" currency="PHP" /></QueryClientProvider>)
+    render(<QueryClientProvider client={client}><MemoryRouter><EarningsSection today={TODAY} timeZone="Asia/Manila" currency="PHP" /></MemoryRouter></QueryClientProvider>)
     const list = await screen.findByRole('list', { name: 'Collected by method' })
     expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
       'BPI Savings (2)₱900', 'GCash (1)₱400', 'PayMongo (1)₱200',

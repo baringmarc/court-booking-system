@@ -5,7 +5,7 @@ import { dowOf } from '../catalog/hours'
 import { DISPLAY_DAY_ORDER } from '../../lib/format'
 import type { RangeBooking, ScheduleData, SchedulePeriod } from './api'
 
-export type Period = 'today' | 'week' | 'month' | 'custom'
+export type Period = 'today' | 'week' | 'month' | 'last-month' | 'custom'
 export type DateRange = { from: string; to: string }
 
 /** get_earnings accepts up to 366 days (T10.6). */
@@ -21,23 +21,65 @@ export function weekStart(date: string) {
   return addDays(date, -((dowOf(date) + 6) % 7))
 }
 
+/** "YYYY-MM" of the month `offset` months from `date`'s, and that month's last day. */
+function monthOf(date: string, offset: number) {
+  const [y, m] = date.split('-').map(Number)
+  const index = y * 12 + (m - 1) + offset
+  const year = Math.floor(index / 12)
+  const month = (index % 12) + 1
+  const prefix = `${year}-${String(month).padStart(2, '0')}`
+  return { prefix, last: new Date(Date.UTC(year, month, 0)).getUTCDate() }
+}
+
+/** A whole calendar month, `offset` months from `date`'s. */
+function wholeMonth(date: string, offset: number): DateRange {
+  const { prefix, last } = monthOf(date, offset)
+  return { from: `${prefix}-01`, to: `${prefix}-${String(last).padStart(2, '0')}` }
+}
+
 /**
- * The dates a period covers, whole periods so they compare cleanly with the one before: today; this week, Monday to
- * Sunday; this month, the 1st to its last day. Custom is the admin's own range.
+ * The dates a period covers (T42.6): today; this week, Monday to today; this month, the 1st to today; last month, the
+ * whole previous calendar month. Custom is the admin's own range.
  */
 export function periodRange(period: Period, today: string, custom?: DateRange): DateRange {
   if (period === 'today') return { from: today, to: today }
+  if (period === 'week') return { from: weekStart(today), to: today }
+  if (period === 'month') return { from: `${today.slice(0, 7)}-01`, to: today }
+  if (period === 'last-month') return wholeMonth(today, -1)
+  return custom ?? { from: today, to: today }
+}
+
+/**
+ * The range a period is compared with (T42.6), or null when get_earnings' own previous range (the same number of
+ * days just before) is right: Today and Custom. This week: the same days of last week; this month: the same days of
+ * last month, clamped to its last day; last month: the whole month before it.
+ */
+export function comparisonRange(period: Period, today: string, custom?: DateRange): DateRange | null {
   if (period === 'week') {
-    const from = weekStart(today)
-    return { from, to: addDays(from, 6) }
+    const range = periodRange(period, today, custom)
+    return { from: addDays(range.from, -7), to: addDays(range.to, -7) }
   }
   if (period === 'month') {
-    const from = `${today.slice(0, 7)}-01`
-    const [y, m] = today.split('-').map(Number)
-    const last = new Date(Date.UTC(y, m, 0)).getUTCDate()
-    return { from, to: `${today.slice(0, 7)}-${String(last).padStart(2, '0')}` }
+    const { prefix, last } = monthOf(today, -1)
+    const day = Math.min(Number(today.slice(8, 10)), last)
+    return { from: `${prefix}-01`, to: `${prefix}-${String(day).padStart(2, '0')}` }
   }
-  return custom ?? { from: today, to: today }
+  if (period === 'last-month') return wholeMonth(today, -2)
+  return null
+}
+
+/** Where the chart's axis runs to (T42.6): the week's Sunday, the month's last day, else the range's end. */
+export function periodEnd(period: Period, today: string, custom?: DateRange): string {
+  if (period === 'week') return addDays(weekStart(today), 6)
+  if (period === 'month') return wholeMonth(today, 0).to
+  return periodRange(period, today, custom).to
+}
+
+const URL_PERIODS: readonly Period[] = ['today', 'week', 'month', 'last-month']
+
+/** The preset named in `?period=` (T42.6); none, an unknown value or `custom` reads as This month. */
+export function periodFromParam(value: string | null): Period {
+  return URL_PERIODS.find((p) => p === value) ?? 'month'
 }
 
 /** Why a custom range can't be used, or null. */
@@ -51,6 +93,8 @@ export function rangeProblem(range: DateRange) {
 export function previousLabel(period: Period, days: number) {
   if (period === 'today') return 'yesterday'
   if (period === 'week') return 'last week'
+  if (period === 'month') return 'last month'
+  if (period === 'last-month') return 'the month before'
   return `the previous ${days} days`
 }
 
@@ -79,6 +123,24 @@ export type Earnings = {
 }
 
 export type RevenueSplit = { totalRevenue: number; ownerEarnings: number; plotlineFees: number }
+
+/** T42.6: what's left for the owner, owner earnings (collected − Plotline fees) less what was refunded, to the centavo. */
+export function yourEarnings(split: RevenueSplit, refundedTotal: number) {
+  return Math.round((split.ownerEarnings - refundedTotal) * 100) / 100
+}
+
+/** T42.6: the period's figures with `other`'s (another range's own figures) as the comparison. */
+export function withComparison(current: Earnings, other: Earnings): Earnings {
+  const range = { from: other.from, to: other.to }
+  const { total, count, byMethod } = other.refunded
+  return {
+    ...current,
+    previous: { ...other.collected, ...range },
+    refunded: { ...current.refunded, previous: { total, count, byMethod, ...range } },
+    net: { ...current.net, previous: { total: other.net.total } },
+    split: { ...current.split, previous: { ...other.split.current } },
+  }
+}
 
 type Obj = { [key: string]: Json | undefined }
 const obj = (v: Json | undefined): Obj => (v && typeof v === 'object' && !Array.isArray(v) ? v : {})
@@ -167,17 +229,29 @@ export type ChartPoint = {
   soldHours: number
   previousDate: string | null
   previousCollected: number | null
+  /** T42.6: a day after today on This week's or This month's axis, with nothing on either line yet. */
+  toCome: boolean
 }
 
-/** T40.5: the chart's days, day i of the period against day i of the one before (the same length, from get_earnings). */
-export function revenueChartPoints(current: Earnings['daily'], previous: Earnings['daily'] | undefined): ChartPoint[] {
-  return current.map((d, i) => {
+/**
+ * T40.5: the chart's days, day i of the period against day i of the one before (the same length). T42.6: with
+ * `axisEnd`, the dates after the last day up to it follow as to come, with nothing collected and no previous value.
+ */
+export function revenueChartPoints(current: Earnings['daily'], previous: Earnings['daily'] | undefined, axisEnd?: string): ChartPoint[] {
+  const points: ChartPoint[] = current.map((d, i) => {
     const before = previous?.[i]
     return {
       date: d.date, collected: d.collected, soldHours: d.soldHours,
-      previousDate: before ? before.date : null, previousCollected: before ? before.collected : null,
+      previousDate: before ? before.date : null, previousCollected: before ? before.collected : null, toCome: false,
     }
   })
+  const last = current[current.length - 1]?.date
+  if (last && axisEnd) {
+    for (let date = addDays(last, 1); date <= axisEnd; date = addDays(date, 1)) {
+      points.push({ date, collected: 0, soldHours: 0, previousDate: null, previousCollected: null, toCome: true })
+    }
+  }
+  return points
 }
 
 /** T40.5: the top of the chart's scale, the largest amount on either line (0 when nothing came in). */

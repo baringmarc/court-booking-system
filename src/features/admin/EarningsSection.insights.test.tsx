@@ -19,10 +19,10 @@ vi.mock('./api', async (importOriginal) => ({
 }))
 vi.mock('../booking/api', async (importOriginal) => ({ ...(await importOriginal<object>()), fetchPlatformFee: vi.fn() }))
 
-// Sunday 2026-10-25; this month is Oct 1-31 (Manila midnight to midnight is 2026-09-30T16:00Z to 2026-10-31T16:00Z).
+// Sunday 2026-10-25; this month runs Oct 1 to today (T42.6): Manila midnight of Oct 1 to the midnight after Oct 25.
 const TODAY = '2026-10-25'
 const MONTH_START_ISO = '2026-09-30T16:00:00.000Z'
-const MONTH_END_ISO = '2026-10-31T16:00:00.000Z'
+const MONTH_END_ISO = '2026-10-25T16:00:00.000Z'
 
 const earningsResult = (courts: Json[] = COURTS, patch: Record<string, Json> = {}): Json => ({
   from: '2026-10-01', to: '2026-10-31', timezone: 'Asia/Manila',
@@ -139,7 +139,7 @@ describe('EarningsSection insights (T40.6)', () => {
   it('shows a loader while the bookings load, and the rest of Earnings still renders', async () => {
     vi.mocked(fetchBookingsInRange).mockReturnValue(new Promise(() => {}))
     await openMonth()
-    expect(await screen.findByText('₱1,500', { selector: '.big-number' })).toBeInTheDocument()
+    expect(await screen.findByRole('list', { name: 'Earnings receipt' })).toBeInTheDocument()
     await waitFor(() => expect(screen.getAllByRole('status').length).toBeGreaterThan(0))
     expect(screen.queryByRole('table', { name: RANKING })).toBeNull()
     expect(screen.queryByRole('table', { name: HEATMAP })).toBeNull()
@@ -149,7 +149,7 @@ describe('EarningsSection insights (T40.6)', () => {
     vi.mocked(fetchBookingsInRange).mockRejectedValue(new TypeError('Failed to fetch'))
     const user = await openMonth()
     expect((await screen.findAllByText(/Could not reach the server/)).length).toBeGreaterThan(0)
-    expect(screen.getByText('₱1,500', { selector: '.big-number' })).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Earnings receipt' })).toBeInTheDocument()
     expect(screen.queryByRole('table', { name: RANKING })).toBeNull()
     vi.mocked(fetchBookingsInRange).mockResolvedValue(BOOKINGS)
     await user.click(screen.getAllByRole('button', { name: 'Try again' })[0])
@@ -163,7 +163,7 @@ describe('EarningsSection insights (T40.6)', () => {
     expect(await screen.findByRole('table', { name: RANKING })).toBeInTheDocument()
     expect(await screen.findByText(/Could not reach the server/)).toBeInTheDocument()
     expect(screen.queryByRole('table', { name: HEATMAP })).toBeNull()
-    expect(screen.getByText('₱1,500', { selector: '.big-number' })).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Earnings receipt' })).toBeInTheDocument()
   })
 
   it('with no active courts says so and shows no ranking table', async () => {

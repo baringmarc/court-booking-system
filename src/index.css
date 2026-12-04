@@ -367,7 +367,7 @@ a.list-row:hover { background: var(--accent-soft); }
 .setup-done { color: var(--muted); }
 .setup-done .setup-icon { border-color: transparent; background: var(--accent-soft); color: var(--text); }
 
-/* Revenue split (T17.34): total − fees = earnings, with the sum carried by the signs, a divider and weight. */
+/* The earnings receipt (T17.34, T42.6): collected − refunded − fees = earnings, with the sum carried by the signs, a divider and weight. */
 .split-fees, .split-fees .split-amount { color: var(--muted); }
 .list > li.split-total { border-top: 2px solid var(--border-strong); background: var(--accent-soft); font-weight: 700; font-size: 1.125rem; padding-inline: 12px; border-radius: 0 0 var(--radius) var(--radius); }
 .split-total .small { font-weight: 400; }
@@ -842,7 +842,7 @@ a.venue-address:focus-visible { outline: 2px solid var(--accent); outline-offset
 .revenue-main, .revenue-side { min-width: 0; }
 .revenue-side { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); align-content: start; }
 /* T40.9 (4A): compact figures beside the chart and in Today's row (smaller than the Collected total), divided by
-   rules, and the breakdown (Paid with, Refunded by method, After Plotline fees) side by side where it fits. */
+   rules, and the breakdown (Paid with, Refunded by method) side by side where it fits. */
 .revenue-side .big-number, .earnings-figures .big-number { font-size: 1.375rem; }
 .revenue-side > section, .earnings-figures > section { padding-bottom: 12px; border-bottom: 1px solid var(--border); }
 .revenue-side > section:last-child { border-bottom: 0; padding-bottom: 0; }
@@ -875,6 +875,29 @@ a.venue-address:focus-visible { outline: 2px solid var(--accent); outline-offset
   position: absolute; top: 0; transform: translate(-50%, -100%); z-index: 2; width: max-content; max-width: min(260px, 80vw);
   padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text);
   box-shadow: var(--shadow); font-size: 0.8rem; pointer-events: none;
+}
+/* T42.6: the days after today, the line's last point and the toggletip. */
+.chart-overlay { position: absolute; inset: 18px 0 0; pointer-events: none; }
+.chart-marker { position: absolute; transform: translate(-50%, -50%); overflow: visible; }
+.chart-today-marker { fill: var(--surface); stroke: var(--accent); stroke-width: 2.5; }
+.chart-to-come {
+  position: absolute; top: 18px; right: 0; bottom: 0; pointer-events: none; border-radius: 4px;
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--border) 45%, transparent) 0 6px, transparent 6px 12px);
+  display: flex; justify-content: center; padding-top: 4px;
+}
+.chart-to-come span { background: var(--surface); padding: 0 6px; border-radius: 4px; height: fit-content; }
+/* The open text spans its host (a receipt row, a figure), so it never runs off a phone screen. */
+.toggletip { display: inline-flex; vertical-align: middle; }
+.toggletip-host { position: relative; }
+.toggletip-button {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; padding: 2px;
+  border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer;
+}
+.toggletip-button:hover, .toggletip-button[aria-expanded="true"] { color: var(--accent); }
+.toggletip-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.toggletip-text.open {
+  position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 3; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface); color: var(--text); box-shadow: var(--shadow); font-size: 0.8rem; font-weight: 400; line-height: 1.4;
 }
 .chart-dates { display: flex; justify-content: space-between; margin: 0; }
 .chart-table summary { cursor: pointer; font-weight: 600; }

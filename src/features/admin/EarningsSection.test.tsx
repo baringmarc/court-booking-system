@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Json } from '../../lib/database.types'
+import { addDays } from '../../lib/time'
 import {
   fetchBookingsForExport, fetchBookingsInRange, fetchEarnings, fetchPaymentsForExport, fetchSchedule, type ExportBooking, type RangeBooking,
   type ScheduleData,
@@ -11,6 +12,7 @@ import {
 import { fetchPlatformFee } from '../booking/api'
 import { downloadCsv } from './csv'
 import { EarningsSection } from './EarningsSection'
+import { rangeDays } from './earnings'
 
 vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -24,31 +26,63 @@ vi.mock('./api', async (importOriginal) => ({
 vi.mock('../booking/api', async (importOriginal) => ({ ...(await importOriginal<object>()), fetchPlatformFee: vi.fn() }))
 vi.mock('./csv', async (importOriginal) => ({ ...(await importOriginal<object>()), downloadCsv: vi.fn() }))
 
-// Sunday 2026-10-25.
+// Sunday 2026-10-25: This month is Oct 1-25 (25 days) compared with Sep 1-25; This week is Oct 19-25 compared with Oct 12-18.
 const TODAY = '2026-10-25'
 
-const result = (patch: Record<string, Json> = {}): Json => ({
-  from: TODAY, to: TODAY, timezone: 'Asia/Manila',
-  collected: { total: 1500, count: 3, by_method: [{ method: 'cash', amount: 1000, count: 2 }, { method: 'paymongo', amount: 500, count: 1 }] },
-  previous: { from: '2026-10-24', to: '2026-10-24', total: 1000, count: 2, by_method: [] },
-  refunds_due: { count: 0, total: 0 },
-  daily: [{ date: TODAY, collected: 1500, sold_hours: 5 }],
-  courts: [
-    { court_id: 'A', name: 'Badminton 1', sport: 'badminton', open_hours: 16, blackout_hours: 0, sold_hours: 4, open_play_hours: 2 },
-    { court_id: 'B', name: 'Tennis Court', sport: 'tennis', open_hours: 16, blackout_hours: 14, sold_hours: 3, open_play_hours: 0 },
-  ],
-  sports: [
-    { sport: 'badminton', open_hours: 16, blackout_hours: 0, sold_hours: 4, open_play_hours: 2 },
-    { sport: 'tennis', open_hours: 16, blackout_hours: 14, sold_hours: 3, open_play_hours: 0 },
-  ],
-  coming_up: { count: 2, value: 1300 },
-  // T11.12: total revenue is what was collected; two online bookings paid today carry the ₱10 fee, one yesterday.
+type Patch = Record<string, Json>
+
+/** What get_earnings answers for from-to: one daily row per day, the fixture's totals unless `patch` says otherwise. */
+const result = (from: string, to: string, patch: Patch = {}): Json => {
+  const days = rangeDays({ from, to })
+  return {
+    from, to, timezone: 'Asia/Manila',
+    collected: { total: 1500, count: 3, by_method: [{ method: 'cash', amount: 1000, count: 2 }, { method: 'paymongo', amount: 500, count: 1 }] },
+    previous: { from: addDays(from, -days), to: addDays(from, -1), total: 1000, count: 2, by_method: [] },
+    refunds_due: { count: 0, total: 0 },
+    daily: Array.from({ length: days }, (_, i) => ({ date: addDays(from, i), collected: 100 * (i + 1), sold_hours: i + 1 })),
+    courts: [
+      { court_id: 'A', name: 'Badminton 1', sport: 'badminton', open_hours: 16, blackout_hours: 0, sold_hours: 4, open_play_hours: 2 },
+      { court_id: 'B', name: 'Tennis Court', sport: 'tennis', open_hours: 16, blackout_hours: 14, sold_hours: 3, open_play_hours: 0 },
+    ],
+    sports: [
+      { sport: 'badminton', open_hours: 16, blackout_hours: 0, sold_hours: 4, open_play_hours: 2 },
+      { sport: 'tennis', open_hours: 16, blackout_hours: 14, sold_hours: 3, open_play_hours: 0 },
+    ],
+    coming_up: { count: 2, value: 1300 },
+    // Two online bookings paid in the period carry the ₱10 fee; total_revenue is what was collected (migration 20261120080043).
+    split: {
+      total_revenue: 1500, plotline_fees: 20, owner_earnings: 1480,
+      previous: { total_revenue: 1000, plotline_fees: 10, owner_earnings: 990 },
+    },
+    ...patch,
+  }
+}
+
+/** The mock answers by the `from` it is asked for; `patches[from]` changes that range's figures. */
+function serve(patches: Record<string, Patch> = {}) {
+  vi.mocked(fetchEarnings).mockImplementation(async (from: string, to: string) => result(from, to, patches[from]))
+}
+
+/** A range with nothing refunded and no fees, so Collected and Your earnings change by the same percentage. */
+const plain = (total: number, previousTotal = 1000): Patch => ({
+  collected: { total, count: 1, by_method: [{ method: 'cash', amount: total, count: 1 }] },
+  previous: { from: '', to: '', total: previousTotal, count: 1, by_method: [] },
+  refunded: { total: 0, count: 0, by_method: [], previous: { from: '', to: '', total: 0, count: 0, by_method: [] } },
+  net: { total, previous: { total: previousTotal } },
   split: {
-    total_revenue: 1500, plotline_fees: 20, owner_earnings: 1480,
-    previous: { total_revenue: 1000, plotline_fees: 10, owner_earnings: 990 },
+    total_revenue: total, plotline_fees: 0, owner_earnings: total,
+    previous: { total_revenue: previousTotal, plotline_fees: 0, owner_earnings: previousTotal },
   },
-  ...patch,
 })
+
+const REFUNDED: Patch = {
+  refunded: {
+    total: 200, count: 2,
+    by_method: [{ method: 'gcash', amount: 150, count: 1 }, { method: 'cash', amount: 50, count: 1 }],
+    previous: { from: '', to: '', total: 100, count: 1, by_method: [] },
+  },
+  net: { total: 1300, previous: { total: 900 } },
+}
 
 const EMPTY_SCHEDULE: ScheduleData = { venue_id: 'v', schedule_revision: 1, venue_periods: [], courts: [] }
 
@@ -58,54 +92,46 @@ const booking = (court_id: string, hour: number, total_amount: number, status: R
   ({ court_id, slot_start: at(hour), slot_end: at(hour + 1), status, total_amount })
 const TODAYS_BOOKINGS: RangeBooking[] = [booking('A', 1, 350), booking('A', 2, 350), booking('B', 3, 500), booking('A', 4, 999, 'cancelled')]
 
-const ZERO_SPLIT = { total_revenue: 0, plotline_fees: 0, owner_earnings: 0, previous: { total_revenue: 0, plotline_fees: 0, owner_earnings: 0 } }
-
-/** The rows of the revenue split, in order (T11.14). */
-const splitRows = async () => within(await screen.findByRole('list', { name: 'Revenue split' })).getAllByRole('listitem')
-
-/**
- * Elements with this text in the Collected section outside the revenue split (T40.9 moved the split out of that
- * section, so the filter is a no-op there; the Collected line repeats the total revenue's change). Scoped to the
- * section since T30.6: the Refunded and Net sections have change lines of their own.
- */
-function outsideSplit(text: string) {
-  const collected = screen.getByRole('heading', { name: 'Collected' }).closest('section')!
-  const split = screen.queryByRole('list', { name: 'Revenue split' })
-  return within(collected).getAllByText(text).filter((el) => !split?.contains(el))
-}
-
-/** A split row: its label, its amount for the period (its own text) and, when given, its change line. */
-function expectRow(row: HTMLElement, label: string, amount: string | RegExp, sentence?: string) {
-  expect(within(row).getByText(label)).toBeInTheDocument()
-  expect(within(row).getByText(amount)).toBeInTheDocument()
-  if (sentence) expect(within(row).getByText(sentence)).toBeInTheDocument()
-}
-
 const FEE_NOTE = /per confirmed online booking, paid by the player/
 
 beforeAll(async () => {
   await import('../../components/Calendar')
 })
 
-function renderSection() {
+/** `search` is appended to `?view=insights` (e.g. `&period=today`). */
+function renderSection(search = '') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(<QueryClientProvider client={client}><MemoryRouter><EarningsSection today={TODAY} timeZone="Asia/Manila" currency="PHP" /></MemoryRouter></QueryClientProvider>)
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[`/admin?view=insights${search}`]}>
+        <EarningsSection today={TODAY} timeZone="Asia/Manila" currency="PHP" />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
 }
 
-/** T40.9: Earnings opens on This month; the tests that read "yesterday" press Today first and wait for its figures. */
+/** T42.6: the Today preset is URL state, so the tests that read "yesterday" open on it. */
 async function renderToday() {
   const user = userEvent.setup()
-  renderSection()
-  await user.click(await screen.findByRole('button', { name: 'Today' }))
-  await waitFor(() => expect(document.querySelector('.earnings-figures')).not.toBeNull())
+  renderSection('&period=today')
+  await screen.findByRole('list', { name: 'Earnings receipt' })
   return user
 }
 
-const headingsOf = (el: Element | null) => within(el as HTMLElement).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
+const region = () => screen.getByRole('region', { name: 'Earnings' })
+const receiptRows = async () => within(await screen.findByRole('list', { name: 'Earnings receipt' })).getAllByRole('listitem')
+const FEES = (n: number | string) => new RegExp(`^[-−]₱${n}$`)
+
+/** A receipt row: its label and its amount (the element whose whole text is the amount). */
+function expectRow(row: HTMLElement, label: string, amount: string | RegExp) {
+  expect(within(row).getByText(label)).toBeInTheDocument()
+  expect(within(row).getByText(amount)).toBeInTheDocument()
+}
 
 describe('EarningsSection', () => {
   beforeEach(() => {
-    vi.mocked(fetchEarnings).mockReset().mockResolvedValue(result())
+    vi.mocked(fetchEarnings).mockReset()
+    serve()
     vi.mocked(fetchBookingsInRange).mockReset().mockResolvedValue(TODAYS_BOOKINGS)
     vi.mocked(fetchSchedule).mockReset().mockResolvedValue(EMPTY_SCHEDULE)
     vi.mocked(fetchPlatformFee).mockReset().mockResolvedValue(10)
@@ -117,106 +143,274 @@ describe('EarningsSection', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Loading…')
   })
 
-  it('T40.9: opens on This month, the whole calendar month, with the chart', async () => {
+  it('T42.6: opens on This month to date (the 1st to today) with the chart, and asks for the same days of last month', async () => {
     renderSection()
     expect(await screen.findByRole('group', { name: 'Collected per day chart' })).toBeInTheDocument()
-    expect(fetchEarnings).toHaveBeenCalledWith('2026-10-01', '2026-10-31')
+    expect(fetchEarnings).toHaveBeenCalledWith('2026-10-01', '2026-10-25')
+    expect(fetchEarnings).toHaveBeenCalledWith('2026-09-01', '2026-09-25')
+    expect(fetchEarnings).not.toHaveBeenCalledWith('2026-10-01', '2026-10-31')
     expect(fetchEarnings).not.toHaveBeenCalledWith(TODAY, TODAY)
     const periods = within(screen.getByRole('group', { name: 'Period' }))
     expect(periods.getByRole('button', { name: 'This month' })).toHaveAttribute('aria-pressed', 'true')
     expect(periods.getByRole('button', { name: 'Today' })).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.queryByText('50% vs yesterday')).toBeNull()
-    expect(within(screen.getByRole('heading', { name: 'Collected' }).closest('section')!).getByText('50% vs the previous 31 days')).toBeInTheDocument()
   })
 
-  it('T40.9: over one day the Collected section holds only the total and its change, the chart follows, then the breakdown', async () => {
+  it('T42.6: the period buttons are Today, This week, This month, Last month and Custom range, in that order', () => {
     renderSection()
-    await screen.findByRole('group', { name: 'Collected per day chart' })
-    const main = document.querySelector('.revenue-main')!
-    expect(headingsOf(main)).toEqual(['Collected', 'Collected per day', 'Paid with', 'After Plotline fees'])
-    expect(main.firstElementChild).toBe(screen.getByRole('heading', { name: 'Collected' }).closest('section'))
-    expect(main.lastElementChild).toHaveClass('earnings-breakdown')
-    const collected = within(main.firstElementChild as HTMLElement)
-    expect(collected.getByText('₱1,500')).toHaveClass('big-number')
-    expect(collected.queryByRole('list')).toBeNull()
-    expect(collected.queryByText(FEE_NOTE)).toBeNull()
-    const breakdown = main.querySelector('.earnings-breakdown')!
-    expect(within(breakdown as HTMLElement).getByRole('list', { name: 'Collected by method' })).toBeInTheDocument()
-    expect(within(breakdown as HTMLElement).getByRole('list', { name: 'Revenue split' })).toBeInTheDocument()
-    // No refunds by method in this fixture: no such section.
-    expect(within(breakdown as HTMLElement).queryByRole('list', { name: 'Refunded by method' })).toBeNull()
-    expect(headingsOf(document.querySelector('.revenue-side'))).toEqual(
-      ['Average per day', 'Refunded', 'Net', 'Your earnings after fees', 'Coming up'])
-    expect(document.querySelector('.dash-cards')).toBeNull()
+    const buttons = within(screen.getByRole('group', { name: 'Period' })).getAllByRole('button').map((b) => b.textContent)
+    expect(buttons).toEqual(['Today', 'This week', 'This month', 'Last month', 'Custom range'])
   })
 
-  it('T40.9: with nothing collected the Paid with section says so', async () => {
-    vi.mocked(fetchEarnings).mockResolvedValue(result({ collected: { total: 0, count: 0, by_method: [] } }))
-    renderSection()
-    await screen.findByRole('group', { name: 'Collected per day chart' })
-    const breakdown = document.querySelector('.earnings-breakdown') as HTMLElement
-    expect(within(breakdown).getByRole('heading', { name: 'Paid with' })).toBeInTheDocument()
-    expect(within(breakdown).getByText('Nothing collected in this period.')).toBeInTheDocument()
+  describe('the receipt (T42.6, F7)', () => {
+    it('lists Collected, Refunded, Plotline fees and Your earnings in that order, over a range', async () => {
+      renderSection()
+      await screen.findByRole('group', { name: 'Collected per day chart' })
+      const rows = await receiptRows()
+      expect(rows).toHaveLength(4)
+      expectRow(rows[0], 'Collected', '₱1,500')
+      expectRow(rows[1], 'Refunded', '₱0')
+      expectRow(rows[2], 'Plotline fees', FEES(20))
+      expectRow(rows[3], 'Your earnings', '₱1,480')
+    })
+
+    it('Your earnings is the last row, on the accent band (split-total), and the others are not', async () => {
+      renderSection()
+      const rows = await receiptRows()
+      expect(rows[3]).toHaveClass('split-total')
+      for (const row of rows.slice(0, 3)) expect(row).not.toHaveClass('split-total')
+    })
+
+    it('shows Refunded and the fees as negative amounts and takes the refunds off Your earnings', async () => {
+      serve({ '2026-10-01': REFUNDED })
+      renderSection()
+      const rows = await receiptRows()
+      expectRow(rows[0], 'Collected', '₱1,500')
+      expectRow(rows[1], 'Refunded', FEES(200))
+      expectRow(rows[2], 'Plotline fees', FEES(20))
+      // 1,500 collected - 200 refunded - 20 fees.
+      expectRow(rows[3], 'Your earnings', '₱1,280')
+      expect(within(rows[1]).queryByText('₱200')).toBeNull()
+      expect(within(rows[2]).queryByText('₱20')).toBeNull()
+    })
+
+    it('shows centavos in a refunded amount and in Your earnings', async () => {
+      serve({
+        '2026-10-01': {
+          refunded: { total: 150.5, count: 1, by_method: [{ method: 'maya', amount: 150.5, count: 1 }], previous: { from: '', to: '', total: 0, count: 0, by_method: [] } },
+        },
+      })
+      renderSection()
+      const rows = await receiptRows()
+      expectRow(rows[1], 'Refunded', FEES('150.50'))
+      expectRow(rows[3], 'Your earnings', '₱1,329.50')
+    })
+
+    it('has exactly one change line for the card, worded against last month', async () => {
+      serve({ '2026-10-01': plain(1500), '2026-09-01': plain(1000) })
+      renderSection()
+      await receiptRows()
+      const lines = region().querySelectorAll('.change-line')
+      expect(lines).toHaveLength(1)
+      expect(within(lines[0] as HTMLElement).getByText('50% vs last month')).toBeInTheDocument()
+      expect(lines[0]).toHaveAttribute('data-direction', 'up')
+      expect(lines[0]).toHaveAttribute('data-tone', 'good')
+      expect(within(lines[0] as HTMLElement).getByText('Up 50% on last month').closest('.sr-only')).not.toBeNull()
+    })
+
+    it('says less, with the percentage, when the figures went down (red)', async () => {
+      serve({ '2026-10-01': plain(800), '2026-09-01': plain(1000) })
+      renderSection()
+      await receiptRows()
+      const lines = region().querySelectorAll('.change-line')
+      expect(lines).toHaveLength(1)
+      expect(lines[0]).toHaveTextContent('20% vs last month')
+      expect(lines[0]).toHaveAttribute('data-direction', 'down')
+      expect(lines[0]).toHaveAttribute('data-tone', 'bad')
+    })
+
+    it('says the same when nothing changed', async () => {
+      serve({ '2026-10-01': plain(1000), '2026-09-01': plain(1000) })
+      renderSection()
+      await receiptRows()
+      const lines = region().querySelectorAll('.change-line')
+      expect(lines).toHaveLength(1)
+      expect(lines[0]).toHaveTextContent('the same as last month')
+    })
+
+    it('compares the month with the same days of last month, not with get_earnings\' own previous range', async () => {
+      // get_earnings' own `previous` says 5,000; the comparison range (Sep 1-25) says 1,000: 1,500 against 1,000 is 50%.
+      serve({ '2026-10-01': { ...plain(1500), previous: { from: '2026-08-31', to: '2026-09-30', total: 5000, count: 1, by_method: [] } }, '2026-09-01': plain(1000) })
+      renderSection()
+      await receiptRows()
+      expect(region().querySelector('.change-line')).toHaveTextContent('50% vs last month')
+    })
+
+    it('leaves out the percentage when there was nothing before (Today)', async () => {
+      serve({ [TODAY]: plain(360, 0) })
+      await renderToday()
+      const lines = region().querySelectorAll('.change-line')
+      expect(lines).toHaveLength(1)
+      expect(lines[0]).toHaveTextContent('₱360 vs yesterday')
+    })
+
+    it('still shows the figures when the comparison range fails to load, with no error for it', async () => {
+      vi.mocked(fetchEarnings).mockImplementation(async (from: string, to: string) => {
+        if (from === '2026-09-01') throw new TypeError('Failed to fetch')
+        return result(from, to)
+      })
+      renderSection()
+      const rows = await receiptRows()
+      expectRow(rows[0], 'Collected', '₱1,500')
+      expectRow(rows[3], 'Your earnings', '₱1,480')
+      expect(screen.queryByText(/Could not reach the server/)).toBeNull()
+    })
+
+    it('reads a missing split as zero fees and zero earnings', async () => {
+      serve({ '2026-10-01': { split: null } })
+      renderSection()
+      const rows = await receiptRows()
+      expectRow(rows[2], 'Plotline fees', /^-?₱0$/)
+      expectRow(rows[3], 'Your earnings', '₱0')
+    })
+
+    it('Net, Total revenue, Your earnings after fees, After Plotline fees and the Revenue split are gone, and Collected and Refunded are not headings', async () => {
+      renderSection()
+      await screen.findByRole('group', { name: 'Collected per day chart' })
+      await receiptRows()
+      for (const name of ['Net', 'Total revenue', 'Your earnings after fees', 'After Plotline fees', 'Collected', 'Refunded']) {
+        expect(screen.queryByRole('heading', { name }), name).toBeNull()
+      }
+      expect(screen.queryByRole('list', { name: 'Revenue split' })).toBeNull()
+      expect(screen.queryByText('Total revenue')).toBeNull()
+      expect(screen.queryByText('Collected minus refunded.')).toBeNull()
+    })
+
+    it('keeps Paid with, in a list named Collected by method, under the receipt', async () => {
+      renderSection()
+      await screen.findByRole('group', { name: 'Collected per day chart' })
+      const receipt = await screen.findByRole('list', { name: 'Earnings receipt' })
+      const paidWith = screen.getByRole('heading', { name: 'Paid with' })
+      expect(receipt.compareDocumentPosition(paidWith) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      const methods = within(screen.getByRole('list', { name: 'Collected by method' })).getAllByRole('listitem')
+      expect(methods.map((li) => li.textContent)).toEqual(['Cash (2)₱1,000', 'PayMongo (1)₱500'])
+    })
+
+    it('says so under Paid with when nothing was collected', async () => {
+      serve({ '2026-10-01': { collected: { total: 0, count: 0, by_method: [] } } })
+      renderSection()
+      await receiptRows()
+      expect(within(screen.getByRole('heading', { name: 'Paid with' }).closest('section')!).getByText('Nothing collected in this period.')).toBeInTheDocument()
+    })
   })
 
-  it('T40.9: Today shows four figures, no chart, average or earnings-after-fees, then the breakdown', async () => {
-    await renderToday()
-    const figures = document.querySelector('.earnings-figures')!
-    expect(headingsOf(figures)).toEqual(['Collected', 'Refunded', 'Net', 'Coming up'])
-    for (const s of figures.querySelectorAll('section')) expect(s.querySelector('.big-number')).not.toBeNull()
-    expect(document.querySelector('.dash-cards')).toBeNull()
-    expect(document.querySelector('.revenue-layout')).toBeNull()
-    expect(screen.queryByRole('heading', { name: 'Average per day' })).toBeNull()
-    expect(screen.queryByRole('heading', { name: 'Your earnings after fees' })).toBeNull()
-    expect(screen.queryByRole('group', { name: 'Collected per day chart' })).toBeNull()
-    const breakdown = document.querySelector('.earnings-breakdown') as HTMLElement
-    expect(figures.compareDocumentPosition(breakdown) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(headingsOf(breakdown)).toEqual(['Paid with', 'After Plotline fees'])
-    expect(figures).not.toContainElement(screen.getByRole('list', { name: 'Revenue split' }))
-    expect(within(breakdown).getByRole('list', { name: 'Revenue split' })).toBeInTheDocument()
-    expect(within(breakdown).getByRole('list', { name: 'Collected by method' })).toBeInTheDocument()
-    // The rebooked line stays after the figures and the breakdown.
-    const rebooked = screen.getByText(/Booked again with Same time next week/)
-    expect(breakdown.compareDocumentPosition(rebooked) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  describe('over a range, the side column (T42.6)', () => {
+    it('has Average per day, Coming up and Rebooked weekly as headings, and no Refunded or Net figure', async () => {
+      renderSection()
+      await screen.findByRole('group', { name: 'Collected per day chart' })
+      for (const name of ['Average per day', 'Coming up', 'Rebooked weekly']) {
+        expect(await screen.findByRole('heading', { name, level: 3 }), name).toBeInTheDocument()
+      }
+    })
+
+    it('Average per day divides by the days so far: 1,500 over the 25 days up to today', async () => {
+      renderSection()
+      const card = (await screen.findByRole('heading', { name: 'Average per day' })).closest('section')!
+      expect(within(card).getByText('₱60')).toBeInTheDocument()
+    })
+
+    it('Coming up shows the count and what it is worth', async () => {
+      renderSection()
+      const card = (await screen.findByRole('heading', { name: 'Coming up' })).closest('section')!
+      expect(within(card).getByText('2')).toHaveClass('big-number')
+      expect(within(card).getByText('confirmed bookings not played yet, worth ₱1,300.')).toBeInTheDocument()
+    })
   })
 
-  it('T40.9: Today stays selectable and asks for today alone', async () => {
-    await renderToday()
-    expect(fetchEarnings).toHaveBeenCalledWith(TODAY, TODAY)
-    expect(screen.getByRole('button', { name: 'Today' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'This month' })).toHaveAttribute('aria-pressed', 'false')
-  })
+  describe('Today (T42.6)', () => {
+    it('uses the receipt for the day\'s figures, with Coming up, and no chart, average or old headings', async () => {
+      await renderToday()
+      const rows = await receiptRows()
+      expect(rows).toHaveLength(4)
+      expectRow(rows[0], 'Collected', '₱1,500')
+      expectRow(rows[1], 'Refunded', '₱0')
+      expectRow(rows[2], 'Plotline fees', FEES(20))
+      expectRow(rows[3], 'Your earnings', '₱1,480')
+      expect(rows[3]).toHaveClass('split-total')
+      expect(screen.getByRole('heading', { name: 'Coming up' })).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'Average per day' })).toBeNull()
+      for (const name of ['Net', 'Your earnings after fees', 'After Plotline fees', 'Refunded', 'Collected']) {
+        expect(screen.queryByRole('heading', { name }), name).toBeNull()
+      }
+      expect(screen.queryByRole('list', { name: 'Revenue split' })).toBeNull()
+      expect(screen.queryByRole('group', { name: 'Collected per day chart' })).toBeNull()
+      expect(document.querySelector('.revenue-layout')).toBeNull()
+    })
 
-  it("shows today's money by method, the change since yesterday, hours and what's coming up", async () => {
-    await renderToday()
-    expect(await screen.findByText('₱1,500', { selector: '.big-number' })).toBeInTheDocument()
-    expect(fetchEarnings).toHaveBeenCalledWith(TODAY, TODAY)
-    expect(screen.getByRole('button', { name: 'Today' })).toHaveAttribute('aria-pressed', 'true')
-    expect(outsideSplit('50% vs yesterday')).toHaveLength(1)
-    const methods = within(screen.getByRole('list', { name: 'Collected by method' })).getAllByRole('listitem')
-    expect(methods.map((li) => li.textContent)).toEqual(['Cash (2)₱1,000', 'PayMongo (1)₱500'])
-    expect(screen.getByText('confirmed bookings not played yet, worth ₱1,300.')).toBeInTheDocument()
+    it('stays selectable and asks for today alone, with no comparison range', async () => {
+      await renderToday()
+      expect(fetchEarnings).toHaveBeenCalledWith(TODAY, TODAY)
+      expect(fetchEarnings).toHaveBeenCalledTimes(1)
+      expect(screen.getByRole('button', { name: 'Today' })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByRole('button', { name: 'This month' })).toHaveAttribute('aria-pressed', 'false')
+    })
 
-    // T40.6: courts ranked replaces the split bars (T11.5): Tennis Court (100%, capped) before Badminton 1 (25%).
-    expect(fetchBookingsInRange).toHaveBeenCalledWith('2026-10-24T16:00:00.000Z', '2026-10-25T16:00:00.000Z')
-    const ranked = await screen.findByRole('table', { name: 'Courts ranked by occupancy' })
-    expect(within(ranked).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(
-      ['Court', 'Sport', 'Occupancy', 'Booked', 'Open play', 'Court revenue'])
-    const rows = within(ranked).getAllByRole('row').slice(1).map((r) => r.textContent)
-    expect(rows).toEqual([
-      'Tennis CourtTennis100%3 h0 h₱500',
-      'Badminton 1Badminton25%4 h2 h₱700',
-      'All courts39%7 h2 h₱1,200',
-    ])
-    // Today is one day: no heatmap.
-    expect(screen.queryByRole('table', { name: 'Booked hours by day and time' })).toBeNull()
-    // One day: no chart.
-    expect(screen.queryByRole('table', { name: 'Collected per day', hidden: true })).toBeNull()
-    expect(screen.queryByRole('group', { name: 'Collected per day chart' })).toBeNull()
+    it("shows today's money by method, the change since yesterday, and what's coming up", async () => {
+      serve({
+        [TODAY]: {
+          ...plain(1500, 1000),
+          collected: { total: 1500, count: 3, by_method: [{ method: 'cash', amount: 1000, count: 2 }, { method: 'paymongo', amount: 500, count: 1 }] },
+        },
+      })
+      await renderToday()
+      expect(region().querySelectorAll('.change-line')).toHaveLength(1)
+      expect(region().querySelector('.change-line')).toHaveTextContent('50% vs yesterday')
+      const methods = within(screen.getByRole('list', { name: 'Collected by method' })).getAllByRole('listitem')
+      expect(methods.map((li) => li.textContent)).toEqual(['Cash (2)₱1,000', 'PayMongo (1)₱500'])
+      expect(screen.getByText('confirmed bookings not played yet, worth ₱1,300.')).toBeInTheDocument()
+
+      // T40.6: courts ranked: Tennis Court (100%, capped) before Badminton 1 (25%).
+      expect(fetchBookingsInRange).toHaveBeenCalledWith('2026-10-24T16:00:00.000Z', '2026-10-25T16:00:00.000Z')
+      const ranked = await screen.findByRole('table', { name: 'Courts ranked by occupancy' })
+      expect(within(ranked).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(
+        ['Court', 'Sport', 'Occupancy', 'Booked', 'Open play', 'Court revenue'])
+      const rows = within(ranked).getAllByRole('row').slice(1).map((r) => r.textContent)
+      expect(rows).toEqual([
+        'Tennis CourtTennis100%3 h0 h₱500',
+        'Badminton 1Badminton25%4 h2 h₱700',
+        'All courts39%7 h2 h₱1,200',
+      ])
+      // Today is one day: no heatmap, no chart.
+      expect(screen.queryByRole('table', { name: 'Booked hours by day and time' })).toBeNull()
+      expect(screen.queryByRole('table', { name: 'Collected per day', hidden: true })).toBeNull()
+    })
+
+    it('says when nothing came in, and shows the refunds owed apart, linked to settle them', async () => {
+      serve({
+        [TODAY]: {
+          collected: { total: 0, count: 0, by_method: [] },
+          previous: { from: '2026-10-24', to: '2026-10-24', total: 0, count: 0, by_method: [] },
+          refunds_due: { count: 1, total: 300 },
+          coming_up: { count: 1, value: 300 },
+          split: { total_revenue: 0, plotline_fees: 0, owner_earnings: 0, previous: { total_revenue: 0, plotline_fees: 0, owner_earnings: 0 } },
+        },
+      })
+      await renderToday()
+      expect(await screen.findByText('Nothing collected in this period.')).toBeInTheDocument()
+      expect(region().querySelector('.change-line')).toHaveTextContent('the same as yesterday')
+      const rows = await receiptRows()
+      expectRow(rows[0], 'Collected', '₱0')
+      expectRow(rows[3], 'Your earnings', '₱0')
+      const owed = screen.getByText(/Refunds owed:/)
+      expect(owed).toHaveTextContent('Refunds owed: ₱300 (1 refund). Settle them')
+      expect(owed).toHaveAttribute('role', 'status')
+      expect(within(owed).getByRole('link', { name: 'Settle them' })).toHaveAttribute('href', '/admin/bookings?status=all&refund=owed')
+      expect(screen.queryByText(/received online but not accepted/)).not.toBeInTheDocument()
+      expect(screen.getByText('confirmed booking not played yet, worth ₱300.')).toBeInTheDocument()
+    })
   })
 
   it('with one court, the ranking has that court and an All courts row with the same figures', async () => {
-    vi.mocked(fetchEarnings).mockResolvedValue(result({
+    vi.mocked(fetchEarnings).mockImplementation(async (from: string, to: string) => result(from, to, {
       courts: [{ court_id: 'A', name: 'Badminton 1', sport: 'badminton', open_hours: 10, blackout_hours: 0, sold_hours: 5, open_play_hours: 0 }],
       sports: [{ sport: 'badminton', open_hours: 10, blackout_hours: 0, sold_hours: 5, open_play_hours: 0 }],
     }))
@@ -228,31 +422,10 @@ describe('EarningsSection', () => {
     expect(rows[1]).toHaveTextContent(/^All courts50%5 h0 h₱700$/)
   })
 
-  it('switches to this week (Monday to Sunday) and lists each day in the table', async () => {
-    const user = userEvent.setup()
-    renderSection()
-    await screen.findByText('₱1,500', { selector: '.big-number' })
-    vi.mocked(fetchEarnings).mockResolvedValue(result({
-      from: '2026-10-19', to: TODAY,
-      daily: [{ date: '2026-10-19', collected: 400, sold_hours: 2 }, { date: '2026-10-20', collected: 0, sold_hours: 0 }],
-      previous: { from: '2026-10-12', to: '2026-10-18', total: 2000, count: 4, by_method: [] },
-    }))
-    await user.click(screen.getByRole('button', { name: 'This week' }))
-    expect(fetchEarnings).toHaveBeenCalledWith('2026-10-19', TODAY)
-    expect(await screen.findByText('25% vs last week')).toBeInTheDocument()
-    // T40.5: the chart is drawn and the same days are in the table behind "Show as table".
-    expect(screen.getByRole('group', { name: 'Collected per day chart' })).toBeInTheDocument()
-    await user.click(screen.getByText('Show as table'))
-    const table = screen.getByRole('table', { name: 'Collected per day' })
-    const rows = within(table).getAllByRole('row').slice(1)
-    const cells = rows.map((r) => within(r).getAllByRole('cell').map((c) => c.textContent))
-    expect(cells.map((c) => [c[0], c[1], c[c.length - 1]])).toEqual([['Mon, Oct 19', '₱400', '2 h'], ['Tue, Oct 20', '₱0', '0 h']])
-  })
-
   it('asks for valid dates on a custom range before loading', async () => {
     const user = userEvent.setup()
     renderSection()
-    await screen.findByText('₱1,500', { selector: '.big-number' })
+    await screen.findByRole('group', { name: 'Collected per day chart' })
     await user.click(screen.getByRole('button', { name: 'Custom range' }))
     expect(fetchEarnings).toHaveBeenCalledWith('2026-09-26', TODAY) // the last 30 days by default
     const to = screen.getByRole('group', { name: 'To' })
@@ -263,153 +436,55 @@ describe('EarningsSection', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('The end date is before the start date.')
   })
 
-  it('says when nothing came in, and shows the refunds owed apart', async () => {
-    vi.mocked(fetchEarnings).mockResolvedValue(result({
-      collected: { total: 0, count: 0, by_method: [] },
-      previous: { from: '2026-10-24', to: '2026-10-24', total: 0, count: 0, by_method: [] },
-      refunds_due: { count: 1, total: 300 },
-      coming_up: { count: 1, value: 300 },
-      split: ZERO_SPLIT,
-    }))
-    await renderToday()
-    expect(await screen.findByText('Nothing collected in this period.')).toBeInTheDocument()
-    // The Collected total says it once, outside the split; each split row (T11.14) says it itself.
-    expect(outsideSplit('the same as yesterday')).toHaveLength(1)
-    const rows = await splitRows()
-    expectRow(rows[0], 'Total revenue', '₱0', 'the same as yesterday')
-    expectRow(rows[1], 'Plotline fees', /^-?₱0$/, 'the same as yesterday')
-    expectRow(rows[2], 'Your earnings', '₱0', 'the same as yesterday')
-    expect(screen.getByRole('status')).toHaveTextContent('Refunds owed: ₱300 (1 refund). Settle them')
-    // T40.9: on Today the warning sits after the figures, outside every figure section.
-    expect(screen.getByRole('status').closest('.earnings-figures > section')).toBeNull()
-    expect(document.querySelector('.earnings-figures')!.compareDocumentPosition(screen.getByRole('status')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(screen.queryByText(/received online but not accepted/)).not.toBeInTheDocument()
-    expect(screen.getByText('confirmed booking not played yet, worth ₱300.')).toBeInTheDocument()
-  })
-
-  describe('revenue split (T11.14)', () => {
-    it('shows total revenue, your earnings and Plotline fees under After Plotline fees, each against yesterday', async () => {
-      await renderToday()
-      const rows = await splitRows()
-      expect(rows).toHaveLength(3)
-      expectRow(rows[0], 'Total revenue', '₱1,500', '50% vs yesterday')
-      expectRow(rows[1], 'Plotline fees', '-₱20', '100% vs yesterday')
-      expectRow(rows[2], 'Your earnings', '₱1,480', '49% vs yesterday')
-      // T40.9: in the After Plotline fees section of the breakdown, not in the Collected section.
-      const section = screen.getByRole('heading', { name: 'After Plotline fees' }).closest('section')!
-      expect(section).toContainElement(screen.getByRole('list', { name: 'Revenue split' }))
-      expect(section.closest('.earnings-breakdown')).not.toBeNull()
-      expect(screen.getByRole('heading', { name: 'Collected' }).closest('section')).not.toContainElement(screen.getByRole('list', { name: 'Revenue split' }))
-    })
-
-    it('T40.8: the fees row is neutral, the other rows are green when up, and a split change line is a span', async () => {
-      await renderToday()
-      const rows = await splitRows()
-      const line = (row: HTMLElement) => row.querySelector('.change-line')!
-      expect(line(rows[0])).toHaveAttribute('data-tone', 'good')
-      expect(line(rows[1])).toHaveAttribute('data-direction', 'up')
-      expect(line(rows[1])).toHaveAttribute('data-tone', 'neutral')
-      expect(line(rows[2])).toHaveAttribute('data-tone', 'good')
-      expect(line(rows[0]).tagName).toBe('SPAN')
-      expect(within(rows[0]).getByText('Up 50% on yesterday').closest('.sr-only')).not.toBeNull()
-      expect(rows[0].textContent).not.toMatch(/[▲▼]|more than/)
-    })
-
-    it('emphasizes Your earnings as the last row and shows the fees as a negative amount (T17.34)', async () => {
+  describe('the fee note, in a toggletip (T42.6, F25)', () => {
+    it('is behind an "About Plotline fees" button, and the text stays in the DOM, with the current fee in the venue currency', async () => {
       renderSection()
-      const rows = await splitRows()
-      expect(rows[2]).toHaveClass('split-total')
-      expect(rows[0]).not.toHaveClass('split-total')
-      expect(rows[1]).not.toHaveClass('split-total')
-      expect(within(rows[1]).getByText('Plotline fees')).toBeInTheDocument()
-      expect(within(rows[1]).getByText('-₱20')).toBeInTheDocument()
-      expect(within(rows[1]).queryByText('₱20')).not.toBeInTheDocument()
+      await receiptRows()
+      const note = await screen.findByText(FEE_NOTE)
+      expect(note).toHaveTextContent("Plotline fees are Plotline's booking fee: ₱10 per confirmed online booking, paid by the player")
+      expect(screen.getByRole('button', { name: 'About Plotline fees' })).toHaveAttribute('aria-expanded', 'false')
     })
 
-    it('explains the fee with the current fee in the venue currency', async () => {
+    it('opens on click and closes on Escape', async () => {
+      const user = userEvent.setup()
       renderSection()
-      await splitRows()
-      expect(await screen.findByText(FEE_NOTE)).toHaveTextContent('₱10 per confirmed online booking, paid by the player')
-      expect(screen.getByRole('heading', { name: 'After Plotline fees' }).closest('section')).toContainElement(screen.getByText(FEE_NOTE))
-      expect(screen.getByRole('heading', { name: 'Collected' }).closest('section')).not.toContainElement(screen.getByText(FEE_NOTE))
+      const button = await screen.findByRole('button', { name: 'About Plotline fees' })
+      await user.click(button)
+      expect(button).toHaveAttribute('aria-expanded', 'true')
+      await user.keyboard('{Escape}')
+      expect(button).toHaveAttribute('aria-expanded', 'false')
     })
 
-    it('shows centavos in the fee note when the fee has them', async () => {
+    it('belongs to the Plotline fees row', async () => {
+      renderSection()
+      const rows = await receiptRows()
+      expect(within(rows[2]).getByRole('button', { name: 'About Plotline fees' })).toBeInTheDocument()
+      expect(within(rows[2]).getByText(FEE_NOTE)).toBeInTheDocument()
+    })
+
+    it('shows centavos when the fee has them', async () => {
       vi.mocked(fetchPlatformFee).mockResolvedValue(12.5)
       renderSection()
       expect(await screen.findByText(FEE_NOTE)).toHaveTextContent('₱12.50 per confirmed online booking, paid by the player')
     })
 
-    it('says less, with the percentage, when the figures went down', async () => {
-      vi.mocked(fetchEarnings).mockResolvedValue(result({
-        collected: { total: 800, count: 2, by_method: [{ method: 'cash', amount: 800, count: 2 }] },
-        split: { total_revenue: 800, plotline_fees: 0, owner_earnings: 800, previous: { total_revenue: 1000, plotline_fees: 10, owner_earnings: 990 } },
-      }))
-      await renderToday()
-      const rows = await splitRows()
-      expectRow(rows[0], 'Total revenue', '₱800', '20% vs yesterday')
-      expectRow(rows[1], 'Plotline fees', /^-?₱0$/, '100% vs yesterday')
-      expectRow(rows[2], 'Your earnings', '₱800', '19% vs yesterday')
-    })
-
-    it('leaves out the percentage when there was nothing before', async () => {
-      vi.mocked(fetchEarnings).mockResolvedValue(result({
-        collected: { total: 360, count: 1, by_method: [{ method: 'paymongo', amount: 360, count: 1 }] },
-        previous: { from: '2026-10-24', to: '2026-10-24', total: 0, count: 0, by_method: [] },
-        split: { total_revenue: 360, plotline_fees: 10, owner_earnings: 350, previous: { total_revenue: 0, plotline_fees: 0, owner_earnings: 0 } },
-      }))
-      await renderToday()
-      const rows = await splitRows()
-      expect(rows[0]).toHaveTextContent('₱360 vs yesterday')
-      expect(rows[1]).toHaveTextContent('₱10 vs yesterday')
-      expectRow(rows[2], 'Your earnings', '₱350', '₱350 vs yesterday')
-      // The Collected line words it the same way (it uses ChangeLine too).
-      expect(outsideSplit('₱360 vs yesterday')).toHaveLength(1)
-    })
-
-    it('compares with last week on the week view', async () => {
-      const user = userEvent.setup()
-      renderSection()
-      await screen.findByText('₱1,500', { selector: '.big-number' })
-      vi.mocked(fetchEarnings).mockResolvedValue(result({
-        from: '2026-10-19', to: TODAY,
-        previous: { from: '2026-10-12', to: '2026-10-18', total: 1000, count: 2, by_method: [] },
-        split: { total_revenue: 1500, plotline_fees: 30, owner_earnings: 1470, previous: { total_revenue: 1000, plotline_fees: 30, owner_earnings: 970 } },
-      }))
-      await user.click(screen.getByRole('button', { name: 'This week' }))
-      await screen.findAllByText(/last week/)
-      const rows = await splitRows()
-      expect(rows[1]).toHaveTextContent('the same as last week')
-      expect(rows[2]).toHaveTextContent('52% vs last week')
-    })
-
-    it('reads a missing split as zero', async () => {
-      vi.mocked(fetchEarnings).mockResolvedValue(result({ split: null }))
-      await renderToday()
-      const rows = await splitRows()
-      expectRow(rows[0], 'Total revenue', '₱0', 'the same as yesterday')
-      expectRow(rows[1], 'Plotline fees', /^-?₱0$/, 'the same as yesterday')
-      expectRow(rows[2], 'Your earnings', '₱0', 'the same as yesterday')
-    })
-
-    it('leaves out the fee note while the fee loads, and still shows the split', async () => {
+    it('leaves out the note while the fee loads, and still shows the receipt', async () => {
       vi.mocked(fetchPlatformFee).mockReturnValue(new Promise(() => {}))
       renderSection()
-      expect(await splitRows()).toHaveLength(3)
+      expect(await receiptRows()).toHaveLength(4)
       expect(screen.queryByText(FEE_NOTE)).toBeNull()
     })
 
-    it('leaves out the fee note when the fee fails to load, and the rest of the section still renders', async () => {
+    it('leaves out the note when the fee fails to load, and the rest of the section still renders', async () => {
       const failure = Promise.reject(new TypeError('Failed to fetch'))
       failure.catch(() => {})
       vi.mocked(fetchPlatformFee).mockReturnValue(failure)
       renderSection()
-      expect(await splitRows()).toHaveLength(3)
+      expect(await receiptRows()).toHaveLength(4)
       await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
       expect(fetchPlatformFee).toHaveBeenCalled()
       expect(screen.queryByText(FEE_NOTE)).toBeNull()
       expect(screen.queryByText(/Could not reach the server/)).toBeNull()
-      expect(screen.getByText('₱1,500', { selector: '.big-number' })).toBeInTheDocument()
       expect(screen.getByRole('list', { name: 'Collected by method' })).toBeInTheDocument()
     })
   })
@@ -418,9 +493,9 @@ describe('EarningsSection', () => {
     vi.mocked(fetchEarnings).mockRejectedValue(new TypeError('Failed to fetch'))
     renderSection()
     expect(await screen.findByText(/Could not reach the server/)).toBeInTheDocument()
-    vi.mocked(fetchEarnings).mockResolvedValue(result())
+    serve()
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByText('₱1,500', { selector: '.big-number' })).toBeInTheDocument()
+    expect(await screen.findByRole('list', { name: 'Earnings receipt' })).toBeInTheDocument()
   })
 
   describe('CSV export (T10.8)', () => {
@@ -452,13 +527,22 @@ describe('EarningsSection', () => {
       expect(vi.mocked(downloadCsv).mock.calls[1][1]).toContain('"ana@example.com"')
     })
 
-    it('T40.9: on open the export covers the whole of this month', async () => {
+    it('T42.6: on open the export covers this month to date, the range shown', async () => {
       const user = userEvent.setup()
       renderSection()
       await screen.findByRole('group', { name: 'Collected per day chart' })
       await user.click(screen.getByRole('button', { name: 'Export bookings (CSV)' }))
-      expect(fetchBookingsForExport).toHaveBeenCalledWith('2026-09-30T16:00:00.000Z', '2026-10-31T16:00:00.000Z')
-      expect(vi.mocked(downloadCsv).mock.calls[0][0]).toBe(`bookings_2026-10-01_to_2026-10-31.csv`)
+      // Oct 1 midnight to the midnight after Oct 25, Manila.
+      expect(fetchBookingsForExport).toHaveBeenCalledWith('2026-09-30T16:00:00.000Z', '2026-10-25T16:00:00.000Z')
+      expect(vi.mocked(downloadCsv).mock.calls[0][0]).toBe('bookings_2026-10-01_to_2026-10-25.csv')
+    })
+
+    it('T42.6: Last month exports the whole previous month', async () => {
+      const user = userEvent.setup()
+      renderSection('&period=last-month')
+      await screen.findByRole('group', { name: 'Collected per day chart' })
+      await user.click(screen.getByRole('button', { name: 'Export payments (CSV)' }))
+      expect(vi.mocked(downloadCsv).mock.calls[0][0]).toBe('payments_2026-09-01_to_2026-09-30.csv')
     })
 
     it('exports payments, and says when the export fails', async () => {

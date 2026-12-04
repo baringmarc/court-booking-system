@@ -1,7 +1,9 @@
-// T30.4: the earnings section shows how many bookings came back through "Same time next week" in the period.
+// T30.4, T42.6: the earnings section shows how many bookings came back through "Same time next week" in the period,
+// as the labelled figure Rebooked weekly with a toggletip (F21, F25).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Json } from '../../lib/database.types'
 import { fetchBookingsForExport, fetchBookingsInRange, fetchEarnings, fetchPaymentsForExport, fetchSchedule, type ScheduleData } from './api'
@@ -43,7 +45,7 @@ beforeAll(async () => {
 
 function renderSection() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(<QueryClientProvider client={client}><EarningsSection today={TODAY} timeZone="Asia/Manila" currency="PHP" /></QueryClientProvider>)
+  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/admin?view=insights']}><EarningsSection today={TODAY} timeZone="Asia/Manila" currency="PHP" /></MemoryRouter></QueryClientProvider>)
 }
 
 const EMPTY_SCHEDULE: ScheduleData = { venue_id: 'v', schedule_revision: 1, venue_periods: [], courts: [] }
@@ -57,37 +59,54 @@ beforeEach(() => {
   vi.mocked(fetchPaymentsForExport).mockReset()
 })
 
-describe('EarningsSection: Booked again with Same time next week (T30.4)', () => {
-  it('shows the count for the period', async () => {
+const rebooked = async () => (await screen.findByRole('heading', { name: 'Rebooked weekly', level: 3 })).closest('section')!
+
+describe('EarningsSection: Rebooked weekly (T30.4, T42.6)', () => {
+  it('is an h3 heading with the count for the period as its big number', async () => {
     renderSection()
-    expect(await screen.findByText('Booked again with Same time next week: 3')).toBeInTheDocument()
+    const card = within(await rebooked())
+    expect(card.getByText('3')).toHaveClass('big-number')
   })
 
-  it('shows the line for 0 too', async () => {
+  it('shows 0 too', async () => {
     vi.mocked(fetchEarnings).mockResolvedValue(result({ rebooked: { count: 0 } }))
     renderSection()
-    expect(await screen.findByText('Booked again with Same time next week: 0')).toBeInTheDocument()
+    expect(within(await rebooked()).getByText('0')).toHaveClass('big-number')
   })
 
   it('reads a result without rebooked as 0', async () => {
     vi.mocked(fetchEarnings).mockResolvedValue(result())
     renderSection()
-    expect(await screen.findByText('Booked again with Same time next week: 0')).toBeInTheDocument()
+    expect(within(await rebooked()).getByText('0')).toHaveClass('big-number')
   })
 
-  it('is not a heading and sits outside the Collected and Coming up headings', async () => {
+  it('replaces the old "Booked again with Same time next week" line', async () => {
     renderSection()
-    const line = await screen.findByText('Booked again with Same time next week: 3')
-    expect(line.closest('h1, h2, h3, h4')).toBeNull()
+    await rebooked()
+    expect(screen.queryByText(/Booked again with Same time next week/)).toBeNull()
+  })
+
+  it('explains itself in a toggletip named "About Rebooked weekly", with the text in the DOM and the button in the same figure', async () => {
+    const user = userEvent.setup()
+    renderSection()
+    const card = within(await rebooked())
+    const button = card.getByRole('button', { name: 'About Rebooked weekly' })
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    expect(card.getByText(/Same time next week/)).toBeInTheDocument()
+    await user.click(button)
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    await user.keyboard('{Escape}')
+    expect(button).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('follows the selected period', async () => {
     const user = userEvent.setup()
+    vi.mocked(fetchEarnings).mockImplementation(async (from: string, to: string) =>
+      result({ from, to, rebooked: { count: from === '2026-10-19' ? 7 : 3 } }))
     renderSection()
-    await screen.findByText('Booked again with Same time next week: 3')
-    vi.mocked(fetchEarnings).mockResolvedValue(result({ from: '2026-10-19', to: TODAY, rebooked: { count: 7 } }))
+    expect(within(await rebooked()).getByText('3')).toHaveClass('big-number')
     await user.click(screen.getByRole('button', { name: 'This week' }))
-    expect(await screen.findByText('Booked again with Same time next week: 7')).toBeInTheDocument()
-    expect(screen.queryByText('Booked again with Same time next week: 3')).not.toBeInTheDocument()
+    await waitFor(async () => expect(within(await rebooked()).getByText('7')).toHaveClass('big-number'))
+    expect(fetchEarnings).toHaveBeenCalledWith('2026-10-19', TODAY)
   })
 })

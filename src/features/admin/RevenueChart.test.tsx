@@ -92,3 +92,62 @@ describe('RevenueChart (T40.5)', () => {
     expect(screen.queryByText('No payments in this period yet.')).toBeNull()
   })
 })
+
+// T42.6: for This week and This month the axis runs to the period's end; the line stops at today.
+describe('RevenueChart to come (T42.6)', () => {
+  // Mon Oct 26 to Wed Oct 28 are real; Thu Oct 29 to Sun Nov 1 are to come.
+  const REAL = [day('2026-10-26', 400, 2), day('2026-10-27', 150, 1), day('2026-10-28', 250, 1.5)]
+  const BEFORE = [day('2026-10-19', 300), day('2026-10-20', 100), day('2026-10-21', 50)]
+
+  function week(axisEnd: string | undefined = '2026-11-01') {
+    return render(<RevenueChart points={revenueChartPoints(REAL, BEFORE, axisEnd)} money={money} timeZone="Asia/Manila" />)
+  }
+
+  it('shades the days after today as one region with the visible text "To come"', () => {
+    week()
+    const labels = screen.getAllByText('To come')
+    expect(labels).toHaveLength(1)
+    expect(labels[0]).toBeVisible()
+  })
+
+  it('shows no "To come" when the period ends today', () => {
+    week('2026-10-28')
+    expect(screen.queryByText('To come')).toBeNull()
+  })
+
+  it('stops the current line at the last real day and marks it with a circle (chart-today-marker)', () => {
+    const { container } = week()
+    const marker = container.querySelector('circle.chart-today-marker')
+    expect(marker).not.toBeNull()
+    expect(container.querySelectorAll('.chart-today-marker')).toHaveLength(1)
+    const current = container.querySelector('.chart-current')!.getAttribute('points')!.trim().split(/\s+/)
+    expect(current, 'one point per real day, none for the days to come').toHaveLength(3)
+  })
+
+  it('names each to-come day "<date>: to come", with no money', () => {
+    week()
+    expect(screen.getByRole('img', { name: 'Thu, Oct 29: to come' })).toHaveAttribute('tabindex', '0')
+    expect(screen.getByRole('img', { name: 'Fri, Oct 30: to come' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Sat, Oct 31: to come' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Sun, Nov 1: to come' })).toBeInTheDocument()
+  })
+
+  it('names the real days as before, with the same day of the period before', () => {
+    week()
+    expect(screen.getByRole('img', { name: 'Mon, Oct 26: ₱400 collected, 2 h booked; Mon, Oct 19: ₱300' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Wed, Oct 28: ₱250 collected, 1.5 h booked; Wed, Oct 21: ₱50' })).toBeInTheDocument()
+  })
+
+  it('shows the tooltip for a to-come day on hover', async () => {
+    const user = userEvent.setup()
+    week()
+    await user.hover(screen.getByRole('img', { name: 'Fri, Oct 30: to come' }))
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Fri, Oct 30: to come')
+  })
+
+  it('the scale ignores the days to come', () => {
+    week()
+    expect(screen.getByText('₱400')).toBeInTheDocument() // the top of the scale: the best real day, not a to-come day
+  })
+})
+

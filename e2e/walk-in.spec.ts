@@ -17,7 +17,9 @@ test('an admin records a walk-in and the slot shows as booked on /book', async (
   await logInAdmin(page, admin.email, admin.password)
   // Today's collected total before the walk-in (T10.7), read on the Insights tab (T40.1).
   await page.getByRole('tab', { name: 'Insights' }).click()
-  const collected = page.getByRole('region', { name: 'Earnings' }).locator('.big-number').first()
+  // T42.6: the first row of the earnings receipt is Collected (This month to date includes today).
+  const collected = page.getByRole('region', { name: 'Earnings' }).getByRole('list', { name: 'Earnings receipt' })
+    .getByRole('listitem').first().getByText(/^₱[\d,.]+$/).first()
   await expect(collected).toHaveText(/₱/)
   const pesos = (text: string | null) => Number((text ?? '').replace(/[^\d.]/g, ''))
   const before = pesos(await collected.textContent())

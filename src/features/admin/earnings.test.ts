@@ -12,12 +12,13 @@ describe('periods', () => {
     expect(weekStart('2027-01-01')).toBe('2026-12-28') // across a year
   })
 
-  it('covers whole periods', () => {
+  it('covers the periods to date (T42.6: the whole-week and whole-month ranges are gone)', () => {
     expect(periodRange('today', '2026-10-28')).toEqual({ from: '2026-10-28', to: '2026-10-28' })
     expect(periodRange('week', '2026-10-25')).toEqual({ from: '2026-10-19', to: '2026-10-25' })
-    expect(periodRange('month', '2026-10-25')).toEqual({ from: '2026-10-01', to: '2026-10-31' })
-    expect(periodRange('month', '2028-02-10')).toEqual({ from: '2028-02-01', to: '2028-02-29' }) // a leap year
+    expect(periodRange('month', '2026-10-25')).toEqual({ from: '2026-10-01', to: '2026-10-25' })
+    expect(periodRange('month', '2028-02-10')).toEqual({ from: '2028-02-01', to: '2028-02-10' }) // a leap year
     expect(periodRange('month', '2026-11-30')).toEqual({ from: '2026-11-01', to: '2026-11-30' })
+    expect(periodRange('last-month', '2026-11-10')).toEqual({ from: '2026-10-01', to: '2026-10-31' })
     expect(periodRange('custom', '2026-10-25', { from: '2026-09-01', to: '2026-09-15' })).toEqual({ from: '2026-09-01', to: '2026-09-15' })
   })
 
@@ -32,7 +33,9 @@ describe('periods', () => {
   it('names the previous period', () => {
     expect(previousLabel('today', 1)).toBe('yesterday')
     expect(previousLabel('week', 7)).toBe('last week')
-    expect(previousLabel('month', 31)).toBe('the previous 31 days')
+    expect(previousLabel('month', 31)).toBe('last month')
+    expect(previousLabel('last-month', 30)).toBe('the month before')
+    expect(previousLabel('custom', 31)).toBe('the previous 31 days')
   })
 })
 

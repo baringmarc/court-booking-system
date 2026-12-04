@@ -8,15 +8,15 @@ describe('revenueChartPoints (T40.5)', () => {
     const current = [day('2026-10-19', 400, 2), day('2026-10-20', 0, 0), day('2026-10-21', 250, 1.5)]
     const previous = [day('2026-10-12', 300), day('2026-10-13', 100), day('2026-10-14', 0)]
     expect(revenueChartPoints(current, previous)).toEqual([
-      { date: '2026-10-19', collected: 400, soldHours: 2, previousDate: '2026-10-12', previousCollected: 300 },
-      { date: '2026-10-20', collected: 0, soldHours: 0, previousDate: '2026-10-13', previousCollected: 100 },
-      { date: '2026-10-21', collected: 250, soldHours: 1.5, previousDate: '2026-10-14', previousCollected: 0 },
+      { date: '2026-10-19', collected: 400, soldHours: 2, previousDate: '2026-10-12', previousCollected: 300, toCome: false },
+      { date: '2026-10-20', collected: 0, soldHours: 0, previousDate: '2026-10-13', previousCollected: 100, toCome: false },
+      { date: '2026-10-21', collected: 250, soldHours: 1.5, previousDate: '2026-10-14', previousCollected: 0, toCome: false },
     ])
   })
 
   it('has null previous fields when there is no previous period', () => {
     expect(revenueChartPoints([day('2026-10-19', 400, 2)], undefined)).toEqual([
-      { date: '2026-10-19', collected: 400, soldHours: 2, previousDate: null, previousCollected: null },
+      { date: '2026-10-19', collected: 400, soldHours: 2, previousDate: null, previousCollected: null, toCome: false },
     ])
   })
 
@@ -27,6 +27,48 @@ describe('revenueChartPoints (T40.5)', () => {
 
   it('is empty for no days', () => {
     expect(revenueChartPoints([], [day('2026-10-12', 9)])).toEqual([])
+  })
+})
+
+describe('revenueChartPoints axis end (T42.6)', () => {
+  const current = [day('2026-10-26', 400, 2), day('2026-10-27', 150, 1), day('2026-10-28', 250, 1.5)]
+  const previous = [day('2026-10-19', 300), day('2026-10-20', 100), day('2026-10-21', 50)]
+
+  it('appends the days after the last one up to the axis end as to come, with nothing collected', () => {
+    const points = revenueChartPoints(current, previous, '2026-11-01')
+    expect(points.map((p) => p.date)).toEqual(['2026-10-26', '2026-10-27', '2026-10-28', '2026-10-29', '2026-10-30', '2026-10-31', '2026-11-01'])
+    expect(points.map((p) => p.toCome)).toEqual([false, false, false, true, true, true, true])
+    for (const p of points.slice(3)) {
+      expect(p).toMatchObject({ collected: 0, soldHours: 0, toCome: true })
+    }
+  })
+
+  it('leaves the real days as they are and has no previous values for the to-come days', () => {
+    const points = revenueChartPoints(current, previous, '2026-11-01')
+    expect(points[0]).toEqual({ date: '2026-10-26', collected: 400, soldHours: 2, previousDate: '2026-10-19', previousCollected: 300, toCome: false })
+    expect(points[3].previousCollected).toBeNull()
+    expect(points[3].previousDate).toBeNull()
+  })
+
+  it('crosses a month end when the axis does', () => {
+    const points = revenueChartPoints([day('2026-12-30', 10)], undefined, '2027-01-02')
+    expect(points.map((p) => p.date)).toEqual(['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02'])
+    expect(points.map((p) => p.toCome)).toEqual([false, true, true, true])
+  })
+
+  it('adds nothing when the last day is the axis end', () => {
+    const points = revenueChartPoints(current, previous, '2026-10-28')
+    expect(points).toHaveLength(3)
+    expect(points.every((p) => !p.toCome)).toBe(true)
+  })
+
+  it('adds nothing without an axis end, and every real day is not to come', () => {
+    expect(revenueChartPoints(current, previous)).toHaveLength(3)
+    expect(revenueChartPoints(current, previous).every((p) => p.toCome === false)).toBe(true)
+  })
+
+  it('the chart max ignores the to-come days', () => {
+    expect(chartMax(revenueChartPoints(current, previous, '2026-11-01'))).toBe(400)
   })
 })
 

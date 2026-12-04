@@ -8,6 +8,7 @@ import { addDays } from '../../lib/time'
 import { fetchBookingsInRange, fetchEarnings, fetchSchedule, type ScheduleData } from './api'
 import { fetchPlatformFee } from '../booking/api'
 import { EarningsSection } from './EarningsSection'
+import { rangeDays } from './earnings'
 
 vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -19,20 +20,21 @@ vi.mock('./api', async (importOriginal) => ({
 }))
 vi.mock('../booking/api', async (importOriginal) => ({ ...(await importOriginal<object>()), fetchPlatformFee: vi.fn() }))
 
-// Sunday 2026-10-25: this week is Oct 19-25 (7 days; the week before Oct 12-18), this month Oct 1-31 (31 days; the
-// 31 days before Aug 31 - Sep 30).
-const TODAY = '2026-10-25'
+// Wednesday 2026-10-28: This week is Oct 26-28 (3 days so far; Oct 29 - Nov 1 to come), compared with Oct 19-21.
+// This month is Oct 1-28 (28 days; Oct 29-31 to come), compared with Sep 1-28. Last month is Sep 1-30, compared with Aug 1-31.
+const TODAY = '2026-10-28'
 
-/** n daily rows from `from`: collected 100 × (i + 1), i + 1 hours sold. */
+/** n daily rows from `from`: collected 100 × (i + 1) × scale, i + 1 hours sold. */
 const dailyRows = (from: string, n: number, scale = 1): Json[] =>
   Array.from({ length: n }, (_, i) => ({ date: addDays(from, i), collected: 100 * (i + 1) * scale, sold_hours: i + 1 }))
 
-const base = (patch: Record<string, Json>): Json => ({
-  from: TODAY, to: TODAY, timezone: 'Asia/Manila',
+/** get_earnings for from-to: daily rows for every day of the range (scale 1 for the period, 2 for the days compared with). */
+const answer = (from: string, to: string, scale = 1, patch: Record<string, Json> = {}): Json => ({
+  from, to, timezone: 'Asia/Manila',
   collected: { total: 1500, count: 3, by_method: [{ method: 'cash', amount: 1000, count: 2 }, { method: 'paymongo', amount: 500, count: 1 }] },
-  previous: { from: '2026-10-24', to: '2026-10-24', total: 1000, count: 2, by_method: [] },
+  previous: { from: '2026-08-31', to: '2026-09-30', total: 1000, count: 2, by_method: [] },
   refunds_due: { count: 0, total: 0 },
-  daily: [],
+  daily: dailyRows(from, rangeDays({ from, to }), scale),
   courts: [{ court_id: 'A', name: 'Badminton 1', sport: 'badminton', open_hours: 16, blackout_hours: 0, sold_hours: 4, open_play_hours: 2 }],
   sports: [{ sport: 'badminton', open_hours: 16, blackout_hours: 0, sold_hours: 4, open_play_hours: 2 }],
   coming_up: { count: 2, value: 1300 },
@@ -43,26 +45,20 @@ const base = (patch: Record<string, Json>): Json => ({
   ...patch,
 })
 
-const WEEK = { from: '2026-10-19', to: '2026-10-25' }
-const WEEK_BEFORE = { from: '2026-10-12', to: '2026-10-18' }
-const MONTH = { from: '2026-10-01', to: '2026-10-31' }
-const MONTH_BEFORE = { from: '2026-08-31', to: '2026-09-30' }
+// The periods and the ranges they are compared with.
+const WEEK = { from: '2026-10-26', to: TODAY }
+const WEEK_BEFORE = { from: '2026-10-19', to: '2026-10-21' }
+const MONTH = { from: '2026-10-01', to: TODAY }
+const MONTH_BEFORE = { from: '2026-09-01', to: '2026-09-28' }
+const LAST_MONTH = { from: '2026-09-01', to: '2026-09-30' }
+const LAST_MONTH_BEFORE = { from: '2026-08-01', to: '2026-08-31' }
+const COMPARED = new Set([WEEK_BEFORE.from, MONTH_BEFORE.from, LAST_MONTH_BEFORE.from])
 
-const weekResult = (daily: Json[] = dailyRows(WEEK.from, 7)) =>
-  base({ ...WEEK, daily, previous: { ...WEEK_BEFORE, total: 1000, count: 2, by_method: [] } })
-const weekBefore = () => base({ ...WEEK_BEFORE, daily: dailyRows(WEEK_BEFORE.from, 7, 2) })
-const monthResult = () =>
-  base({ ...MONTH, daily: dailyRows(MONTH.from, 31), previous: { ...MONTH_BEFORE, total: 1000, count: 2, by_method: [] } })
-const monthBefore = () => base({ ...MONTH_BEFORE, daily: dailyRows(MONTH_BEFORE.from, 31, 2) })
-
-/** The mock answers by the `from` it is asked for: the period, then the one before. */
-function serve(answers: Record<string, () => Json | Promise<Json>>) {
-  // T40.9: Earnings opens on This month, so the month and the 31 days before it are always served.
-  const all = { [MONTH.from]: monthResult, [MONTH_BEFORE.from]: monthBefore, ...answers }
-  vi.mocked(fetchEarnings).mockImplementation(async (from: string) => {
-    const answer = all[from]
-    if (!answer) throw new Error(`unexpected range ${from}`)
-    return answer()
+/** The mock answers by the `from` it is asked for; `overrides[from]` replaces that range's answer. */
+function serve(overrides: Record<string, (to: string) => Json | Promise<Json>> = {}) {
+  vi.mocked(fetchEarnings).mockImplementation(async (from: string, to: string) => {
+    const custom = overrides[from]
+    return custom ? custom(to) : answer(from, to, COMPARED.has(from) ? 2 : 1)
   })
 }
 
@@ -72,32 +68,37 @@ beforeAll(async () => {
   await import('../../components/Calendar')
 })
 
-function renderSection() {
+function renderSection(search = '') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(<QueryClientProvider client={client}><MemoryRouter><EarningsSection today={TODAY} timeZone="Asia/Manila" currency="PHP" /></MemoryRouter></QueryClientProvider>)
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[`/admin?view=insights${search}`]}>
+        <EarningsSection today={TODAY} timeZone="Asia/Manila" currency="PHP" />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
 }
 
 const card = (name: string) => screen.getByRole('heading', { name }).closest('section')!
 const tableRows = (table: HTMLElement) => within(table).getAllByRole('row').slice(1)
 const headers = (table: HTMLElement) => within(table).getAllByRole('columnheader').map((h) => h.textContent)
+const cellsOf = (row: HTMLElement) => within(row).getAllByRole('cell').map((c) => c.textContent)
 
-describe('EarningsSection revenue chart (T40.5)', () => {
+describe('EarningsSection revenue chart (T40.5, T42.6)', () => {
   beforeEach(() => {
     vi.mocked(fetchEarnings).mockReset()
+    serve()
     vi.mocked(fetchBookingsInRange).mockReset().mockResolvedValue([])
     vi.mocked(fetchSchedule).mockReset().mockResolvedValue(EMPTY_SCHEDULE)
     vi.mocked(fetchPlatformFee).mockReset().mockResolvedValue(10)
   })
 
-  it('this week: the chart group, a closed "Show as table" disclosure and a table of 7 days against the week before', async () => {
+  it('this week: a closed "Show as table" and a table of the days up to today (3) against the same days of the week before', async () => {
     const user = userEvent.setup()
-    serve({ [TODAY]: () => base({}), [WEEK.from]: weekResult, [WEEK_BEFORE.from]: weekBefore })
-    renderSection()
-    await screen.findByText('₱1,500', { selector: '.big-number' })
-    await user.click(screen.getByRole('button', { name: 'This week' }))
-
+    renderSection('&period=week')
     expect(await screen.findByRole('group', { name: 'Collected per day chart' })).toBeInTheDocument()
-    // The previous range is fetched once the first has loaded, from earnings.previous.
+    expect(fetchEarnings).toHaveBeenCalledWith(WEEK.from, WEEK.to)
+    // The comparison is the same number of days of the week before, not its whole seven days.
     await waitFor(() => expect(fetchEarnings).toHaveBeenCalledWith(WEEK_BEFORE.from, WEEK_BEFORE.to))
     expect(document.querySelector('.bar-chart')).toBeNull()
 
@@ -111,129 +112,113 @@ describe('EarningsSection revenue chart (T40.5)', () => {
     const table = within(details).getByRole('table', { name: 'Collected per day' })
     await waitFor(() => expect(headers(table)).toEqual(['Day', 'Collected', 'Previous period', 'Booked hours']))
     const rows = tableRows(table)
-    expect(rows).toHaveLength(7)
-    const cells = rows.map((r) => within(r).getAllByRole('cell').map((c) => c.textContent))
-    expect(cells[0]).toEqual(['Mon, Oct 19', '₱100', '₱200', '1 h'])
-    expect(cells[6]).toEqual(['Sun, Oct 25', '₱700', '₱1,400', '7 h'])
+    expect(rows, 'only the days up to today, none of the days to come').toHaveLength(3)
+    expect(cellsOf(rows[0])).toEqual(['Mon, Oct 26', '₱100', '₱200', '1 h'])
+    expect(cellsOf(rows[2])).toEqual(['Wed, Oct 28', '₱300', '₱600', '3 h'])
   })
 
-  it('this month: 31 days in the table, against the 31 days before', async () => {
-    const user = userEvent.setup()
-    serve({ [TODAY]: () => base({}), [MONTH.from]: monthResult, [MONTH_BEFORE.from]: monthBefore })
-    renderSection()
-    await screen.findByText('₱1,500', { selector: '.big-number' })
-    await user.click(screen.getByRole('button', { name: 'This month' }))
+  it('this week: the days after today are shaded "To come", and each is named "<date>: to come"', async () => {
+    renderSection('&period=week')
+    const chart = await screen.findByRole('group', { name: 'Collected per day chart' })
+    expect(within(chart).getByText('To come')).toBeVisible()
+    for (const name of ['Thu, Oct 29: to come', 'Fri, Oct 30: to come', 'Sat, Oct 31: to come', 'Sun, Nov 1: to come']) {
+      expect(within(chart).getByRole('img', { name })).toBeInTheDocument()
+    }
+    expect(chart.querySelector('.chart-today-marker')).not.toBeNull()
+    expect(within(chart).getByRole('img', { name: /^Mon, Oct 26: ₱100 collected/ })).toBeInTheDocument()
+  })
 
-    expect(await screen.findByRole('group', { name: 'Collected per day chart' })).toBeInTheDocument()
+  it('this month: 28 days in the table (up to today), against the same 28 days of last month; Oct 29-31 are to come', async () => {
+    const user = userEvent.setup()
+    renderSection()
+    const chart = await screen.findByRole('group', { name: 'Collected per day chart' })
+    await waitFor(() => expect(fetchEarnings).toHaveBeenCalledWith(MONTH_BEFORE.from, MONTH_BEFORE.to))
+    expect(fetchEarnings).toHaveBeenCalledWith(MONTH.from, MONTH.to)
+    expect(within(chart).getByText('To come')).toBeVisible()
+    expect(within(chart).getByRole('img', { name: 'Sat, Oct 31: to come' })).toBeInTheDocument()
     const details = screen.getByText('Show as table').closest('details')!
     expect(details).not.toHaveAttribute('open')
     await user.click(screen.getByText('Show as table'))
     const table = within(details).getByRole('table', { name: 'Collected per day' })
     await waitFor(() => expect(headers(table)).toContain('Previous period'))
     const rows = tableRows(table)
-    expect(rows).toHaveLength(31)
-    expect(within(rows[0]).getAllByRole('cell').map((c) => c.textContent)).toEqual(['Thu, Oct 1', '₱100', '₱200', '1 h'])
-    expect(within(rows[30]).getAllByRole('cell').map((c) => c.textContent)).toEqual(['Sat, Oct 31', '₱3,100', '₱6,200', '31 h'])
+    expect(rows).toHaveLength(28)
+    expect(cellsOf(rows[0])).toEqual(['Thu, Oct 1', '₱100', '₱200', '1 h'])
+    expect(cellsOf(rows[27])).toEqual(['Wed, Oct 28', '₱2,800', '₱5,600', '28 h'])
   })
 
-  it('shows the side figures: average per day and your earnings after fees against the period before', async () => {
+  it('last month: the whole month with no days to come, against the month before it', async () => {
     const user = userEvent.setup()
-    serve({ [TODAY]: () => base({}), [WEEK.from]: weekResult, [WEEK_BEFORE.from]: weekBefore })
-    renderSection()
-    await screen.findByText('₱1,500', { selector: '.big-number' })
-    await user.click(screen.getByRole('button', { name: 'This week' }))
+    renderSection('&period=last-month')
+    const chart = await screen.findByRole('group', { name: 'Collected per day chart' })
+    expect(fetchEarnings).toHaveBeenCalledWith(LAST_MONTH.from, LAST_MONTH.to)
+    await waitFor(() => expect(fetchEarnings).toHaveBeenCalledWith(LAST_MONTH_BEFORE.from, LAST_MONTH_BEFORE.to))
+    expect(within(chart).queryByText('To come')).toBeNull()
+    expect(chart.querySelector('.chart-today-marker')).toBeNull()
+    await user.click(screen.getByText('Show as table'))
+    const table = screen.getByRole('table', { name: 'Collected per day' })
+    expect(tableRows(table)).toHaveLength(30)
+    expect(cellsOf(tableRows(table)[0])[0]).toBe('Tue, Sep 1')
+    expect(cellsOf(tableRows(table)[29])[0]).toBe('Wed, Sep 30')
+  })
+
+  it('the average per day divides by the days so far: 1,500 over this week\'s 3 days and this month\'s 28', async () => {
+    const user = userEvent.setup()
+    renderSection('&period=week')
     await screen.findByRole('group', { name: 'Collected per day chart' })
-
-    // ₱1,500 collected over the week's 7 days.
-    expect(within(card('Average per day')).getByText('₱214.29')).toBeInTheDocument()
-    const after = within(card('Your earnings after fees'))
-    expect(after.getByText('₱1,480')).toBeInTheDocument()
-    expect(after.getByText('49% vs last week')).toBeInTheDocument()
-    // The headline Collected card still leads with the total and its change line.
-    expect(within(card('Collected')).getByText('₱1,500', { selector: '.big-number' })).toBeInTheDocument()
-    // T40.9: the revenue split is no longer inside the Collected section, so its change line is the only one there.
-    expect(within(card('Collected')).getAllByText('50% vs last week')).toHaveLength(1)
-    expect(card('Collected')).not.toContainElement(screen.getByRole('list', { name: 'Revenue split' }))
-    for (const name of ['Refunded', 'Net', 'Coming up']) expect(screen.getByRole('heading', { name })).toBeInTheDocument()
-  })
-
-  it('the average per day divides by the 31 days of the month', async () => {
-    const user = userEvent.setup()
-    serve({ [TODAY]: () => base({}), [MONTH.from]: monthResult, [MONTH_BEFORE.from]: monthBefore })
-    renderSection()
-    await screen.findByText('₱1,500', { selector: '.big-number' })
+    expect(within(card('Average per day')).getByText('₱500')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'This month' }))
-    await screen.findByRole('group', { name: 'Collected per day chart' })
-    expect(within(card('Average per day')).getByText('₱48.39')).toBeInTheDocument()
-    expect(within(card('Your earnings after fees')).getByText('49% vs the previous 31 days')).toBeInTheDocument()
+    await waitFor(() => expect(within(card('Average per day')).getByText('₱53.57')).toBeInTheDocument())
   })
 
-  it('today shows no chart, no table, no average and no earnings-after-fees card', async () => {
-    const user = userEvent.setup()
-    serve({ [TODAY]: () => base({ daily: dailyRows(TODAY, 1) }) })
-    renderSection()
-    await screen.findByRole('group', { name: 'Collected per day chart' })
-    await user.click(screen.getByRole('button', { name: 'Today' }))
-    await waitFor(() => expect(screen.queryByRole('group', { name: 'Collected per day chart' })).toBeNull())
-    await screen.findByText('₱1,500', { selector: '.big-number' })
+  it('today shows no chart, no table and no average', async () => {
+    renderSection('&period=today')
+    await screen.findByRole('list', { name: 'Earnings receipt' })
     expect(screen.queryByRole('group', { name: 'Collected per day chart' })).toBeNull()
     expect(screen.queryByText('Show as table')).toBeNull()
     expect(screen.queryByRole('table', { name: 'Collected per day', hidden: true })).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Average per day' })).toBeNull()
-    expect(screen.queryByRole('heading', { name: 'Your earnings after fees' })).toBeNull()
   })
 
-  it('still shows the chart for the period alone when the previous period fails to load, with no error for it', async () => {
+  it('still shows the chart for the period alone when the comparison range fails to load, with no error for it', async () => {
     const user = userEvent.setup()
-    serve({
-      [TODAY]: () => base({}), [WEEK.from]: weekResult,
-      [WEEK_BEFORE.from]: () => Promise.reject(new TypeError('Failed to fetch')),
-    })
-    renderSection()
-    await screen.findByText('₱1,500', { selector: '.big-number' })
-    await user.click(screen.getByRole('button', { name: 'This week' }))
+    serve({ [WEEK_BEFORE.from]: () => Promise.reject(new TypeError('Failed to fetch')) })
+    renderSection('&period=week')
     expect(await screen.findByRole('group', { name: 'Collected per day chart' })).toBeInTheDocument()
     await waitFor(() => expect(fetchEarnings).toHaveBeenCalledWith(WEEK_BEFORE.from, WEEK_BEFORE.to))
     await user.click(screen.getByText('Show as table'))
     const table = screen.getByRole('table', { name: 'Collected per day' })
     expect(headers(table)).toEqual(['Day', 'Collected', 'Booked hours'])
-    expect(tableRows(table)).toHaveLength(7)
+    expect(tableRows(table)).toHaveLength(3)
     expect(screen.queryByText(/Could not reach the server/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   })
 
-  it('shows the chart for the period alone while the previous period loads', async () => {
+  it('shows the chart for the period alone while the comparison range loads', async () => {
     const user = userEvent.setup()
-    serve({ [TODAY]: () => base({}), [WEEK.from]: weekResult, [WEEK_BEFORE.from]: () => new Promise<Json>(() => {}) })
-    renderSection()
-    await screen.findByText('₱1,500', { selector: '.big-number' })
-    await user.click(screen.getByRole('button', { name: 'This week' }))
+    serve({ [WEEK_BEFORE.from]: () => new Promise<Json>(() => {}) })
+    renderSection('&period=week')
     expect(await screen.findByRole('group', { name: 'Collected per day chart' })).toBeInTheDocument()
     await user.click(screen.getByText('Show as table'))
     expect(headers(screen.getByRole('table', { name: 'Collected per day' }))).toEqual(['Day', 'Collected', 'Booked hours'])
   })
 
   it('zero earnings: the chart is still drawn and says no payments came in', async () => {
-    const user = userEvent.setup()
-    const zeros = Array.from({ length: 7 }, (_, i) => ({ date: addDays(WEEK.from, i), collected: 0, sold_hours: 0 }))
-    const zeroBefore = Array.from({ length: 7 }, (_, i) => ({ date: addDays(WEEK_BEFORE.from, i), collected: 0, sold_hours: 0 }))
+    const zeros = (from: string, to: string) => Array.from({ length: rangeDays({ from, to }) }, (_, i) => ({ date: addDays(from, i), collected: 0, sold_hours: 0 }))
     serve({
-      [TODAY]: () => base({}), [WEEK.from]: () => weekResult(zeros),
-      [WEEK_BEFORE.from]: () => base({ ...WEEK_BEFORE, daily: zeroBefore }),
+      [WEEK.from]: (to) => answer(WEEK.from, to, 1, { daily: zeros(WEEK.from, to) }),
+      [WEEK_BEFORE.from]: (to) => answer(WEEK_BEFORE.from, to, 1, { daily: zeros(WEEK_BEFORE.from, to) }),
     })
-    renderSection()
-    await screen.findByText('₱1,500', { selector: '.big-number' })
-    await user.click(screen.getByRole('button', { name: 'This week' }))
+    renderSection('&period=week')
     const chart = await screen.findByRole('group', { name: 'Collected per day chart' })
     expect(within(chart).getByText('No payments in this period yet.')).toBeVisible()
     expect(chart.querySelector('svg')).not.toBeNull()
   })
 
   it('the Collected by method list keeps its text and each row gains an aria-hidden bar sized against the largest method', async () => {
-    serve({ [TODAY]: () => base({}) })
     renderSection()
-    await screen.findByText('₱1,500', { selector: '.big-number' })
-    const rows = within(screen.getByRole('list', { name: 'Collected by method' })).getAllByRole('listitem')
+    const list = await screen.findByRole('list', { name: 'Collected by method' })
+    const rows = within(list).getAllByRole('listitem')
     expect(rows.map((li) => li.textContent)).toEqual(['Cash (2)₱1,000', 'PayMongo (1)₱500'])
     const widths = (li: HTMLElement) => [...li.querySelectorAll<HTMLElement>('[aria-hidden="true"], [aria-hidden="true"] *')].map((e) => e.style.width).filter(Boolean)
     expect(widths(rows[0])).toContain('100%')
