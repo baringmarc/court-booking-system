@@ -319,7 +319,7 @@ function AdminWorkspace({
           </button>
         </aside>
       )}
-      <header className="site-header admin-topbar">
+      <header className="site-header admin-topbar venue-topbar">
         <button
           ref={trigger}
           type="button"
@@ -349,7 +349,7 @@ function AdminWorkspace({
             <Bell size={18} aria-hidden="true" />
             <span aria-hidden="true">{navCount}</span>
           </Link>
-          <Link to="/" className="btn btn-small btn-ghost">
+          <Link to="/" className="btn btn-small btn-ghost admin-topbar-public">
             View public site
           </Link>
           <AccountActions />
@@ -409,6 +409,12 @@ function AdminWorkspace({
             </button>
           </div>
           {drawerOpen && navigation(true)}
+          {/* T42.5: on a phone the top bar keeps one row, so the public site link lives here. */}
+          {drawerOpen && (
+            <Link to="/" className="btn btn-small btn-outline admin-drawer-public">
+              View public site
+            </Link>
+          )}
           {drawerOpen && <BookingQrCard {...qrProps} />}
         </div>
       </dialog>

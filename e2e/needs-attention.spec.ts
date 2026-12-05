@@ -4,7 +4,7 @@
 // cascade from them), and a count check proves they're gone; global teardown is the backstop for the E2E tag.
 import { expect, test, type Page } from '@playwright/test'
 import { guardLeaks } from './support/leaks.ts'
-import { axeBothSchemes, createAdmin, E2E_PREFIX, logInAdmin, pickFirstFreeSlot, serviceClient, uploadProof, venueDate, venueId } from './support/helpers.ts'
+import { axeBothSchemes, createAdmin, E2E_PREFIX, logInAdmin, openFullDayTimeline, pickFirstFreeSlot, serviceClient, uploadProof, venueDate, venueId } from './support/helpers.ts'
 
 const GUEST = `${E2E_PREFIX} Attention Guest`
 const WALK_IN = `${E2E_PREFIX} Attention Walk-in`
@@ -97,7 +97,7 @@ test.describe.serial('needs attention cards and clickable timeline blocks', () =
       const reference = (await status.textContent())!.match(/CB-[A-Z0-9]{6}/)![0]
 
       const dayView = page.getByRole('region', { name: "Today's courts" })
-      await dayView.getByRole('region', { name: 'Courts by hour' }).waitFor()
+      await openFullDayTimeline(dayView) // T42.5: the phone opens on Now & next
       const switcher = dayView.getByRole('group', { name: 'Court', exact: true })
       if (await switcher.isVisible()) await switcher.getByRole('button', { name: 'Badminton 4', exact: true }).click()
       const block = dayView.getByRole('link', { name: `Booking ${reference}` })

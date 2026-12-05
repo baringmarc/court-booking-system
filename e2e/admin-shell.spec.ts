@@ -9,6 +9,8 @@ test('an admin deep link goes through /admin/login and back; logging out returns
 
   // The admin shell replaces the public header.
   await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0)
+  // T42.5: on a phone the link is in the navigation drawer (the top bar keeps one row).
+  if ((page.viewportSize()?.width ?? 1280) <= 640) await page.getByRole('button', { name: 'Open navigation' }).click()
   await expect(page.getByRole('link', { name: 'View public site' })).toBeVisible()
 
   // Signed in as an admin, the public header still doesn't advertise the admin area.

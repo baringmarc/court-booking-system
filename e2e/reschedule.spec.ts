@@ -4,7 +4,7 @@ import { AxeBuilder } from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { guardLeaks } from './support/leaks.ts'
 import { createHash, randomBytes } from 'node:crypto'
-import { createAdmin, E2E_PREFIX, emailText, logInAdmin, pickDate, pickFirstFreeSlot, runEmailWorker, serviceClient, uploadProof, venueDate, setColorScheme } from './support/helpers.ts'
+import { createAdmin, E2E_PREFIX, emailText, logInAdmin, openFullDayTimeline, pickDate, pickFirstFreeSlot, runEmailWorker, serviceClient, uploadProof, venueDate, setColorScheme } from './support/helpers.ts'
 
 // Guest links keep the token in the fragment, so leave the page first to reload it (as the other specs do).
 async function openGuestLink(page: Page, url: string) {
@@ -187,7 +187,7 @@ test('staff split a booking that has begun: both parts are visible to the guest'
   // The dashboard's day view follows: the booking is one hour over its court, and the moved part (tomorrow) isn't there.
   await adminPage.goto('/admin')
   const dayView = adminPage.getByRole('region', { name: "Today's courts" })
-  await dayView.getByRole('region', { name: 'Courts by hour' }).waitFor()
+  await openFullDayTimeline(dayView) // T42.5: the phone opens on Now & next
   // T40.2: on a phone only the selected court shows, so switch to the booking's court first.
   const courtName = courts!.find((c) => c.id === booking!.court_id)!.name
   const switcher = dayView.getByRole('group', { name: 'Court', exact: true })

@@ -743,6 +743,23 @@ a.tl-block:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px
 .glance-figure .big-number a { color: inherit; text-decoration-thickness: 2px; text-underline-offset: 4px; }
 /* The accent link fails 4.5:1 on the dark heading band; the text colour, underlined, passes in both schemes. */
 .glance-card > .page-head a { color: var(--text); font-weight: 600; text-underline-offset: 3px; }
+/* T42.5: on a phone each figure is a row: label, change and detail on the left, the figure on the right. */
+@media (max-width: 640px) {
+  .glance-figures { grid-template-columns: 1fr; gap: 0; }
+  .glance-figure { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--border); }
+  .glance-figure:first-child { border-top: 0; padding-top: 0; }
+  .glance-figure > * { grid-column: 1; }
+  .glance-figure > .big-number { grid-column: 2; grid-row: 1 / span 3; font-size: 1.75rem; }
+}
+/* T42.5: Now & next, the phone's Today list. Each row names court, who, hours and the payment state in words. */
+.now-next h3 { margin: 0; font-size: 0.9375rem; font-weight: 600; color: var(--muted); }
+.now-next-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.now-next-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 10px 12px; min-height: 44px; border: 1px solid var(--border); border-radius: 8px; color: var(--text); text-decoration: none; }
+a.now-next-row:hover { border-color: var(--text); }
+.now-next-row .nn-court { font-weight: 700; }
+.now-next-row .nn-name { flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; }
+.now-next-row .nn-range, .now-next-row .nn-state, .now-next-row .nn-left { font-size: 0.875rem; color: var(--muted); }
+.now-next-row .nn-left { font-weight: 600; color: var(--text); }
 /* T40.8: change lines, green for good news and red for bad (fixed tokens, not the venue theme's accent, each 4.5:1
    or better on the card surface), muted when neutral. The arrow icon and the words carry the direction too. */
 .change-line { margin: 0; font-weight: 600; color: var(--muted); }
@@ -1263,6 +1280,14 @@ details[open]::details-content { block-size: auto; }
 /* Booking-site QR code (T34.1): the end of the sidebar (above Collapse sidebar) and of the drawer, and a small dialog. */
 .booking-qr { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; text-align: center; }
 .admin-drawer .booking-qr { margin-top: 24px; }
+.admin-drawer-public { margin-top: 24px; width: 100%; justify-content: center; }
+/* T42.5: the phone top bar keeps one row (menu, venue name, bell, Account): the public site link is in the drawer. */
+@media (max-width: 640px) {
+  /* Only the venue admin's bar (the platform console shares .admin-topbar). The name gives way first, cut with an
+     ellipsis, so menu, name, bell and Account share one row; an extra control (the venue switcher) still wraps. */
+  .venue-topbar .admin-venue-name { flex: 1 1 0; min-width: 5rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+  .admin-topbar-public { display: none; }
+}
 .booking-qr img, .booking-qr-placeholder { display: block; max-width: 100%; height: auto; aspect-ratio: 1; border-radius: 4px; background: #fff; }
 .booking-qr-placeholder { background: var(--bg); }
 .booking-qr-note { margin: 0; font-weight: 700; font-size: .9rem; }
@@ -1399,6 +1424,16 @@ details[open]::details-content { block-size: auto; }
 .dashboard-title { display: flex; flex-direction: column; gap: 2px; }
 .dashboard-clock { margin: 0; font-size: 0.9rem; }
 .dashboard-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+/* T42.5: on a phone "+ Walk-in" sits beside the heading and the manual is a small link under the day and time, so the
+   first screen reaches Courts now (no row of buttons of its own). */
+@media (max-width: 640px) {
+  .dashboard-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title walk" "clock clock" "manual manual"; gap: 2px 12px; align-items: center; }
+  .dashboard-title, .dashboard-head-actions { display: contents; }
+  .dashboard-title h1 { grid-area: title; }
+  .dashboard-clock { grid-area: clock; }
+  .dashboard-walk-in { grid-area: walk; }
+  .dashboard-manual { grid-area: manual; justify-self: start; display: inline-flex; align-items: center; min-height: 24px; padding: 0; border: 0; background: none; color: var(--text); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+}
 /* The dashboard's Today/Insights tabs: room between the tab line and the panel's first cards. */
 .dashboard-tabs { margin-bottom: 16px; }
 @media (min-width: 720px) { .dashboard-tabs { margin-bottom: 24px; } }

@@ -106,7 +106,8 @@ export async function logInAdmin(page: Page, email: string, password: string, pa
   await page.goto(path)
   await submitAdminLogin(page, email, password)
   await expect(page.getByRole('main')).toBeVisible()
-  await expect(page.getByRole('link', { name: 'View public site' })).toBeVisible()
+  // T42.5: the Account button shows on every width (View public site moved into the phone's drawer).
+  await expect(page.getByRole('button', { name: 'Account', exact: true })).toBeVisible()
   await expect.poll(() => {
     const url = new URL(page.url())
     return url.pathname + url.search
@@ -244,4 +245,15 @@ export async function axeBothSchemes(page: Page, include?: string) {
   }
   await page.emulateMedia({ colorScheme: null })
   return found
+}
+
+/**
+ * T42.5: on a phone, Today's courts opens on Now & next; this opens the full-day timeline (a no-op on a laptop, where
+ * the timeline shows at once). `dayView` is the "Today's courts" region. Waits for one of the two to load first.
+ */
+export async function openFullDayTimeline(dayView: Locator) {
+  const open = dayView.getByRole('button', { name: 'Open full-day timeline' })
+  await dayView.getByRole('region', { name: 'Courts by hour' }).or(open).first().waitFor()
+  if (await open.isVisible()) await open.click()
+  await dayView.getByRole('region', { name: 'Courts by hour' }).waitFor()
 }

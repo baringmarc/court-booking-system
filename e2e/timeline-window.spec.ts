@@ -4,7 +4,7 @@
 // when the venue is closed or the current hour isn't bookable on that court (as needs-attention.spec.ts does).
 import { expect, test } from '@playwright/test'
 import { guardLeaks } from './support/leaks.ts'
-import { axeBothSchemes, createAdmin, E2E_PREFIX, logInAdmin, serviceClient, venueId } from './support/helpers.ts'
+import { axeBothSchemes, createAdmin, E2E_PREFIX, logInAdmin, openFullDayTimeline, serviceClient, venueId } from './support/helpers.ts'
 
 const WALK_IN = `${E2E_PREFIX} Window Walk-in`
 
@@ -43,6 +43,7 @@ test.describe.serial('timeline window around now', () => {
       await expect(page.getByRole('status').filter({ hasText: /Walk-in CB-[A-Z0-9]{6} recorded and confirmed/ })).toBeVisible()
 
       const dayView = page.getByRole('region', { name: "Today's courts" })
+      await openFullDayTimeline(dayView) // T42.5: the phone opens on Now & next
       const timeline = dayView.getByRole('region', { name: 'Courts by hour' })
       await expect(timeline).toBeVisible()
       await expect(timeline).toHaveClass(/timeline-windowed/)

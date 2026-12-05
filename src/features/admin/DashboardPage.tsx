@@ -14,6 +14,8 @@ import { operatingDayBookings, todayHoursLabel } from './dashboard'
 import { useAdminBookings } from './hooks'
 import { HeadlineNumbers } from './HeadlineNumbers'
 import { DayView } from './DayView'
+import { NowAndNext } from './NowAndNext'
+import { PHONE_QUERY, useMediaQuery } from '../../lib/useMediaQuery'
 import { CourtCards } from './CourtCards'
 import { NeedsAttention } from './NeedsAttention'
 import { useAttention } from './useAttention'
@@ -72,9 +74,9 @@ function DashboardFrame({ view, onView, clock, walkIn, attentionCount, children 
           {clock && <p className="muted dashboard-clock">{clock}</p>}
         </div>
         <div className="dashboard-head-actions">
-          <a className="btn btn-small btn-outline" href="/guides/venue-owner-manual.pdf" download>Download owner manual (PDF)</a>
+          <a className="btn btn-small btn-outline dashboard-manual" href="/guides/venue-owner-manual.pdf" download>Download owner manual (PDF)</a>
           {walkIn && (
-            <button type="button" className="btn btn-small" aria-expanded={walkIn.open} onClick={walkIn.onToggle}>+ Walk-in</button>
+            <button type="button" className="btn btn-small dashboard-walk-in" aria-expanded={walkIn.open} onClick={walkIn.onToggle}>+ Walk-in</button>
           )}
         </div>
       </div>
@@ -157,6 +159,9 @@ function DashboardDay({ settings, courts, now, today, view, onView }: DayProps) 
   ).filter((b) => ACTIVE.has(displayStatus(b, now)))
   const [posting, setPosting] = useState(false)
   const [walkInOpen, setWalkInOpen] = useState(false)
+  // T42.5: a phone opens on Now & next; the full-day timeline is one tap away.
+  const phone = useMediaQuery(PHONE_QUERY)
+  const [fullDay, setFullDay] = useState(false)
   // Needs attention's total for the Today tab; unknown while today's bookings load (an error counts none of them).
   const attentionBookings = schedulePending ? null : scheduleError ? [] : todays
   const attention = useAttention(attentionBookings, now, tz)
@@ -203,8 +208,14 @@ function DashboardDay({ settings, courts, now, today, view, onView }: DayProps) 
               <ErrorMessage error={availability.error} onRetry={() => availability.refetch()} />
             ) : scheduleError ? (
               <ErrorMessage error={scheduleError} onRetry={retrySchedule} />
+            ) : phone && !fullDay ? (
+              <>
+                <NowAndNext courts={courts} slots={availability.data} bookings={todays} now={now} timeZone={tz} sessionTitle={sessionTitle} />
+                <div><button type="button" className="btn btn-small btn-outline" onClick={() => setFullDay(true)}>Open full-day timeline</button></div>
+              </>
             ) : (
               <>
+                {phone && <div><button type="button" className="btn btn-small btn-outline" onClick={() => setFullDay(false)}>Show Now &amp; next</button></div>}
                 {/* T40.2: the timeline carries the day's bookings (the separate Today's schedule list is gone). T42.3: it says
                     an empty day itself, with today's hours. */}
                 <DayView date={today} courts={courts} slots={availability.data} bookings={todays} timeZone={tz} now={now} sessionTitle={sessionTitle}

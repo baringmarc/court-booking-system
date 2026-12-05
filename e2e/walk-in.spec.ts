@@ -1,7 +1,7 @@
 // An admin records a walk-in from the dashboard; staff see the full name, players the first name only.
 import { expect, test } from '@playwright/test'
 import { guardLeaks } from './support/leaks.ts'
-import { createAdmin, E2E_PREFIX, logInAdmin, serviceClient, venueDate, venueId } from './support/helpers.ts'
+import { createAdmin, E2E_PREFIX, logInAdmin, openFullDayTimeline, serviceClient, venueDate, venueId } from './support/helpers.ts'
 
 // T18.3: walk-ins are off by default and the database refuses them; turn them on for this file and put it back (workers: 1).
 test.describe.serial('walk-ins on', () => {
@@ -53,7 +53,7 @@ test('an admin records a walk-in and the slot shows as booked on /book', async (
   await page.getByRole('tab', { name: 'Today' }).click()
   const dayView = page.getByRole('region', { name: "Today's courts" })
   // (T40.2: a timeline block, not a table cell.) On a phone only the selected court shows: switch to Badminton 4.
-  await dayView.getByRole('region', { name: 'Courts by hour' }).waitFor() // isVisible() below doesn't wait
+  await openFullDayTimeline(dayView) // T42.5: the phone opens on Now & next; isVisible() below doesn't wait
   const switcher = dayView.getByRole('group', { name: 'Court', exact: true })
   if (await switcher.isVisible()) await switcher.getByRole('button', { name: 'Badminton 4', exact: true }).click()
   await expect(dayView.locator('.tl-block').filter({ hasText: `${E2E_PREFIX} Walk-in` }).first()).toBeVisible()
