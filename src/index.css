@@ -524,13 +524,27 @@ button.day:focus-visible, .slot:focus-visible { outline: 2px solid var(--accent)
 .table-scroll:focus-visible, .timeline-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* Admin Today's courts timeline (T40.2): courts across, hours down, blocks placed by time, a now line. Each state
    differs in more than colour: every block names its state in words, and closures are hatched. */
-.timeline-scroll { overflow-x: auto; }
+.timeline-scroll {
+  --tl-head: 32px; --tl-hour: 56px; /* --tl-hour is TIMELINE_HOUR_PX in dashboard.ts */
+  overflow-x: auto;
+  /* T42.3: an edge fade where courts overflow sideways (scroll shadows: the covers move with the content). */
+  background:
+    linear-gradient(to right, var(--surface) 30%, transparent) left / 24px 100% no-repeat local,
+    linear-gradient(to left, var(--surface) 30%, transparent) right / 24px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgb(0 0 0 / 0.14), transparent) left / 12px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgb(0 0 0 / 0.14), transparent) right / 12px 100% no-repeat scroll;
+}
+/* T42.3: about 5 hours in a fixed-height box, scrolled to the hours around now; the court names stay on top. */
+.timeline-scroll.timeline-windowed { overflow-y: auto; max-height: calc(var(--tl-head) + 5 * var(--tl-hour) + 2.25rem); }
 .timeline {
-  --tl-head: 32px; --tl-hour: 56px;
   position: relative; display: grid; gap: 0 6px;
-  grid-template-columns: 76px repeat(var(--tl-courts), minmax(132px, 1fr));
+  /* T42.3: full width, columns down to about 96px so 8 courts fit at 1280px. */
+  grid-template-columns: 76px repeat(var(--tl-courts), minmax(96px, 1fr));
 }
 .tl-head { height: var(--tl-head); font-weight: 700; font-size: 0.85rem; display: flex; align-items: center; }
+.timeline-windowed .tl-head { position: sticky; top: 0; z-index: 4; background: var(--surface); }
+.tl-controls { display: flex; flex-wrap: wrap; gap: 6px; }
+.tl-earlier { margin: 0; font-size: 0.85rem; }
 .tl-body { position: relative; height: calc(var(--tl-hours) * var(--tl-hour)); }
 .tl-col .tl-body { background: repeating-linear-gradient(to bottom, var(--border) 0 1px, transparent 1px var(--tl-hour)); border-radius: 6px; }
 .tl-hour { position: absolute; right: 6px; transform: translateY(-1px); font-size: 0.75rem; line-height: 1.2; color: var(--muted); text-align: right; white-space: nowrap; }

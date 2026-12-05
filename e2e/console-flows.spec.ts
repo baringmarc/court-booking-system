@@ -103,6 +103,9 @@ test('a lead becomes a published, showcased venue', async ({ page }) => {
       await expect(todaysCourts).not.toContainText('This venue is not taking bookings right now.')
       await ownerPage.getByRole('button', { name: 'Publish venue' }).click()
       await expect(ownerPage.getByRole('heading', { name: 'Set up your venue' })).toHaveCount(0)
+      // T42.3: a day with no bookings says so and keeps its empty grid behind Show full day.
+      await expect(todaysCourts.getByText(/^No bookings today yet\./)).toBeVisible()
+      await todaysCourts.getByRole('button', { name: 'Show full day' }).click()
       await expect(todaysCourts.getByRole('region', { name: 'Courts by hour' })).toBeVisible()
       await expect(todaysCourts).not.toContainText('This venue is not taking bookings right now.')
       await expect(todaysCourts.getByRole('button', { name: 'Try again' })).toHaveCount(0)

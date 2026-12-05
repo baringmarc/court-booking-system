@@ -35,7 +35,16 @@ vi.mock('../openPlay/hooks', () => ({ useUpcomingOpenPlay: () => query([]) }))
 // 10:30 in Manila on Monday 2030-01-07.
 vi.mock('../booking/useNow', () => ({ useNow: () => new Date('2030-01-07T02:30:00.000Z') }))
 vi.mock('./EarningsSection', () => ({ EarningsSection: () => null }))
-vi.mock('./DayView', () => ({ DayView: () => <p>day view</p> }))
+// The mock renders DayView's empty-day line from its props, so these tests prove DashboardPage passes
+// todayHoursLabel(...) as `hoursLabel` (and today's bookings as `bookings`).
+vi.mock('./DayView', () => ({
+  DayView: ({ bookings, hoursLabel }: { bookings: unknown[]; hoursLabel?: string }) => (
+    <>
+      <p>day view</p>
+      {bookings.length === 0 && <p>No bookings today yet.{hoursLabel ? ` ${hoursLabel}` : ''}</p>}
+    </>
+  ),
+}))
 
 const at = (hour: number) => new Date(Date.UTC(2030, 0, 7, hour - 8)).toISOString()
 const booking = (id: string, from: number, to: number, court: string, guest: string) => ({
@@ -115,21 +124,21 @@ describe('DashboardPage cards (T17.30)', () => {
   it("the empty schedule says no bookings and today's hours", async () => {
     h.bookings = []
     await renderDashboard()
-    expect(await screen.findByText(paragraph('No bookings today. Open 6 AM – 10 PM'))).toBeInTheDocument()
+    expect(await screen.findByText(paragraph('No bookings today yet. Open 6 AM – 10 PM'))).toBeInTheDocument()
   })
 
   it('the empty schedule says Closed today when no court is open', async () => {
     h.bookings = []
     h.periods = []
     await renderDashboard()
-    expect(await screen.findByText(paragraph('No bookings today. Closed today'))).toBeInTheDocument()
+    expect(await screen.findByText(paragraph('No bookings today yet. Closed today'))).toBeInTheDocument()
   })
 
   it("T40.2: the empty-day text sits in the Today's courts card under the day view, and nowhere else", async () => {
     h.bookings = []
     await renderDashboard()
-    expect(await courtsCard().findByText(paragraph('No bookings today. Open 6 AM – 10 PM'))).toBeInTheDocument()
-    expect(screen.getAllByText(paragraph('No bookings today. Open 6 AM – 10 PM'))).toHaveLength(1)
+    expect(await courtsCard().findByText(paragraph('No bookings today yet. Open 6 AM – 10 PM'))).toBeInTheDocument()
+    expect(screen.getAllByText(paragraph('No bookings today yet. Open 6 AM – 10 PM'))).toHaveLength(1)
     expect(courtsCard().getByText('day view')).toBeInTheDocument()
   })
 

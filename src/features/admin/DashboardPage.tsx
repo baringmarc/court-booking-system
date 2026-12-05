@@ -205,9 +205,10 @@ function DashboardDay({ settings, courts, now, today, view, onView }: DayProps) 
               <ErrorMessage error={scheduleError} onRetry={retrySchedule} />
             ) : (
               <>
-                {/* T40.2: the timeline carries the day's bookings (the separate Today's schedule list is gone). */}
-                <DayView date={today} courts={courts} slots={availability.data} bookings={todays} timeZone={tz} now={now} sessionTitle={sessionTitle} />
-                {todays.length === 0 && <p className="muted">No bookings today. {todayHoursLabel(staffHours.data ?? [], tz, today)}</p>}
+                {/* T40.2: the timeline carries the day's bookings (the separate Today's schedule list is gone). T42.3: it says
+                    an empty day itself, with today's hours. */}
+                <DayView date={today} courts={courts} slots={availability.data} bookings={todays} timeZone={tz} now={now} sessionTitle={sessionTitle}
+                  hoursLabel={todayHoursLabel(staffHours.data ?? [], tz, today)} />
               </>
             )}
             {posting && <PostOpenSlotsDialog settings={settings} courts={courts} today={today} onClose={() => setPosting(false)} />}

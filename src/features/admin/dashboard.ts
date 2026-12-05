@@ -2,6 +2,7 @@
 import type { Slot } from '../booking/selection'
 import { hourOnDate, spansLabel } from '../catalog/hours'
 import type { DisplayStatus } from '../booking/status'
+import { formatHour } from '../../lib/format'
 import { addDays, formatInZone, todayInZone } from '../../lib/time'
 import { filtersToParams } from './bookingFilters'
 
@@ -115,6 +116,30 @@ export function nowLinePosition(now: Date, day: TimelineSpan): number | null {
   const to = Date.parse(day.end)
   const t = now.getTime()
   return t < from || t >= to ? null : ((t - from) / (to - from)) * 100
+}
+
+/** "10–11 AM", or "11 AM–1 PM" across noon or midnight. */
+export function hourRange(fromHour: number, toHour: number) {
+  const from = formatHour(fromHour)
+  const to = formatHour(toHour)
+  const [fromNumber, fromSuffix] = from.split(' ')
+  return fromSuffix === to.split(' ')[1] ? `${fromNumber}–${to}` : `${from}–${to}`
+}
+
+/** One hour row's height in px: the `--tl-hour` of src/index.css, for scrolling the timeline to its window. */
+export const TIMELINE_HOUR_PX = 56
+
+/**
+ * T42.3: the hours the timeline opens on. `hours` whole hours (the whole day if it is shorter), from the hour before
+ * now's hour, counted from the day's start; before opening the first hours, from the last hour on the last ones.
+ */
+export function timelineWindow(day: TimelineSpan, now: Date, hours = 5): TimelineSpan {
+  const from = Date.parse(day.start)
+  const total = Math.ceil((Date.parse(day.end) - from) / 3_600_000)
+  const length = Math.min(hours, total)
+  const index = Math.min(Math.max(Math.floor((now.getTime() - from) / 3_600_000) - 1, 0), Math.max(0, total - length))
+  const start = from + index * 3_600_000
+  return { start: new Date(start).toISOString(), end: new Date(Math.min(start + length * 3_600_000, Date.parse(day.end))).toISOString() }
 }
 
 // T40.3: live court cards and Needs attention.

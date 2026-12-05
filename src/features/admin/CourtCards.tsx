@@ -3,7 +3,7 @@ import { hourInZone } from '../../lib/time'
 import type { Slot } from '../booking/selection'
 import type { Court } from '../catalog/api'
 import {
-  bookingTimelineState, courtStatusAt, liveSummary, nextCourtBooking, TIMELINE_STATE_LABELS, type CourtNow, type LiveBooking,
+  bookingTimelineState, courtStatusAt, hourRange, liveSummary, nextCourtBooking, TIMELINE_STATE_LABELS, type CourtNow, type LiveBooking,
 } from './dashboard'
 
 type Props = {
@@ -22,14 +22,6 @@ type Props = {
 }
 
 const BADGES: Record<CourtNow['kind'], string> = { in_use: 'In use', open_play: 'Open play', closed: 'Closed', free: 'Free now' }
-
-/** "10–11 AM", or "11 AM–1 PM" across noon or midnight. */
-function hourRange(fromHour: number, toHour: number) {
-  const from = formatHour(fromHour)
-  const to = formatHour(toHour)
-  const [fromNumber, fromSuffix] = from.split(' ')
-  return fromSuffix === to.split(' ')[1] ? `${fromNumber}–${to}` : `${from}–${to}`
-}
 
 /**
  * T40.3, T42.2: Courts now. A full card only for a court where something is happening (in use, open play, closed, or

@@ -57,7 +57,8 @@ describe('DayView timeline', () => {
 
   it('marks hours after midnight as the next day on an overnight day (6 PM-2 AM)', () => {
     const night = [18, 19, 20, 21, 22, 23, 24, 25].map((h) => slot('A', h, 'free'))
-    renderDay({ slots: night, bookings: [] })
+    // T42.3: an empty day collapses the grid behind Show full day, so pass a booking (the window then covers the day).
+    renderDay({ slots: night, bookings: [booking({ slot_start: at(18), slot_end: at(26) })] })
     for (const label of ['6 PM', '11 PM', '12 AM (next day)', '1 AM (next day)']) expect(screen.getByText(label)).toBeInTheDocument()
     // The closing hour (2 AM, the end of the last row) is labelled too, as the next day.
     expect(screen.getByText('2 AM (next day)')).toHaveClass('tl-hour-end')

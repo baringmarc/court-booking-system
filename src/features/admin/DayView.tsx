@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffectEvent, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { formatHour } from '../../lib/format'
 import { hourInZone, localHoursInZone } from '../../lib/time'
@@ -8,7 +8,8 @@ import type { Slot } from '../booking/selection'
 import type { Court } from '../catalog/api'
 import type { AdminBooking } from './api'
 import {
-  blockPosition, bookingHref, bookingTimelineState, nowLinePosition, timelineDay, timelineHourStarts, TIMELINE_STATE_LABELS,
+  blockPosition, bookingHref, bookingTimelineState, hourRange, nowLinePosition, timelineDay, timelineHourStarts, timelineWindow,
+  TIMELINE_HOUR_PX, TIMELINE_STATE_LABELS,
   type TimelineSpan, type TimelineState,
 } from './dashboard'
 
@@ -27,6 +28,8 @@ type Props = {
   sessionTitle?: (id: string) => string | undefined
   /** For the now line and faded ended blocks (the dashboard's useNow). */
   now?: Date
+  /** T42.3: today's open hours ("Open 6 AM – 10 PM"), shown with the empty day's message. */
+  hoursLabel?: string
 }
 
 /** A booking's block is a link to that booking (T40.4b); open play and closures are plain blocks. */
@@ -36,11 +39,31 @@ type Block = { key: string; state: TimelineState; span: TimelineSpan; body: Reac
  * Today's courts as a timeline (T40.2, replacing T9.8's courts × hours table): courts as columns, hours down, each
  * booking, open play session and closure one block placed by time, and a now line while the day runs. On a phone
  * only the court picked in the switcher shows (CSS, `data-selected`).
+ *
+ * T42.3: it opens on about 5 hours around now, in a fixed-height box scrolled there (every hour stays rendered), with
+ * Jump to now and Show full day; bookings earlier than the window are named in one line under it. An empty day says
+ * so first and keeps its grid behind Show full day.
  */
-export function DayView({ date, courts, slots, bookings, timeZone, sessionTitle, now = new Date() }: Props) {
+export function DayView({ date, courts, slots, bookings, timeZone, sessionTitle, now = new Date(), hoursLabel }: Props) {
   const [selected, setSelected] = useState(courts[0]?.id)
+  const [full, setFull] = useState(false)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const regionId = useId()
   const day = timelineDay(slots, bookings)
-  if (!day) return <p className="muted">The venue is closed on this day.</p>
+  const noBookings = bookings.length === 0
+  // The grid collapses only when nothing is on it: open play and closures still show on a day with no bookings.
+  const empty = noBookings && !slots.some((s) => s.status === 'open_play' || s.status === 'blackout')
+  const windowed = !!day && !empty && !full
+  const win = day ? timelineWindow(day, now) : null
+  const offset = day && win ? ((Date.parse(win.start) - Date.parse(day.start)) / 3_600_000) * TIMELINE_HOUR_PX : 0
+  // Scrolls the box to the window: on opening and on going back from the full day, not on every clock tick.
+  const scrollToWindow = useEffectEvent(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = offset
+  })
+  useLayoutEffect(() => {
+    if (windowed) scrollToWindow()
+  }, [windowed])
+  if (!day || !win) return <p className="muted">The venue is closed on this day.</p>
 
   const hour = (iso: string) => formatHour(hourInZone(iso, timeZone))
   const range = (span: TimelineSpan) => <span className="tl-range">{hour(span.start)} – {hour(span.end)}</span>
@@ -53,6 +76,24 @@ export function DayView({ date, courts, slots, bookings, timeZone, sessionTitle,
     : hour(iso)
   const nowAt = nowLinePosition(now, day)
   const hours = timelineHourStarts(day)
+  const showGrid = !empty || full
+  // T42.3: bookings over before the window starts, which the box has scrolled past.
+  const earlier = windowed
+    ? bookings
+      .filter((b) => bookingTimelineState(b.status) && Date.parse(b.slot_end) <= Date.parse(win.start))
+      .sort((a, b) => Date.parse(a.slot_start) - Date.parse(b.slot_start))
+      .map((b) => {
+        const state = bookingTimelineState(b.status)!
+        const range = hourRange(hourInZone(b.slot_start, timeZone), hourInZone(b.slot_end, timeZone))
+        return `${b.court_name}, ${range} (${state === 'paid' ? 'played' : TIMELINE_STATE_LABELS[state].toLowerCase()})`
+      })
+    : []
+  const toggle = (
+    <button type="button" className="btn btn-small btn-outline" aria-expanded={full} aria-controls={showGrid ? regionId : undefined}
+      onClick={() => setFull((f) => !f)}>
+      {full ? 'Show around now' : 'Show full day'}
+    </button>
+  )
 
   const blocksFor = (court: Pick<Court, 'id' | 'name'>): Block[] => {
     const blocks: Block[] = []
@@ -104,6 +145,13 @@ export function DayView({ date, courts, slots, bookings, timeZone, sessionTitle,
 
   return (
     <div className="stack">
+      {noBookings && <p className="muted">No bookings today yet.{hoursLabel ? ` ${hoursLabel}` : ''}</p>}
+      <div className="tl-controls">
+        {windowed && nowAt !== null && (
+          <button type="button" className="btn btn-small btn-outline" onClick={() => { if (scrollRef.current) scrollRef.current.scrollTop = offset }}>Jump to now</button>
+        )}
+        {toggle}
+      </div>
       {courts.length > 1 && (
         <div className="tl-switcher" role="group" aria-label="Court">
           {courts.map((c) => (
@@ -114,7 +162,9 @@ export function DayView({ date, courts, slots, bookings, timeZone, sessionTitle,
         </div>
       )}
       {/* Focusable: on a narrow screen the timeline can scroll sideways and may hold no links (axe scrollable-region-focusable). */}
-      <div className="timeline-scroll" tabIndex={0} role="region" aria-label="Courts by hour">
+      {showGrid && (
+      <div ref={scrollRef} id={regionId} className={`timeline-scroll${windowed ? ' timeline-windowed' : ''}`} tabIndex={0} role="region"
+        aria-label="Courts by hour">
         <div className="timeline" style={{ ['--tl-hours' as string]: hours.length, ['--tl-courts' as string]: courts.length }}>
           <div className="tl-hours">
             <div className="tl-head" />
@@ -161,6 +211,8 @@ export function DayView({ date, courts, slots, bookings, timeZone, sessionTitle,
           )}
         </div>
       </div>
+      )}
+      {earlier.length > 0 && <p className="tl-earlier muted">Earlier today: {earlier.join('; ')}</p>}
     </div>
   )
 }
