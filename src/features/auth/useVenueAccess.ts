@@ -10,6 +10,8 @@ export type VenueAccess = {
   isPlatformAdmin: boolean
   /** A platform admin working in a venue they don't belong to: the admin header says "Plotline support" (T41.1). */
   isSupport: boolean
+  /** An owner of this venue, or support: may see Earnings, Reports, Settings and the setup checklist (T43.1). UI only. */
+  isOwner: boolean
   /** May open this venue's admin pages. RLS (`private.is_venue_admin`) is the real check. */
   isAdmin: boolean
   /** The platform-admin read is still loading: show neither the pages nor "Admins only". */
@@ -20,7 +22,7 @@ export type VenueAccess = {
 
 /** Who the signed-in user is at this venue's admin pages (T41.1). */
 export function useVenueAccess(): VenueAccess {
-  const { user, venueIds } = useAuth()
+  const { user, venueIds, ownerVenueIds } = useAuth()
   const venue = useVenue()
   const isMember = venueIds.includes(venue.id)
   const userId = user?.id
@@ -36,6 +38,7 @@ export function useVenueAccess(): VenueAccess {
     isMember,
     isPlatformAdmin,
     isSupport: isPlatformAdmin,
+    isOwner: ownerVenueIds.includes(venue.id) || isPlatformAdmin,
     isAdmin: isMember || isPlatformAdmin,
     isPending: enabled && query.isPending,
     error: enabled ? query.error : null,

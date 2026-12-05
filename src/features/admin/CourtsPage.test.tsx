@@ -8,6 +8,8 @@ import { reorderCourts } from './api'
 import { menuMove, openMoveMenu } from '../../test/reorder'
 import { CourtsPage } from './CourtsPage'
 
+// T43.1: these pages read the user's role; render them as an owner.
+vi.mock('../auth/useVenueAccess', () => ({ useVenueAccess: () => ({ isOwner: true, isPending: false }) }))
 vi.mock('../catalog/api', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   fetchCourts: vi.fn(),

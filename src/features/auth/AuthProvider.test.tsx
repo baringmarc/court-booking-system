@@ -1,12 +1,12 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
 import { useLayoutEffect } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fetchAdminVenueIds, fetchProfile } from './api'
+import { fetchAdminVenueIds, fetchOwnerVenueIds, fetchProfile } from './api'
 import type { Profile } from './AuthContext'
 import { AuthProvider } from './AuthProvider'
 import { useAuth } from './useAuth'
 
-vi.mock('./api', () => ({ fetchProfile: vi.fn(), fetchAdminVenueIds: vi.fn() }))
+vi.mock('./api', () => ({ fetchProfile: vi.fn(), fetchAdminVenueIds: vi.fn(), fetchOwnerVenueIds: vi.fn() }))
 vi.mock('../../lib/supabase', () => ({
   supabase: {
     auth: {
@@ -38,6 +38,8 @@ beforeEach(() => {
   vi.mocked(fetchProfile).mockReset()
   vi.mocked(fetchAdminVenueIds).mockReset()
   vi.mocked(fetchAdminVenueIds).mockResolvedValue(['v1'])
+  vi.mocked(fetchOwnerVenueIds).mockReset()
+  vi.mocked(fetchOwnerVenueIds).mockResolvedValue([])
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 

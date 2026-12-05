@@ -19,6 +19,7 @@ import { EarningsSection } from './EarningsSection'
 import { SetupChecklist } from './SetupChecklist'
 import { PostOpenSlotsDialog } from './PostOpenSlotsDialog'
 import { useVenue } from '../venue/useVenue'
+import { useVenueAccess } from '../auth/useVenueAccess'
 import { extrasSummary } from '../booking/extras'
 
 // Shown only where Plotline has turned walk-ins on for the venue (T18.4, venue_settings.walk_ins_enabled); the form
@@ -27,6 +28,7 @@ const WalkInSection = lazy(() => import('./WalkInSection').then((m) => ({ defaul
 
 export function DashboardPage() {
   const venue = useVenue()
+  const { isOwner } = useVenueAccess()
   const settings = useVenueSettings()
   const courts = useCourts()
 
@@ -36,7 +38,7 @@ export function DashboardPage() {
         <h1>Dashboard</h1>
         <a className="btn btn-small btn-outline" href="/guides/venue-owner-manual.pdf" download>Download owner manual (PDF)</a>
       </div>
-      {venue.status === 'draft' && <SetupChecklist />}
+      {isOwner && venue.status === 'draft' && <SetupChecklist />}
       {settings.isPending || courts.isPending ? (
         <PageLoader />
       ) : settings.isError ? (
@@ -85,6 +87,8 @@ function DashboardDay({ settings, courts, now, today }: { settings: VenueSetting
   const tz = settings.timezone
   // The public availability refuses a draft venue (venue_unavailable), so a draft's grid waits for publishing (T35.1).
   const draft = useVenue().status === 'draft'
+  // Earnings are the owner's business figures: staff see operations only (T43.1).
+  const { isOwner } = useVenueAccess()
   const currency = settings.currency
   // Earnings count money on today's calendar date (money is counted by day).
   const dayEnd = zonedLocalToISO(`${addDays(today, 1)}T00:00`, tz)
@@ -232,7 +236,7 @@ function DashboardDay({ settings, courts, now, today }: { settings: VenueSetting
         )}
       </section>
 
-      <EarningsSection today={today} timeZone={tz} currency={currency} />
+      {isOwner && <EarningsSection today={today} timeZone={tz} currency={currency} />}
     </div>
   )
 }
