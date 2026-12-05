@@ -91,7 +91,9 @@ describe('DashboardPage live cards (T40.3)', () => {
     expect(section().queryByRole('region', { name: 'Court status' })).not.toBeInTheDocument()
     const courtsHeading = screen.getByRole('heading', { level: 2, name: 'Courts now' })
     expect(courtsHeading.compareDocumentPosition(screen.getByRole('heading', { level: 2, name: "Today's courts" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(screen.getByRole('heading', { level: 2, name: 'Bookings today' }).compareDocumentPosition(courtsHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // Today at a glance comes last on Today (T42.4), after Courts now and Today's courts.
+    const glance = screen.getByRole('heading', { level: 2, name: 'Today at a glance' })
+    expect(courtsHeading.compareDocumentPosition(glance) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it("shows Needs attention as the first block of the Today panel, before Today's courts, with the All clear line when nothing is due", async () => {
@@ -138,10 +140,13 @@ describe('DashboardPage live cards (T40.3)', () => {
     expect(within(region).getByText('Closed')).toBeInTheDocument()
   })
 
-  it('the four headline cards (T40.4) and Today\'s courts are level-2 headings', async () => {
+  it('Today at a glance and Today\'s courts are level-2 headings; the three figures are level-3', async () => {
     await renderDashboard()
-    for (const name of ['Collected so far today', 'Bookings today', 'Occupancy today', 'Collected this month', "Today's courts"]) {
+    for (const name of ['Today at a glance', "Today's courts"]) {
       expect(screen.getByRole('heading', { level: 2, name })).toBeInTheDocument()
+    }
+    for (const name of ['Payments received today', 'Bookings today', 'Occupancy today']) {
+      expect(screen.getByRole('heading', { level: 3, name })).toBeInTheDocument()
     }
   })
 

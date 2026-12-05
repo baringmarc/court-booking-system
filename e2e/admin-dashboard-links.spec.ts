@@ -9,8 +9,11 @@ test('T27.7 the Bookings today card opens bookings filtered to today', async ({ 
   const admin = await createAdmin()
   await logInAdmin(page, admin.email, admin.password)
   await page.goto('/admin')
-  const card = page.getByRole('heading', { name: 'Bookings today', exact: true }).locator('xpath=ancestor::section[1]')
-  await card.getByRole('link', { name: 'Open bookings' }).click()
+  // T42.4: the figure sits in the Today at a glance section; its link is named "Open bookings: N today".
+  const card = page.getByRole('heading', { level: 2, name: 'Today at a glance', exact: true }).locator('xpath=ancestor::section[1]')
+  const link = card.getByRole('link', { name: /^Open bookings/ })
+  await link.scrollIntoViewIfNeeded()
+  await link.click()
   await expect(page).toHaveURL(/\/admin\/bookings\?(?=.*status=all)(?=.*date=\d{4}-\d{2}-\d{2})/)
   const date = new URL(page.url()).searchParams.get('date')!
   // Within a day of the venue-local (Manila) date: the operating day can still be yesterday just after midnight.

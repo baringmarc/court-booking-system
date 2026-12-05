@@ -735,17 +735,20 @@ a.tl-block:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px
 .dash-cards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 .dash-cards .card { margin-bottom: 0; }
 .big-number { font-size: 2rem; font-weight: 700; margin: 0 0 4px; }
-/* T40.4: headline numbers: the change under each figure and a 14-day trend line in the accent colour. */
-.headline-card .big-number { margin: 0; }
+/* T42.4: Today at a glance: three figures side by side on a laptop, stacked on a phone, each with its change line. */
+.glance-figures { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.glance-figure { gap: 4px; }
+.glance-figure h3 { margin: 0; font-size: 0.9375rem; font-weight: 600; color: var(--muted); }
+.glance-figure .big-number { margin: 0; }
+.glance-figure .big-number a { color: inherit; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+/* The accent link fails 4.5:1 on the dark heading band; the text colour, underlined, passes in both schemes. */
+.glance-card > .page-head a { color: var(--text); font-weight: 600; text-underline-offset: 3px; }
 /* T40.8: change lines, green for good news and red for bad (fixed tokens, not the venue theme's accent, each 4.5:1
    or better on the card surface), muted when neutral. The arrow icon and the words carry the direction too. */
 .change-line { margin: 0; font-weight: 600; color: var(--muted); }
 .change-line[data-tone='good'] { color: var(--trend-up); }
 .change-line[data-tone='bad'] { color: var(--trend-down); }
 .change-icon { display: inline-block; vertical-align: -0.125em; margin-right: 2px; }
-.trend { display: grid; gap: 2px; color: var(--accent); }
-.trend-line { display: block; width: 100%; height: 36px; overflow: visible; }
-.trend-label { margin: 0; }
 
 /* Modal dialogs (T9.11d): the native <dialog>, sized for a phone first. */
 .dialog {

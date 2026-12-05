@@ -89,7 +89,8 @@ function DashboardFrame({ view, onView, clock, walkIn, attentionCount, children 
 
 const ACTIVE = new Set(['pending_payment', 'payment_submitted', 'confirmed', 'completed'])
 
-const DAY_CARDS = ['Collected so far today', 'Bookings today', 'Occupancy today', 'Collected this month']
+/** T42.4: Today at a glance's figures, shown with a loader or the error until the operating day is known. */
+const GLANCE_FIGURES = ['Payments received today', 'Bookings today', 'Occupancy today']
 
 type LoadedProps = { settings: VenueSettings; courts: Court[]; view: DashboardView; onView: (view: DashboardView) => void }
 
@@ -107,14 +108,17 @@ function LoadedDashboard({ settings, courts, view, onView }: LoadedProps) {
     return (
       <DashboardFrame view={view} onView={onView}>
         {view === 'insights' ? (failed ? <ErrorMessage error={failed.error} onRetry={retry} /> : <PageLoader />) : (
-          <div className="dash-cards">
-            {DAY_CARDS.map((title) => (
-              <section className="card" key={title}>
-                <h2>{title}</h2>
-                {failed ? <ErrorMessage error={failed.error} onRetry={retry} /> : <PageLoader />}
-              </section>
-            ))}
-          </div>
+          <section className="card stack glance-card" aria-labelledby="glance-heading">
+            <div className="page-head"><h2 id="glance-heading">Today at a glance</h2></div>
+            <div className="glance-figures">
+              {GLANCE_FIGURES.map((title) => (
+                <div className="stack glance-figure" key={title}>
+                  <h3>{title}</h3>
+                  {failed ? <ErrorMessage error={failed.error} onRetry={retry} /> : <PageLoader />}
+                </div>
+              ))}
+            </div>
+          </section>
         )}
       </DashboardFrame>
     )
@@ -177,10 +181,6 @@ function DashboardDay({ settings, courts, now, today, view, onView }: DayProps) 
           {/* T42.1: what staff must act on comes first, full width. */}
           <NeedsAttention bookings={attentionBookings} now={now} timeZone={tz} currency={currency} today={today} />
 
-          {/* T40.4: the headline numbers (the old summary cards' proofs and refunds are in Needs attention, T40.3). */}
-          <HeadlineNumbers today={today} now={now} timeZone={tz} currency={currency}
-            todays={schedulePending || scheduleError ? null : todays} todaysError={scheduleError} onRetry={retrySchedule} />
-
           {/* T40.3, T42.2: Courts now, its own card above the timeline once the grid has loaded. T31.1b: Post open slots
               (the day's open slots as a picture and caption for Facebook) sits in its heading. */}
           {gridReady && availability.data && (
@@ -213,6 +213,10 @@ function DashboardDay({ settings, courts, now, today, view, onView }: DayProps) 
             )}
             {posting && <PostOpenSlotsDialog settings={settings} courts={courts} today={today} onClose={() => setPosting(false)} />}
           </section>
+
+          {/* T42.4: Today at a glance, last on Today (it replaced T40.4's four headline cards). */}
+          <HeadlineNumbers today={today} now={now} timeZone={tz} currency={currency}
+            todays={schedulePending || scheduleError ? null : todays} todaysError={scheduleError} onRetry={retrySchedule} />
         </div>
       )}
     </DashboardFrame>

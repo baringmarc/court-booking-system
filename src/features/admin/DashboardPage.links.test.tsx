@@ -1,5 +1,5 @@
 // T27.7: the owner dashboard puts today first (fixed section order) and its cards link to the filtered bookings page.
-// T40.4: the four headline cards replace the old summary cards; proofs and refunds link from Needs attention.
+// T40.4/T42.4: Today at a glance (last on Today) replaces the old summary cards; proofs and refunds link from Needs attention.
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
@@ -53,9 +53,8 @@ async function renderDashboard() {
   render(<MemoryRouter><DashboardPage /></MemoryRouter>)
   await screen.findByRole('heading', { name: 'Bookings today' })
 }
-const card = (name: string) => within(screen.getByRole('heading', { name }).closest('section')!)
 const headings = () => screen.getAllByRole('heading', { level: 2 }).map((el) => el.textContent ?? '')
-const HEADLINE = ['Collected so far today', 'Bookings today', 'Occupancy today', 'Collected this month']
+const GLANCE = 'Today at a glance'
 
 describe('DashboardPage today-first order and links (T27.7, T40.4)', () => {
   beforeEach(() => {
@@ -65,12 +64,13 @@ describe('DashboardPage today-first order and links (T27.7, T40.4)', () => {
     h.walkIns = false
   })
 
-  it('shows the four headline cards, then Courts now and the courts timeline on Today (no separate schedule list, T40.2) (Earnings moved to Insights, T40.1)', async () => {
+  it('shows Courts now, the courts timeline, then Today at a glance last on Today (no separate schedule list, T40.2) (Earnings moved to Insights, T40.1)', async () => {
     await renderDashboard()
-    expect(headings()).toEqual([...HEADLINE, 'Courts now', "Today's courts"])
+    await screen.findByRole('heading', { level: 3, name: 'Bookings today' })
+    expect(headings()).toEqual(['Courts now', "Today's courts", GLANCE])
   })
 
-  it("puts \"+ Walk-in\" in the page head, the flow above the tabs, and Needs attention, the headline cards and Today's courts inside the Today panel when walk-ins are on", async () => {
+  it("puts \"+ Walk-in\" in the page head, the flow above the tabs, and Needs attention, Today's courts and Today at a glance (last) inside the Today panel when walk-ins are on", async () => {
     h.walkIns = true
     h.queue = 1
     h.proofRows = [{
@@ -89,24 +89,24 @@ describe('DashboardPage today-first order and links (T27.7, T40.4)', () => {
     const tablist = screen.getByRole('tablist')
     expect(Boolean(walkIn.compareDocumentPosition(tablist) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
     const needs = await within(panel).findByRole('heading', { level: 3, name: /^Needs attention/ })
-    const headlineCard = within(panel).getByRole('heading', { name: 'Collected so far today' })
+    const glance = await within(panel).findByRole('heading', { level: 2, name: GLANCE })
     const courts = within(panel).getByRole('heading', { name: "Today's courts" })
     const before = (x: Element, y: Element) => Boolean(x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING)
-    expect(before(needs, headlineCard)).toBe(true)
-    expect(before(headlineCard, courts)).toBe(true)
+    expect(before(needs, courts)).toBe(true)
+    expect(before(courts, glance)).toBe(true)
   })
 
   it('the Bookings today link opens all of today\'s bookings (status=all, the operating date)', async () => {
     await renderDashboard()
-    expect(card('Bookings today').getByRole('link', { name: 'Open bookings' }))
+    const glance = within((await screen.findByRole('heading', { level: 2, name: GLANCE })).closest('section')!)
+    expect(await glance.findByRole('link', { name: /^Open bookings: \d+ today$/ }))
       .toHaveAttribute('href', '/admin/bookings?status=all&date=2030-01-07')
   })
 
-  it('the Collected cards and Occupancy open Insights', async () => {
+  it('Today at a glance links to Insights on the Today period', async () => {
     await renderDashboard()
-    expect(card('Collected so far today').getByRole('link', { name: 'See earnings' })).toHaveAttribute('href', '/admin?view=insights')
-    expect(card('Collected this month').getByRole('link', { name: 'See earnings' })).toHaveAttribute('href', '/admin?view=insights')
-    expect(card('Occupancy today').getByRole('link', { name: 'See booked hours' })).toHaveAttribute('href', '/admin?view=insights')
+    const glance = within((await screen.findByRole('heading', { level: 2, name: GLANCE })).closest('section')!)
+    expect(glance.getByRole('link', { name: 'See earnings in Insights' })).toHaveAttribute('href', '/admin?view=insights&period=today')
   })
 
   it('the old summary cards are gone: no Next booking, Proofs to review or Refunds owed heading', async () => {

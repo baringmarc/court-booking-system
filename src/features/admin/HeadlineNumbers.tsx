@@ -6,14 +6,10 @@ import { formatMoney } from '../../lib/format'
 import { addDays, zonedLocalToISO } from '../../lib/time'
 import type { DisplayStatus } from '../booking/status'
 import { DEFAULT_FILTERS, filtersToParams } from './bookingFilters'
-import { formatHours, occupancy, rangeDays, type Earnings, type HourTotals } from './earnings'
-import {
-  bookingsPerDay, clockLabel, collectedBetween, compareValues, dailyTrend, lastDays, monthToDate,
-  playedAndToCome, sameTimeWindows, stillToCollect,
-} from './headline'
+import { formatHours, occupancy, type Earnings, type HourTotals } from './earnings'
+import { bookingsPerDay, clockLabel, collectedBetween, compareValues, playedAndToCome, sameTimeWindows, stillToCollect } from './headline'
 import { ChangeLine } from './ChangeLine'
 import { useBookingsInRange, useEarnings, usePaymentsInRange } from './hooks'
-import { TrendLine } from './TrendLine'
 
 /** What the headline numbers read of today's active bookings (the operating day's, as Today's courts shows them). */
 export type HeadlineBooking = { status: DisplayStatus; slot_end: string; amount_due: number }
@@ -29,8 +25,8 @@ type Props = {
   onRetry: () => void
 }
 
-const INSIGHTS = '/admin?view=insights'
-const TREND_DAYS = 14
+/** T42.4: the earnings link opens Insights on the Today period (T42.6's `?period=`). */
+const INSIGHTS_TODAY = '/admin?view=insights&period=today'
 
 type Query<T> = { data: T | undefined; isPending: boolean; isError: boolean; error: unknown; refetch: () => unknown }
 
@@ -48,8 +44,9 @@ function sumHours(courts: Earnings['courts']): HourTotals {
 }
 
 /**
- * T40.4: four headline numbers for today, each with its change, a line of detail, a 14-day trend and a link:
- * collected so far today (against yesterday by the same time), bookings today, occupancy today and collected this month.
+ * T42.4: Today at a glance, one card last on Today with three figures (payments received today against yesterday by the
+ * same time, bookings today, occupancy today), each with its change line and a line of detail, loading and failing on
+ * its own. It replaced T40.4's four headline cards: no trend lines and no month figure (the month is in Insights).
  */
 export function HeadlineNumbers({ today, now, timeZone, currency, todays, todaysError, onRetry }: Props) {
   const money = (n: number) => formatMoney(n, currency)
@@ -57,119 +54,93 @@ export function HeadlineNumbers({ today, now, timeZone, currency, todays, todays
   const cutAt = new Date(Math.floor(now.getTime() / 60_000) * 60_000)
   const windows = sameTimeWindows(today, cutAt, timeZone)
   const yesterday = addDays(today, -1)
-  const dates = lastDays(today, TREND_DAYS)
-  const month = monthToDate(today)
 
   const payments = usePaymentsInRange(windows.yesterdayStart, windows.todayCut)
-  const bookings = useBookingsInRange(zonedLocalToISO(`${dates[0]}T00:00`, timeZone), zonedLocalToISO(`${addDays(today, 1)}T00:00`, timeZone))
+  // Only yesterday's count is read here (for the change line); today's bookings come from the schedule.
+  const bookings = useBookingsInRange(zonedLocalToISO(`${yesterday}T00:00`, timeZone), zonedLocalToISO(`${addDays(today, 1)}T00:00`, timeZone))
   const earningsToday = useEarnings(today, today)
   const earningsYesterday = useEarnings(yesterday, yesterday)
-  const trend = useEarnings(dates[0], today)
-  const thisMonth = useEarnings(month.current.from, month.current.to)
-  const lastMonth = useEarnings(month.previous.from, month.previous.to)
-
-  const trendFailed = failure(trend)
-  const trendLine = (label: string, key: 'collected' | 'soldHours', format: (n: number) => string) =>
-    trendFailed ? <ErrorMessage error={trendFailed.error} onRetry={trendFailed.retry} />
-      : trend.data ? <TrendLine label={label} values={dailyTrend(trend.data.daily, dates, key)} format={format} /> : null
-  const collectedTrend = trendLine('Collected per day, last 14 days', 'collected', money)
 
   const todayLink = `/admin/bookings?${filtersToParams({ ...DEFAULT_FILTERS, status: 'all', date: today })}`
   const at = clockLabel(cutAt, timeZone)
   const unpaid = todays?.filter((b) => b.status === 'pending_payment' || b.status === 'payment_submitted') ?? []
 
   return (
-    <div className="dash-cards headline-cards">
-      <Card title="Collected so far today">
-        {(() => {
-          const failed = failure(payments)
-          if (failed) return <ErrorMessage error={failed.error} onRetry={failed.retry} />
-          if (!payments.data) return <PageLoader />
-          const sofar = collectedBetween(payments.data, windows.todayStart, windows.todayCut)
-          const before = collectedBetween(payments.data, windows.yesterdayStart, windows.yesterdayCut)
-          return (
-            <>
-              <p className="big-number">{money(sofar)}</p>
-              <ChangeLine c={compareValues(sofar, before)} format={money} against={`yesterday by ${at}`} shown="yesterday" />
-              {todays && (
-                <p className="small muted">{money(stillToCollect(todays))} still to collect · {unpaid.length} {unpaid.length === 1 ? 'booking' : 'bookings'}</p>
-              )}
-              {collectedTrend}
-              <Link to={INSIGHTS}>See earnings</Link>
-            </>
-          )
-        })()}
-      </Card>
+    <section className="card stack glance-card" aria-labelledby="glance-heading">
+      <div className="page-head">
+        <h2 id="glance-heading">Today at a glance</h2>
+        <Link to={INSIGHTS_TODAY}>See earnings in Insights</Link>
+      </div>
+      <div className="glance-figures">
+        <Figure title="Payments received today">
+          {(() => {
+            const failed = failure(payments)
+            if (failed) return <ErrorMessage error={failed.error} onRetry={failed.retry} />
+            if (!payments.data) return <PageLoader />
+            const sofar = collectedBetween(payments.data, windows.todayStart, windows.todayCut)
+            const before = collectedBetween(payments.data, windows.yesterdayStart, windows.yesterdayCut)
+            return (
+              <>
+                <p className="big-number">{money(sofar)}</p>
+                <ChangeLine c={compareValues(sofar, before)} format={money} against={`yesterday by ${at}`} shown="yesterday" />
+                {todays && (
+                  <p className="small muted">{money(stillToCollect(todays))} still to collect · {unpaid.length} {unpaid.length === 1 ? 'booking' : 'bookings'}</p>
+                )}
+              </>
+            )
+          })()}
+        </Figure>
 
-      <Card title="Bookings today">
-        {(() => {
-          if (todaysError) return <ErrorMessage error={todaysError} onRetry={onRetry} />
-          const failed = failure(bookings)
-          if (failed) return <ErrorMessage error={failed.error} onRetry={failed.retry} />
-          if (!todays || !bookings.data) return <PageLoader />
-          const perDay = bookingsPerDay(bookings.data, dates, timeZone)
-          const { played, toCome } = playedAndToCome(todays, now)
-          return (
-            <>
-              <p className="big-number">{todays.length}</p>
-              <ChangeLine c={compareValues(todays.length, perDay[dates.indexOf(yesterday)])} format={String} against="yesterday" />
-              <p className="small muted">{played} played · {toCome} to come</p>
-              <TrendLine label="Bookings per day, last 14 days" values={perDay} format={String} />
-              <Link to={todayLink}>Open bookings</Link>
-            </>
-          )
-        })()}
-      </Card>
+        <Figure title="Bookings today">
+          {(() => {
+            if (todaysError) return <ErrorMessage error={todaysError} onRetry={onRetry} />
+            const failed = failure(bookings)
+            if (failed) return <ErrorMessage error={failed.error} onRetry={failed.retry} />
+            if (!todays || !bookings.data) return <PageLoader />
+            const [before] = bookingsPerDay(bookings.data, [yesterday], timeZone)
+            const { played, toCome } = playedAndToCome(todays, now)
+            return (
+              <>
+                <p className="big-number">
+                  <Link to={todayLink} aria-label={`Open bookings: ${todays.length} today`}>{todays.length}</Link>
+                </p>
+                <ChangeLine c={compareValues(todays.length, before)} format={String} against="yesterday" />
+                <p className="small muted">{played} played · {toCome} to come</p>
+              </>
+            )
+          })()}
+        </Figure>
 
-      <Card title="Occupancy today">
-        {(() => {
-          const failed = failure(earningsToday, earningsYesterday)
-          if (failed) return <ErrorMessage error={failed.error} onRetry={failed.retry} />
-          if (!earningsToday.data || !earningsYesterday.data) return <PageLoader />
-          const hours = sumHours(earningsToday.data.courts)
-          const share = occupancy(hours)
-          const before = occupancy(sumHours(earningsYesterday.data.courts))
-          const points = (s: number) => Math.round(s * 100)
-          return (
-            <>
-              <p className="big-number">{share === null ? '—' : `${points(share)}%`}</p>
-              {/* Points, not a percent of a percentage (T40.8). */}
-              <ChangeLine c={share === null || before === null ? compareValues(0, null) : compareValues(points(share), points(before))}
-                format={(n) => `${n} pts`} unit="amount" against="yesterday" />
-              <p className="small muted">{formatHours(hours.soldHours)} of {formatHours(Math.max(0, hours.openHours - hours.blackoutHours))} booked</p>
-              {trendLine('Booked hours per day, last 14 days', 'soldHours', formatHours)}
-              <Link to={INSIGHTS}>See booked hours</Link>
-            </>
-          )
-        })()}
-      </Card>
-
-      <Card title="Collected this month">
-        {(() => {
-          const failed = failure(thisMonth, lastMonth)
-          if (failed) return <ErrorMessage error={failed.error} onRetry={failed.retry} />
-          if (!thisMonth.data || !lastMonth.data) return <PageLoader />
-          const total = thisMonth.data.collected.total
-          return (
-            <>
-              <p className="big-number">{money(total)}</p>
-              <ChangeLine c={compareValues(total, lastMonth.data.collected.total)} format={money} against="the same days last month" shown="last month" />
-              <p className="small muted">{money(Math.round((total / rangeDays(month.current)) * 100) / 100)} a day on average</p>
-              {collectedTrend}
-              <Link to={INSIGHTS}>See earnings</Link>
-            </>
-          )
-        })()}
-      </Card>
-    </div>
+        <Figure title="Occupancy today">
+          {(() => {
+            const failed = failure(earningsToday, earningsYesterday)
+            if (failed) return <ErrorMessage error={failed.error} onRetry={failed.retry} />
+            if (!earningsToday.data || !earningsYesterday.data) return <PageLoader />
+            const hours = sumHours(earningsToday.data.courts)
+            const share = occupancy(hours)
+            const before = occupancy(sumHours(earningsYesterday.data.courts))
+            const points = (s: number) => Math.round(s * 100)
+            return (
+              <>
+                <p className="big-number">{share === null ? '—' : `${points(share)}%`}</p>
+                {/* Points, not a percent of a percentage (T40.8). */}
+                <ChangeLine c={share === null || before === null ? compareValues(0, null) : compareValues(points(share), points(before))}
+                  format={(n) => `${n} pts`} unit="amount" against="yesterday" />
+                <p className="small muted">{formatHours(hours.soldHours)} of {formatHours(Math.max(0, hours.openHours - hours.blackoutHours))} court-hours booked</p>
+              </>
+            )
+          })()}
+        </Figure>
+      </div>
+    </section>
   )
 }
 
-function Card({ title, children }: { title: string; children: ReactNode }) {
+function Figure({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="card stack headline-card">
-      <h2>{title}</h2>
+    <div className="stack glance-figure">
+      <h3>{title}</h3>
       {children}
-    </section>
+    </div>
   )
 }

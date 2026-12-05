@@ -75,8 +75,9 @@ describe('DashboardPage cards (T17.30)', () => {
   it('the Bookings today card counts today\'s active bookings and links to the bookings page', async () => {
     await renderDashboard()
     const c = card('Bookings today')
-    expect(c.getByText('3')).toBeInTheDocument()
-    expect(c.getByRole('link', { name: 'Open bookings' })).toHaveAttribute('href', '/admin/bookings?status=all&date=2030-01-07')
+    const link = c.getByRole('link', { name: 'Open bookings: 3 today' })
+    expect(link).toHaveTextContent('3')
+    expect(link).toHaveAttribute('href', '/admin/bookings?status=all&date=2030-01-07')
   })
 
   it('the Bookings today card splits played (ended by now) from to come (in progress counts as to come)', async () => {

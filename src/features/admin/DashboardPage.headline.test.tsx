@@ -1,4 +1,4 @@
-// T40.4: the Today view carries the four headline cards where the four summary cards were; Insights shows none.
+// T40.4/T42.4: the Today view carries Today at a glance (three figures) last, where the four summary cards were; Insights shows none.
 // Asia/Manila, Monday 2030-01-07, 10:30.
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -29,7 +29,9 @@ vi.mock('../booking/useNow', () => ({ useNow: () => new Date('2030-01-07T02:30:0
 vi.mock('./EarningsSection', () => ({ EarningsSection: () => <h2>Earnings</h2> }))
 vi.mock('./DayView', () => ({ DayView: () => <p>day view</p> }))
 
-const NEW_CARDS = ['Collected so far today', 'Bookings today', 'Occupancy today', 'Collected this month']
+const GLANCE = 'Today at a glance'
+const FIGURES = ['Payments received today', 'Bookings today', 'Occupancy today']
+const T40_CARDS = ['Collected so far today', 'Collected this month']
 const OLD_CARDS = ['Proofs to review', "Today's bookings", 'Next booking', 'Refunds owed']
 
 async function renderDashboard(entry = '/admin') {
@@ -40,29 +42,32 @@ async function renderDashboard(entry = '/admin') {
 describe('DashboardPage headline numbers (T40.4)', () => {
   beforeEach(() => { h.stage = 'ready'; h.bookings = [] })
 
-  it('the Today view shows the four headline cards and none of the old four', async () => {
+  it('the Today view shows Today at a glance with its three figures and none of the old cards', async () => {
     await renderDashboard()
-    for (const name of NEW_CARDS) expect(await screen.findByRole('heading', { level: 2, name })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: GLANCE })).toBeInTheDocument()
+    for (const name of FIGURES) expect(await screen.findByRole('heading', { level: 3, name })).toBeInTheDocument()
+    for (const name of T40_CARDS) expect(screen.queryByRole('heading', { name })).not.toBeInTheDocument()
     for (const name of OLD_CARDS) expect(screen.queryByRole('heading', { name })).not.toBeInTheDocument()
   })
 
-  it('shows the headline cards, then Courts now, then Today\'s courts', async () => {
+  it('shows Courts now, then Today\'s courts, then Today at a glance last', async () => {
     await renderDashboard()
-    await screen.findByRole('heading', { name: 'Bookings today' })
+    await screen.findByRole('heading', { level: 3, name: 'Bookings today' })
     const names = screen.getAllByRole('heading', { level: 2 }).map((el) => el.textContent)
-    expect(names).toEqual([...NEW_CARDS, 'Courts now', "Today's courts"])
+    expect(names).toEqual(['Courts now', "Today's courts", GLANCE])
   })
 
-  it('while the schedule loads, the page shows the four new card titles as placeholders', async () => {
+  it('while the schedule loads, the page shows Today at a glance with its three figure titles as placeholders', async () => {
     h.stage = 'loading'
     await renderDashboard()
-    for (const name of NEW_CARDS) expect(await screen.findByRole('heading', { level: 2, name })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: GLANCE })).toBeInTheDocument()
+    for (const name of FIGURES) expect(await screen.findByRole('heading', { level: 3, name })).toBeInTheDocument()
     for (const name of OLD_CARDS) expect(screen.queryByRole('heading', { name })).not.toBeInTheDocument()
   })
 
   it('the Insights view shows no headline cards', async () => {
     await renderDashboard('/admin?view=insights')
     expect(await screen.findByRole('heading', { name: 'Earnings' })).toBeInTheDocument()
-    for (const name of [...NEW_CARDS, ...OLD_CARDS]) expect(screen.queryByRole('heading', { name, hidden: false })).not.toBeInTheDocument()
+    for (const name of [GLANCE, ...FIGURES, ...T40_CARDS, ...OLD_CARDS]) expect(screen.queryByRole('heading', { name, hidden: false })).not.toBeInTheDocument()
   })
 })
