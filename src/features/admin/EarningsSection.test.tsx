@@ -371,12 +371,15 @@ describe('EarningsSection', () => {
       // T40.6: courts ranked: Tennis Court (100%, capped) before Badminton 1 (25%).
       expect(fetchBookingsInRange).toHaveBeenCalledWith('2026-10-24T16:00:00.000Z', '2026-10-25T16:00:00.000Z')
       const ranked = await screen.findByRole('table', { name: 'Courts ranked by occupancy' })
-      expect(within(ranked).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(
-        ['Court', 'Sport', 'Occupancy', 'Booked', 'Open play', 'Court revenue'])
+      // T42.7: no Sport column; the Occupancy and Court revenue headers also hold a toggletip.
+      const heads = within(ranked).getAllByRole('columnheader')
+      expect(heads).toHaveLength(5)
+      expect(heads.map((h) => /^(Court revenue|Court|Occupancy|Booked|Open play)/.exec(h.textContent ?? '')?.[1])).toEqual(
+        ['Court', 'Occupancy', 'Booked', 'Open play', 'Court revenue'])
       const rows = within(ranked).getAllByRole('row').slice(1).map((r) => r.textContent)
       expect(rows).toEqual([
-        'Tennis CourtTennis100%3 h0 h₱500',
-        'Badminton 1Badminton25%4 h2 h₱700',
+        'Tennis Court100%3 h0 h₱500',
+        'Badminton 125%4 h2 h₱700',
         'All courts39%7 h2 h₱1,200',
       ])
       // Today is one day: no heatmap, no chart.
@@ -418,7 +421,7 @@ describe('EarningsSection', () => {
     const ranked = await screen.findByRole('table', { name: 'Courts ranked by occupancy' })
     const rows = within(ranked).getAllByRole('row').slice(1)
     expect(rows).toHaveLength(2)
-    expect(rows[0]).toHaveTextContent(/^Badminton 1Badminton50%5 h0 h₱700$/)
+    expect(rows[0]).toHaveTextContent(/^Badminton 150%5 h0 h₱700$/)
     expect(rows[1]).toHaveTextContent(/^All courts50%5 h0 h₱700$/)
   })
 

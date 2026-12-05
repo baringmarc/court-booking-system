@@ -112,6 +112,13 @@ describe('figures', () => {
   it('formats shares and hours', () => {
     expect(formatShare(0.426)).toBe('43%')
     expect(formatShare(null)).toBe('—')
+    // T42.7: a share above 0 that rounds to 0% reads "<1%"; exactly 0 stays "0%".
+    expect(formatShare(0.004)).toBe('<1%')
+    expect(formatShare(0.0001)).toBe('<1%')
+    expect(formatShare(0)).toBe('0%')
+    expect(formatShare(0.005)).toBe('1%')
+    expect(formatShare(0.01)).toBe('1%')
+    expect(formatShare(1)).toBe('100%')
     expect(formatHours(12)).toBe('12 h')
     expect(formatHours(1.25)).toBe('1.3 h')
   })

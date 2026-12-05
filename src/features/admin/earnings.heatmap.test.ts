@@ -277,13 +277,22 @@ describe('rankCourts (T40.6)', () => {
     expect(c.occupancy).toBe(1)
   })
 
-  it('breaks an occupancy tie by more booked hours, then by name', () => {
+  it('breaks an occupancy tie by more court revenue (not booked hours), then by name (T42.7)', () => {
     const ranked = rankCourts([
-      courtOf({ courtId: 'z', name: 'Zed', openHours: 8, soldHours: 4 }), // 50%, 4 h
-      courtOf({ courtId: 'b', name: 'Beta', openHours: 16, soldHours: 8 }), // 50%, 8 h
-      courtOf({ courtId: 'a', name: 'Alpha', openHours: 16, soldHours: 8 }), // 50%, 8 h
-    ], [])
-    expect(ranked.map((c) => c.name)).toEqual(['Alpha', 'Beta', 'Zed'])
+      courtOf({ courtId: 'z', name: 'Zed', openHours: 8, soldHours: 4 }), // 50%, 4 h, ₱900
+      courtOf({ courtId: 'b', name: 'Beta', openHours: 16, soldHours: 8 }), // 50%, 8 h, ₱100
+      courtOf({ courtId: 'a', name: 'Alpha', openHours: 16, soldHours: 8 }), // 50%, 8 h, ₱100
+      courtOf({ courtId: 'c', name: 'Cee', openHours: 16, soldHours: 8 }), // 50%, 8 h, ₱0
+    ], [paid('z', 900), paid('b', 100), paid('a', 100)])
+    expect(ranked.map((c) => c.name)).toEqual(['Zed', 'Alpha', 'Beta', 'Cee'])
+  })
+
+  it('an occupancy tie among courts with no bookable hours is broken by revenue, then name (T42.7)', () => {
+    const ranked = rankCourts([
+      courtOf({ courtId: 'a', name: 'Alpha', openHours: 8, blackoutHours: 8 }),
+      courtOf({ courtId: 'b', name: 'Beta', openHours: 8, blackoutHours: 8 }),
+    ], [paid('b', 200)])
+    expect(ranked.map((c) => c.name)).toEqual(['Beta', 'Alpha'])
   })
 
   it('revenue is the total of the court\'s confirmed bookings only', () => {

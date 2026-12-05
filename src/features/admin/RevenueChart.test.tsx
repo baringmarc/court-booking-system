@@ -34,13 +34,13 @@ describe('RevenueChart (T40.5)', () => {
     expect(container.querySelector('svg')).not.toBeNull()
   })
 
-  it('has one focusable element per day, named with the day, money, hours and the previous day', () => {
+  it('has one element per day, named with the day, money, hours and the previous day, one tab stop in all (T42.7)', () => {
     const { container } = view()
-    expect(container.querySelectorAll('[tabindex="0"]')).toHaveLength(3)
+    expect(container.querySelectorAll('[tabindex="0"]')).toHaveLength(1)
     const first = screen.getByRole('img', { name: NAME_1 })
     expect(first).toHaveAttribute('tabindex', '0')
-    expect(screen.getByRole('img', { name: 'Tue, Oct 20: ₱0 collected, 0 h booked; Tue, Oct 13: ₱100' })).toHaveAttribute('tabindex', '0')
-    expect(screen.getByRole('img', { name: NAME_3 })).toHaveAttribute('tabindex', '0')
+    expect(screen.getByRole('img', { name: 'Tue, Oct 20: ₱0 collected, 0 h booked; Tue, Oct 13: ₱100' })).toHaveAttribute('tabindex', '-1')
+    expect(screen.getByRole('img', { name: NAME_3 })).toHaveAttribute('tabindex', '-1')
   })
 
   it('leaves the previous part out of the name when there is no previous period', () => {
@@ -71,8 +71,7 @@ describe('RevenueChart (T40.5)', () => {
     await user.tab()
     expect(screen.getByRole('img', { name: NAME_1 })).toHaveFocus()
     expect(screen.getByRole('tooltip')).toHaveTextContent(NAME_1)
-    await user.tab()
-    await user.tab()
+    await user.keyboard('{ArrowRight}{ArrowRight}')
     expect(screen.getByRole('img', { name: NAME_3 })).toHaveFocus()
     expect(screen.getByRole('tooltip')).toHaveTextContent(NAME_3)
     act(() => { (document.activeElement as HTMLElement).blur() })
@@ -84,7 +83,8 @@ describe('RevenueChart (T40.5)', () => {
     const { container } = view(zeros, [day('2026-10-12', 0), day('2026-10-13', 0)])
     expect(screen.getByText('No payments in this period yet.')).toBeVisible()
     expect(container.querySelector('svg')).not.toBeNull()
-    expect(container.querySelectorAll('[tabindex="0"]')).toHaveLength(2)
+    expect(container.querySelectorAll('[tabindex="0"]')).toHaveLength(1)
+    expect(container.querySelectorAll('.chart-day')).toHaveLength(2)
   })
 
   it('does not show the zero-state text when something was collected', () => {
@@ -126,7 +126,7 @@ describe('RevenueChart to come (T42.6)', () => {
 
   it('names each to-come day "<date>: to come", with no money', () => {
     week()
-    expect(screen.getByRole('img', { name: 'Thu, Oct 29: to come' })).toHaveAttribute('tabindex', '0')
+    expect(screen.getByRole('img', { name: 'Thu, Oct 29: to come' })).toHaveAttribute('tabindex', '-1')
     expect(screen.getByRole('img', { name: 'Fri, Oct 30: to come' })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Sat, Oct 31: to come' })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Sun, Nov 1: to come' })).toBeInTheDocument()
@@ -151,3 +151,81 @@ describe('RevenueChart to come (T42.6)', () => {
   })
 })
 
+// T42.7: one tab stop for the chart, arrows move between days.
+describe('RevenueChart keyboard (T42.7)', () => {
+  const days = (c: HTMLElement) => Array.from(c.querySelectorAll<HTMLElement>('.chart-day'))
+  const stops = (c: HTMLElement) => days(c).map((d) => d.getAttribute('tabindex'))
+  const WEEK = [day('2026-10-26', 400, 2), day('2026-10-27', 150, 1), day('2026-10-28', 250, 1.5)]
+
+  function week() {
+    return render(<RevenueChart points={revenueChartPoints(WEEK, undefined, '2026-11-01')} money={money} timeZone="Asia/Manila" />)
+  }
+
+  it('starts with the first day as the only tab stop', () => {
+    const { container } = view()
+    expect(stops(container)).toEqual(['0', '-1', '-1'])
+  })
+
+  it('Tab enters on the first day, a second Tab moves past the chart', async () => {
+    const user = userEvent.setup()
+    const { container } = view()
+    const after = document.createElement('button')
+    after.textContent = 'after'
+    document.body.append(after)
+    await user.tab()
+    expect(days(container)[0]).toHaveFocus()
+    await user.tab()
+    expect(after).toHaveFocus()
+    after.remove()
+  })
+
+  it('ArrowRight and ArrowLeft move focus and the tab stop, and the tip shows that day', async () => {
+    const user = userEvent.setup()
+    const { container } = view()
+    await user.tab()
+    await user.keyboard('{ArrowRight}')
+    expect(days(container)[1]).toHaveFocus()
+    expect(stops(container)).toEqual(['-1', '0', '-1'])
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Tue, Oct 20: ₱0 collected, 0 h booked; Tue, Oct 13: ₱100')
+    await user.keyboard('{ArrowLeft}')
+    expect(days(container)[0]).toHaveFocus()
+    expect(stops(container)).toEqual(['0', '-1', '-1'])
+    expect(screen.getByRole('tooltip')).toHaveTextContent(NAME_1)
+  })
+
+  it('clamps at both ends', async () => {
+    const user = userEvent.setup()
+    const { container } = view()
+    await user.tab()
+    await user.keyboard('{ArrowLeft}')
+    expect(days(container)[0]).toHaveFocus()
+    await user.keyboard('{End}{ArrowRight}')
+    expect(days(container)[2]).toHaveFocus()
+    expect(stops(container)).toEqual(['-1', '-1', '0'])
+  })
+
+  it('Home and End jump to the first and last day', async () => {
+    const user = userEvent.setup()
+    const { container } = view()
+    await user.tab()
+    await user.keyboard('{End}')
+    expect(days(container)[2]).toHaveFocus()
+    expect(screen.getByRole('tooltip')).toHaveTextContent(NAME_3)
+    await user.keyboard('{Home}')
+    expect(days(container)[0]).toHaveFocus()
+    expect(stops(container)).toEqual(['0', '-1', '-1'])
+  })
+
+  it('days to come stay reachable by the arrows', async () => {
+    const user = userEvent.setup()
+    const { container } = week()
+    expect(days(container)).toHaveLength(7)
+    await user.tab()
+    await user.keyboard('{End}')
+    expect(screen.getByRole('img', { name: 'Sun, Nov 1: to come' })).toHaveFocus()
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Sun, Nov 1: to come')
+    expect(container.querySelectorAll('[tabindex="0"]')).toHaveLength(1)
+    await user.keyboard('{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}')
+    expect(screen.getByRole('img', { name: 'Wed, Oct 28: ₱250 collected, 1.5 h booked' })).toHaveFocus()
+  })
+})

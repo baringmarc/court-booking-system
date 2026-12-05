@@ -223,7 +223,21 @@ async function checkEarnings(page: Page, before: number, reference: string) {
   const monthRanking = earnings.getByRole('table', { name: 'Courts ranked by occupancy' })
   await expect(monthRanking).toBeVisible()
   await expect(monthRanking.locator('tfoot').getByRole('row')).toContainText('All courts')
+  // T42.7: the two notes are toggletips in the column headers (no Sport column); the revenue note opens on click.
+  await expect(monthRanking.getByRole('columnheader', { name: 'Sport' })).toHaveCount(0)
+  await monthRanking.getByRole('button', { name: 'About court revenue' }).click()
   await expect(earnings.getByText("Court revenue is the court price of the period's confirmed bookings by play date, not money collected.")).toBeVisible()
+  await expect(earnings.getByText('Sorted by occupancy, then court revenue')).toBeVisible()
+  await expect(earnings.getByText('Empty squares had no bookings.')).toBeVisible()
+  // T42.7: at 360px the table stacks, so its region does not scroll sideways and the name and revenue show.
+  if (test.info().project.name === 'phone') {
+    const region = earnings.getByRole('region', { name: 'Courts ranked table' })
+    const overflow = await region.evaluate((el) => el.scrollWidth - el.clientWidth)
+    expect(overflow, 'courts ranked scrolls sideways at 360px').toBeLessThanOrEqual(0)
+    const firstRow = monthRanking.locator('tbody tr').first()
+    await expect(firstRow.getByRole('rowheader')).toBeVisible()
+    await expect(firstRow.getByText(/₱/).last()).toBeVisible()
+  }
   expect(await axeViolations(page), 'earnings, heatmap and ranking').toEqual([])
   const insightsOverflow = await page.evaluate<number>('document.documentElement.scrollWidth - document.documentElement.clientWidth')
   expect(insightsOverflow, 'the heatmap and ranking scroll the page sideways').toBeLessThanOrEqual(0)

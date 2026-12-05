@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState, type KeyboardEvent } from 'react'
 import { formatDateLabel } from '../../lib/time'
 import { chartMax, formatHours, type ChartPoint } from './earnings'
 
@@ -17,10 +17,13 @@ function dayText(p: ChartPoint, money: (n: number) => string, timeZone: string) 
  * T40.5: collected per day as a line, with the period before dashed (hand-drawn SVG, no chart library). Each day is a
  * focusable column named with its figures, and hover or focus shows them as a tip. The "Show as table" disclosure
  * beside it is the chart's text alternative. T42.6: days after today (`toCome`) are shaded "To come" and the line
- * stops at today with a marker.
+ * stops at today with a marker. T42.7 (F18): the days are one tab stop (roving tabindex); Left and Right, Home and End
+ * move between them.
  */
 export function RevenueChart({ points, money, timeZone }: Props) {
   const [active, setActive] = useState<number | null>(null)
+  const [stop, setStop] = useState(0)
+  const days = useRef<(HTMLSpanElement | null)[]>([])
   const max = chartMax(points)
   const n = points.length
   const x = (i: number) => (n > 0 ? ((i + 0.5) / n) * 100 : 50)
@@ -33,6 +36,18 @@ export function RevenueChart({ points, money, timeZone }: Props) {
   const lastReal = firstToCome === -1 ? n - 1 : firstToCome - 1
   const tip = active !== null && points[active] ? dayText(points[active], money, timeZone) : null
   const tipLeft = active !== null ? Math.min(85, Math.max(15, x(active))) : 50
+  const tabStop = Math.min(stop, Math.max(0, n - 1))
+  const onKeyDown = (e: KeyboardEvent<HTMLSpanElement>, i: number) => {
+    const next = e.key === 'ArrowRight' ? Math.min(n - 1, i + 1)
+      : e.key === 'ArrowLeft' ? Math.max(0, i - 1)
+      : e.key === 'Home' ? 0
+      : e.key === 'End' ? n - 1
+      : null
+    if (next === null) return
+    e.preventDefault()
+    setStop(next)
+    days.current[next]?.focus()
+  }
 
   return (
     <div className="revenue-chart" role="group" aria-label="Collected per day chart">
@@ -71,9 +86,10 @@ export function RevenueChart({ points, money, timeZone }: Props) {
         )}
         <div className="chart-days">
           {points.map((p, i) => (
-            <span key={p.date} className="chart-day" role="img" tabIndex={0} aria-label={dayText(p, money, timeZone)}
+            <span key={p.date} ref={(el) => { days.current[i] = el }} className="chart-day" role="img"
+              tabIndex={i === tabStop ? 0 : -1} aria-label={dayText(p, money, timeZone)} onKeyDown={(e) => onKeyDown(e, i)}
               onMouseEnter={() => setActive(i)} onMouseLeave={() => setActive((a) => (a === i ? null : a))}
-              onFocus={() => setActive(i)} onBlur={() => setActive((a) => (a === i ? null : a))} />
+              onFocus={() => { setActive(i); setStop(i) }} onBlur={() => setActive((a) => (a === i ? null : a))} />
           ))}
         </div>
         {tip && <div className="chart-tip" role="tooltip" style={{ left: `${tipLeft}%` }}>{tip}</div>}

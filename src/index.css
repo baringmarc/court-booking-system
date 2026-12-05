@@ -1040,7 +1040,8 @@ details[open]::details-content { block-size: auto; }
 .heatmap { border-collapse: separate; border-spacing: 2px; font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 .heatmap th { font-weight: 600; color: var(--muted); white-space: nowrap; padding: 2px 4px; }
 .heatmap tbody th { text-align: left; }
-.heatmap td { min-width: 3.2em; padding: 4px; text-align: center; border-radius: 4px; white-space: nowrap; color: var(--text); }
+.heatmap td { min-width: 3.2em; padding: 4px; text-align: center; border-radius: 4px; white-space: nowrap; color: var(--text); position: relative; }
+/* T42.7: the cell holds an empty cell's hidden "0 h booked" (absolute), so it can't widen the page past the scroll box. */
 .heatmap td[data-level='0'] { background: transparent; color: var(--muted); }
 .heatmap td.heat-closed[data-level='0'] { background: repeating-linear-gradient(135deg, transparent 0 4px, var(--slot-closed-stripe) 4px 5px); }
 .heatmap td[data-level='1'] { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
@@ -1052,6 +1053,24 @@ details[open]::details-content { block-size: auto; }
 .rank-occupancy { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .rank-bar { display: block; width: 64px; height: 8px; border-radius: 4px; background: var(--accent-soft); overflow: hidden; }
 .rank-table tfoot th, .rank-table tfoot td { border-top: 2px solid var(--text); border-bottom: 0; }
+.rank-table th .toggletip-text.open { min-width: 14rem; text-align: left; white-space: normal; }
+/* T42.7 (F22): on a phone each court is one stacked row (name, occupancy bar and %, booked, open play, revenue). */
+@media (max-width: 640px) {
+  .rank-table, .rank-table tbody, .rank-table tfoot, .rank-table tr { display: block; width: 100%; }
+  .rank-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .rank-table tr > th, .rank-table tr > td { display: flex; justify-content: space-between; gap: 8px; padding: 0; border: 0; text-align: left; }
+  .rank-table tr > th[data-label='Court'] { grid-column: 1 / -1; font-weight: 700; }
+  .rank-table tr > td::before { content: attr(data-label); color: var(--muted); font-weight: 400; }
+  .rank-table tr > td[data-label='Occupancy'] { grid-column: 1 / -1; }
+  .rank-table tfoot tr { border-top: 2px solid var(--text); border-bottom: 0; }
+  .rank-table tfoot th, .rank-table tfoot td { border-top: 0; }
+  /* The header keeps only the two columns with notes, as one line of labels with their info buttons; each cell names
+     its own column. The open note spans the whole line. */
+  .rank-table thead { display: block; }
+  .rank-table thead tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; position: relative; padding: 0 0 8px; }
+  .rank-table thead th { display: none; }
+  .rank-table thead th.toggletip-host { display: flex; align-items: center; gap: 2px; position: static; }
+}
 .admin-login-logo { margin-bottom: 16px; }
 
 /* Bookings search (T11.5b). */

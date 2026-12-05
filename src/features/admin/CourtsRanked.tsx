@@ -1,12 +1,12 @@
 import { useId } from 'react'
-import { SPORT_LABELS } from '../catalog/api'
+import { Toggletip } from '../../components/Toggletip'
 import { formatHours, formatShare, occupancy, type HourTotals, type RankedCourt } from './earnings'
 
 type Props = { courts: RankedCourt[]; money: (n: number) => string }
 
 function OccupancyCell({ share }: { share: number | null }) {
   return (
-    <td>
+    <td data-label="Occupancy">
       <span className="rank-occupancy">
         <span className="rank-bar" aria-hidden="true"><span className="bar" style={{ width: `${Math.round((share ?? 0) * 100)}%` }} /></span>
         {formatShare(share)}
@@ -16,8 +16,9 @@ function OccupancyCell({ share }: { share: number | null }) {
 }
 
 /**
- * T40.6 (replaces T11.5's split bars): every active court ranked by occupancy, with its sport, booked and open play
- * hours and court revenue, then All courts. The order comes from `rankCourts`.
+ * T40.6 (replaces T11.5's split bars): every active court ranked by occupancy, with its booked and open play hours
+ * and court revenue, then All courts. The order comes from `rankCourts`. T42.7: no Sport column, the two notes are
+ * toggletips on their headers, and each cell's `data-label` lets a phone stack a court as one row (F22).
  */
 export function CourtsRanked({ courts, money }: Props) {
   const titleId = useId()
@@ -42,41 +43,45 @@ export function CourtsRanked({ courts, money }: Props) {
               <thead>
                 <tr>
                   <th scope="col">Court</th>
-                  <th scope="col">Sport</th>
-                  <th scope="col">Occupancy</th>
+                  <th scope="col" className="toggletip-host">
+                    Occupancy
+                    <Toggletip label="About occupancy">
+                      Occupancy is the booked share of each court's open hours, minus closures, capped at 100%. Open play is shown apart and isn't counted as booked. Only courts open for booking now are counted.
+                    </Toggletip>
+                  </th>
                   <th scope="col">Booked</th>
                   <th scope="col">Open play</th>
-                  <th scope="col">Court revenue</th>
+                  <th scope="col" className="toggletip-host">
+                    Court revenue
+                    <Toggletip label="About court revenue">
+                      Court revenue is the court price of the period's confirmed bookings by play date, not money collected.
+                    </Toggletip>
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {courts.map((c) => (
                   <tr key={c.courtId}>
-                    <th scope="row">{c.name}</th>
-                    <td>{SPORT_LABELS[c.sport] ?? c.sport}</td>
+                    <th scope="row" data-label="Court">{c.name}</th>
                     <OccupancyCell share={c.occupancy} />
-                    <td>{formatHours(c.soldHours)}</td>
-                    <td>{formatHours(c.openPlayHours)}</td>
-                    <td>{money(c.revenue)}</td>
+                    <td data-label="Booked">{formatHours(c.soldHours)}</td>
+                    <td data-label="Open play">{formatHours(c.openPlayHours)}</td>
+                    <td data-label="Court revenue">{money(c.revenue)}</td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
                 <tr>
-                  <th scope="row">All courts</th>
-                  <td />
+                  <th scope="row" data-label="Court">All courts</th>
                   <OccupancyCell share={occupancy(total)} />
-                  <td>{formatHours(total.soldHours)}</td>
-                  <td>{formatHours(total.openPlayHours)}</td>
-                  <td>{money(revenue)}</td>
+                  <td data-label="Booked">{formatHours(total.soldHours)}</td>
+                  <td data-label="Open play">{formatHours(total.openPlayHours)}</td>
+                  <td data-label="Court revenue">{money(revenue)}</td>
                 </tr>
               </tfoot>
             </table>
           </div>
-          <p className="muted small">Court revenue is the court price of the period's confirmed bookings by play date, not money collected.</p>
-          <p className="muted small">
-            Occupancy is the booked share of each court's open hours, minus closures, capped at 100%. Open play is shown apart and isn't counted as booked. Only courts open for booking now are counted.
-          </p>
+          <p className="muted small">Sorted by occupancy, then court revenue</p>
         </>
       )}
     </section>

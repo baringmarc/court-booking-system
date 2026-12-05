@@ -10,7 +10,7 @@ const cellText = (c: Cell) => `${DAY_SHORT[c.day]} ${formatHour(c.hour)}, ${form
 /**
  * T40.6: booked court-hours by day of week and hour over the period. The table is the heatmap and its own text
  * alternative: each cell's number is printed, and the shade (data-level 0–4, a share of the busiest cell) only
- * repeats it. Only the hours from the first open or booked one to the last are shown.
+ * repeats it. T42.7: an empty cell prints nothing ("0 h booked" stays as hidden text). Only the hours from the first open or booked one to the last are shown.
  */
 export function BookedHoursHeatmap({ booked, open, unsold }: Props) {
   const titleId = useId()
@@ -39,7 +39,8 @@ export function BookedHoursHeatmap({ booked, open, unsold }: Props) {
                   const v = booked[d]?.[h] ?? 0
                   return (
                     <td key={h} data-level={level(v)} className={open[d]?.[h] ? undefined : 'heat-closed'}>
-                      {formatHours(v)}
+                      {/* T42.7 (F16): an empty cell prints nothing; its accessible text still says so. */}
+                      {v > 0 ? formatHours(v) : <span className="sr-only">{formatHours(0)} booked</span>}
                     </td>
                   )
                 })}
@@ -48,6 +49,7 @@ export function BookedHoursHeatmap({ booked, open, unsold }: Props) {
           </tbody>
         </table>
       </div>
+      <p className="muted small">Empty squares had no bookings.</p>
       <ul className="heatmap-notes small">
         {busiest && <li>Busiest: {cellText(busiest)}</li>}
         {slowest && <li>Slowest open hour: {cellText(slowest)}</li>}

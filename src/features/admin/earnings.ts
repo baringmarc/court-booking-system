@@ -206,9 +206,11 @@ export function occupancy({ openHours, blackoutHours, soldHours }: HourTotals) {
   return Math.min(1, Math.max(0, soldHours / bookable))
 }
 
-/** "42%", or "—" when nothing was bookable. */
+/** "42%", "<1%" for a share above 0 that would round to 0% (T42.7), or "—" when nothing was bookable. */
 export function formatShare(share: number | null) {
-  return share === null ? '—' : `${Math.round(share * 100)}%`
+  if (share === null) return '—'
+  if (share > 0 && Math.round(share * 100) === 0) return '<1%'
+  return `${Math.round(share * 100)}%`
 }
 
 /** "12 h", "1.5 h". */
@@ -370,6 +372,7 @@ export function rankCourts(courts: Earnings['courts'], bookings: RangeBooking[])
         if (b.occupancy === null) return -1
         return b.occupancy - a.occupancy
       }
-      return b.soldHours - a.soldHours || a.name.localeCompare(b.name)
+      // T42.7 (F17): ties break on court revenue, then name.
+      return b.revenue - a.revenue || a.name.localeCompare(b.name)
     })
 }

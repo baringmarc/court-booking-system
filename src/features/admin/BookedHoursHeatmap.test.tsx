@@ -49,14 +49,14 @@ describe('BookedHoursHeatmap (T40.6)', () => {
     ])
   })
 
-  it('shows the booked hours in each cell as text', () => {
+  it('shows the booked hours in each booked cell as text, and an empty cell only as hidden text (T42.7)', () => {
     view()
     const monday = within(dayRow('Mon')).getAllByRole('cell').map((c) => c.textContent)
     expect(monday).toHaveLength(14)
-    expect(monday.slice(0, 3)).toEqual(['0 h', '3 h', '0 h'])
+    expect(monday.slice(0, 3)).toEqual(['0 h booked', '3 h', '0 h booked'])
     const saturday = within(dayRow('Sat')).getAllByRole('cell').map((c) => c.textContent)
     expect(saturday[13]).toBe('14 h')
-    expect(saturday.slice(0, 13).every((t) => t === '0 h')).toBe(true)
+    expect(saturday.slice(0, 13).every((t) => t === '0 h booked')).toBe(true)
   })
 
   it('shows a part hour with its fraction', () => {
@@ -104,5 +104,32 @@ describe('BookedHoursHeatmap (T40.6)', () => {
     expect(screen.queryByText(/^Slowest open hour:/)).toBeNull()
     expect(screen.getByText('Busiest: Sat 7 PM, 14 h booked')).toBeInTheDocument()
     expect(screen.getByText('Unsold hours: 0 h')).toBeInTheDocument()
+  })
+
+  it('an empty cell keeps its td and data-level 0 but only a visually hidden "0 h booked" (T42.7)', () => {
+    view()
+    const cell = within(dayRow('Mon')).getAllByRole('cell')[0]
+    expect(cell).toHaveAttribute('data-level', '0')
+    const hidden = within(cell).getByText('0 h booked')
+    expect(hidden).toHaveClass('sr-only')
+    expect(cell.textContent).toBe('0 h booked')
+    expect(within(table()).getAllByText('0 h booked').every((el) => el.classList.contains('sr-only'))).toBe(true)
+  })
+
+  it('a booked cell keeps its visible number and shade, with no hidden text (T42.7)', () => {
+    view()
+    const cell = within(dayRow('Sat')).getAllByRole('cell')[13]
+    expect(cell).toHaveTextContent(/^14 h$/)
+    expect(cell).toHaveAttribute('data-level', '4')
+    expect(cell.querySelector('.sr-only')).toBeNull()
+  })
+
+  it('says under the table that empty squares had no bookings (T42.7)', () => {
+    view()
+    const note = screen.getByText('Empty squares had no bookings.')
+    expect(note.tagName).toBe('P')
+    expect(note).toHaveClass('muted')
+    expect(note).toHaveClass('small')
+    expect(table().compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })

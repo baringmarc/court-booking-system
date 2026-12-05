@@ -101,7 +101,7 @@ describe('EarningsSection insights (T40.6)', () => {
     expect(cellsOf('Sun')[12]).toBe('1 h')
     expect(cellsOf('Sun')[13]).toBe('1 h')
     expect(cellsOf('Tue')[0]).toBe('1 h')
-    expect(cellsOf('Wed').every((t) => t === '0 h')).toBe(true)
+    expect(cellsOf('Wed').every((t) => t === '0 h booked')).toBe(true)
     // Every busy cell ties at 1 h: Monday-first order picks Tuesday 6 AM; the slowest open hour is Monday 6 AM.
     expect(screen.getByText('Busiest: Tue 6 AM, 1 h booked')).toBeInTheDocument()
     expect(screen.getByText('Slowest open hour: Mon 6 AM, 0 h booked')).toBeInTheDocument()
@@ -112,8 +112,8 @@ describe('EarningsSection insights (T40.6)', () => {
     await openMonth()
     const ranking = await screen.findByRole('table', { name: RANKING })
     expect(within(ranking).getAllByRole('row').slice(1).map((r) => r.textContent)).toEqual([
-      'Badminton 1Badminton30%30 h5 h₱700',
-      'Tennis CourtTennis10%8 h0 h₱300',
+      'Badminton 130%30 h5 h₱700',
+      'Tennis Court10%8 h0 h₱300',
       'All courts21%38 h5 h₱1,000',
     ])
   })
