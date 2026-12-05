@@ -1316,6 +1316,11 @@ details[open]::details-content { block-size: auto; }
 .dialog.booking-qr-dialog { width: min(360px, calc(100vw - 32px)); }
 .booking-qr-dialog .dialog-body { display: flex; flex-direction: column; gap: 8px; }
 .booking-qr-close { align-self: flex-end; }
+/* T42.8: the sidebar and drawer card is compact (a small code beside the note, Download QR code under both), so the
+   sidebar fits 800px tall without scrolling. The dialog keeps the large stacked code. */
+.booking-qr:not(.booking-qr-large) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 10px; padding: 10px; text-align: left; }
+.booking-qr:not(.booking-qr-large) > :is(.booking-qr-link, .btn) { grid-column: 1 / -1; }
+.booking-qr:not(.booking-qr-large) > .btn { justify-content: center; }
 .settings-category-grid { display: grid; gap: 16px; margin-top: 24px; }
 .modal-backdrop { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, .5); }
 .modal-backdrop .dialog { margin: 0; max-height: calc(100vh - 32px); overflow: auto; padding: 20px; }
@@ -1443,15 +1448,14 @@ details[open]::details-content { block-size: auto; }
 .dashboard-title { display: flex; flex-direction: column; gap: 2px; }
 .dashboard-clock { margin: 0; font-size: 0.9rem; }
 .dashboard-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
-/* T42.5: on a phone "+ Walk-in" sits beside the heading and the manual is a small link under the day and time, so the
-   first screen reaches Courts now (no row of buttons of its own). */
+/* T42.5: on a phone "+ Walk-in" sits beside the heading, so the first screen reaches Courts now (no row of buttons of its
+   own). T42.8: the owner manual moved to Account. */
 @media (max-width: 640px) {
-  .dashboard-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title walk" "clock clock" "manual manual"; gap: 2px 12px; align-items: center; }
+  .dashboard-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title walk" "clock clock"; gap: 2px 12px; align-items: center; }
   .dashboard-title, .dashboard-head-actions { display: contents; }
   .dashboard-title h1 { grid-area: title; }
   .dashboard-clock { grid-area: clock; }
   .dashboard-walk-in { grid-area: walk; }
-  .dashboard-manual { grid-area: manual; justify-self: start; display: inline-flex; align-items: center; min-height: 24px; padding: 0; border: 0; background: none; color: var(--text); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 }
 /* The dashboard's Today/Insights tabs: room between the tab line and the panel's first cards. */
 .dashboard-tabs { margin-bottom: 16px; }

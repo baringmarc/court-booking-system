@@ -7,8 +7,11 @@ test('the Dashboard downloads the complete PDF available at the public guide and
   const admin = await createAdmin()
   await logInAdmin(page, admin.email, admin.password)
 
+  // T42.8: the link lives in the Account panel, on every admin page, not in the Dashboard's page head.
   const link = page.getByRole('link', { name: 'Download owner manual (PDF)', exact: true })
   const stableUrl = '/guides/venue-owner-manual.pdf'
+  await expect(link).toHaveCount(0)
+  await page.getByRole('button', { name: 'Account', exact: true }).click()
   await expect(link).toBeVisible()
   await expect(link).toHaveAttribute('href', stableUrl)
   const [download] = await Promise.all([page.waitForEvent('download'), link.click()])

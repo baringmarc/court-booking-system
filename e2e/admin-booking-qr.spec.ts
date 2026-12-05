@@ -50,7 +50,7 @@ test('T34.1 the sidebar card saves a PNG named after the venue that scans to the
   const sidebar = page.locator('aside.admin-sidebar')
   await drawn(sidebar.getByRole('img', { name: /^QR code for .+ booking site$/ }))
   await expect(sidebar.getByText(NOTE)).toBeVisible()
-  const save = sidebar.getByRole('button', { name: 'Save', exact: true })
+  const save = sidebar.getByRole('button', { name: 'Download QR code', exact: true })
   await expect(save).toBeEnabled()
   const pending = page.waitForEvent('download')
   await save.click()
@@ -80,7 +80,7 @@ test('T34.1 a collapsed sidebar shares through an icon that opens a dialog, acce
   const dialog = page.getByRole('dialog', { name: NOTE })
   await expect(dialog).toBeVisible()
   await drawn(dialog.getByRole('img', { name: /^QR code for / }))
-  await expect(dialog.getByRole('button', { name: 'Save', exact: true })).toBeEnabled()
+  await expect(dialog.getByRole('button', { name: 'Download QR code', exact: true })).toBeEnabled()
   // H23: let the dialog's open animation (`dialog-in`, a fade from opacity 0) finish first. Axe started mid-fade reads
   // the half-transparent text as a serious color-contrast violation that no one sees at rest (the flake on this line).
   // Endless animations (a spinner) never finish, so only finite ones are awaited.
@@ -104,7 +104,7 @@ test('T34.1 on a 360px phone the drawer shows the QR code and note, accessibly',
   await expect(drawer.getByText(NOTE)).toBeVisible()
   const img = drawer.getByRole('img', { name: /^QR code for / })
   await drawn(img)
-  const save = drawer.getByRole('button', { name: 'Save', exact: true })
+  const save = drawer.getByRole('button', { name: 'Download QR code', exact: true })
   await save.scrollIntoViewIfNeeded()
   await expect(save).toBeVisible()
   await expect(save).toBeEnabled()

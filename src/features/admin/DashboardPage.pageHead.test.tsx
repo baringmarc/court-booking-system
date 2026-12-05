@@ -99,9 +99,10 @@ describe('Page head (T42.1)', () => {
     expect(await within(head).findByText('Monday, January 7 · 10:30 AM')).toBeInTheDocument()
   })
 
-  it('keeps the owner manual link in the page head', async () => {
+  it('T42.8: the owner manual link is no longer in the page head (it is in the Account panel)', async () => {
     await renderDashboard()
-    expect(within(pageHead()).getByRole('link', { name: 'Download owner manual (PDF)' })).toBeInTheDocument()
+    expect(within(pageHead()).queryByRole('link', { name: 'Download owner manual (PDF)' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Download owner manual (PDF)' })).not.toBeInTheDocument()
   })
 
   it.each([['Today', '/admin'], ['Insights', '/admin?view=insights']])('"+ Walk-in" is in the page head on %s and its aria-expanded flips on click', async (_tab, entry) => {

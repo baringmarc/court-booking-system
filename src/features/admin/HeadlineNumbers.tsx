@@ -1,15 +1,14 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ErrorMessage } from '../../components/ErrorMessage'
+import { BlockError } from './BlockError'
 import { PageLoader } from '../../components/PageLoader'
 import { formatMoney } from '../../lib/format'
-import { addDays, zonedLocalToISO } from '../../lib/time'
 import type { DisplayStatus } from '../booking/status'
 import { DEFAULT_FILTERS, filtersToParams } from './bookingFilters'
 import { formatHours, occupancy, type Earnings, type HourTotals } from './earnings'
-import { bookingsPerDay, clockLabel, collectedBetween, compareValues, playedAndToCome, sameTimeWindows, stillToCollect } from './headline'
+import { bookingsPerDay, clockLabel, collectedBetween, compareValues, playedAndToCome, stillToCollect } from './headline'
 import { ChangeLine } from './ChangeLine'
-import { useBookingsInRange, useEarnings, usePaymentsInRange } from './hooks'
+import { useGlanceReads } from './useGlanceReads'
 
 /** What the headline numbers read of today's active bookings (the operating day's, as Today's courts shows them). */
 export type HeadlineBooking = { status: DisplayStatus; slot_end: string; amount_due: number }
@@ -23,6 +22,8 @@ type Props = {
   todays: HeadlineBooking[] | null
   todaysError: Error | null
   onRetry: () => void
+  /** T42.8: the dashboard's banner speaks for this block too (two or more Today blocks failed): a muted note only. */
+  quiet?: boolean
 }
 
 /** T42.4: the earnings link opens Insights on the Today period (T42.6's `?period=`). */
@@ -48,18 +49,9 @@ function sumHours(courts: Earnings['courts']): HourTotals {
  * same time, bookings today, occupancy today), each with its change line and a line of detail, loading and failing on
  * its own. It replaced T40.4's four headline cards: no trend lines and no month figure (the month is in Insights).
  */
-export function HeadlineNumbers({ today, now, timeZone, currency, todays, todaysError, onRetry }: Props) {
+export function HeadlineNumbers({ today, now, timeZone, currency, todays, todaysError, onRetry, quiet = false }: Props) {
   const money = (n: number) => formatMoney(n, currency)
-  // The cut moves once a minute, not with every tick of the clock.
-  const cutAt = new Date(Math.floor(now.getTime() / 60_000) * 60_000)
-  const windows = sameTimeWindows(today, cutAt, timeZone)
-  const yesterday = addDays(today, -1)
-
-  const payments = usePaymentsInRange(windows.yesterdayStart, windows.todayCut)
-  // Only yesterday's count is read here (for the change line); today's bookings come from the schedule.
-  const bookings = useBookingsInRange(zonedLocalToISO(`${yesterday}T00:00`, timeZone), zonedLocalToISO(`${addDays(today, 1)}T00:00`, timeZone))
-  const earningsToday = useEarnings(today, today)
-  const earningsYesterday = useEarnings(yesterday, yesterday)
+  const { cutAt, windows, yesterday, payments, bookings, earningsToday, earningsYesterday } = useGlanceReads(today, now, timeZone)
 
   const todayLink = `/admin/bookings?${filtersToParams({ ...DEFAULT_FILTERS, status: 'all', date: today })}`
   const at = clockLabel(cutAt, timeZone)
@@ -75,7 +67,7 @@ export function HeadlineNumbers({ today, now, timeZone, currency, todays, todays
         <Figure title="Payments received today">
           {(() => {
             const failed = failure(payments)
-            if (failed) return <ErrorMessage error={failed.error} onRetry={failed.retry} />
+            if (failed) return <BlockError error={failed.error} onRetry={failed.retry} quiet={quiet} />
             if (!payments.data) return <PageLoader />
             const sofar = collectedBetween(payments.data, windows.todayStart, windows.todayCut)
             const before = collectedBetween(payments.data, windows.yesterdayStart, windows.yesterdayCut)
@@ -93,9 +85,9 @@ export function HeadlineNumbers({ today, now, timeZone, currency, todays, todays
 
         <Figure title="Bookings today">
           {(() => {
-            if (todaysError) return <ErrorMessage error={todaysError} onRetry={onRetry} />
+            if (todaysError) return <BlockError error={todaysError} onRetry={onRetry} quiet={quiet} />
             const failed = failure(bookings)
-            if (failed) return <ErrorMessage error={failed.error} onRetry={failed.retry} />
+            if (failed) return <BlockError error={failed.error} onRetry={failed.retry} quiet={quiet} />
             if (!todays || !bookings.data) return <PageLoader />
             const [before] = bookingsPerDay(bookings.data, [yesterday], timeZone)
             const { played, toCome } = playedAndToCome(todays, now)
@@ -114,7 +106,7 @@ export function HeadlineNumbers({ today, now, timeZone, currency, todays, todays
         <Figure title="Occupancy today">
           {(() => {
             const failed = failure(earningsToday, earningsYesterday)
-            if (failed) return <ErrorMessage error={failed.error} onRetry={failed.retry} />
+            if (failed) return <BlockError error={failed.error} onRetry={failed.retry} quiet={quiet} />
             if (!earningsToday.data || !earningsYesterday.data) return <PageLoader />
             const hours = sumHours(earningsToday.data.courts)
             const share = occupancy(hours)

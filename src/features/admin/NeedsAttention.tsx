@@ -1,6 +1,6 @@
 import { useId } from 'react'
 import { Link } from 'react-router-dom'
-import { ErrorMessage } from '../../components/ErrorMessage'
+import { BlockError } from './BlockError'
 import { PageLoader } from '../../components/PageLoader'
 import { formatHour, formatMoney } from '../../lib/format'
 import { formatDateLabel, hourInZone, todayInZone } from '../../lib/time'
@@ -11,7 +11,11 @@ import { bookingHref, owedRefundAmount, waitedText, type LiveBooking } from './d
 import { useAttention, type AttentionCard } from './useAttention'
 
 /** `bookings`: today's active bookings, or null while they load (Needs attention waits for them). */
-type Props = { bookings: LiveBooking[] | null; now: Date; timeZone: string; currency: string; today: string }
+type Props = {
+  bookings: LiveBooking[] | null; now: Date; timeZone: string; currency: string; today: string
+  /** T42.8: the dashboard's banner speaks for this block too (two or more Today blocks failed): a muted note only. */
+  quiet?: boolean
+}
 
 const REFUNDS_LINK = `/admin/bookings?${filtersToParams({ ...DEFAULT_FILTERS, status: 'all', refund: 'owed' })}`
 
@@ -23,7 +27,7 @@ type Item = AttentionCard
  * holds about to end. The badge counts every item. T42.1: the first block on Today, its heading band rose while
  * anything is due, and one "All clear" line when nothing is.
  */
-export function NeedsAttention({ bookings, now, timeZone, currency, today }: Props) {
+export function NeedsAttention({ bookings, now, timeZone, currency, today, quiet = false }: Props) {
   const headingId = useId()
   const attention = useAttention(bookings, now, timeZone)
   const { items, total, failed, retry } = attention
@@ -46,7 +50,7 @@ export function NeedsAttention({ bookings, now, timeZone, currency, today }: Pro
     <section className={`card needs-attention stack${due ? ' needs-attention-due' : ''}`} aria-labelledby={headingId}>
       <h3 id={headingId}>Needs attention{due && <> <span className="attention-count">{total}</span></>}</h3>
       {failed.length ? (
-        <ErrorMessage error={failed[0].error} onRetry={retry} />
+        <BlockError error={failed[0].error} onRetry={retry} quiet={quiet} />
       ) : !ready ? (
         <PageLoader />
       ) : (

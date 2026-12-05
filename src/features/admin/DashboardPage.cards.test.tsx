@@ -93,10 +93,16 @@ describe('DashboardPage cards (T17.30)', () => {
     expect(c.getByText(/1 played · 0 to come/)).toBeInTheDocument()
   })
 
-  it('the card shows the error with a retry when the bookings fail to load, and the retry refetches', async () => {
+  // T42.8: every bookings read failing fails several Today blocks, so the card says "Couldn't load" and the one banner
+  // at the top of the panel carries the retry.
+  it('the card says it couldn\'t load when the bookings fail to load, and the banner\'s retry refetches', async () => {
     h.bookingsError = new Error('boom')
     await renderDashboard()
-    const retry = card('Bookings today').getByRole('button', { name: /retry|try again/i })
+    expect(card('Bookings today').getByText("Couldn't load")).toBeInTheDocument()
+    expect(card('Bookings today').queryByRole('button', { name: /retry|try again/i })).not.toBeInTheDocument()
+    const banner = screen.getByRole('alert')
+    expect(banner).toHaveTextContent("Some of today's information didn't load.")
+    const retry = within(banner).getByRole('button', { name: /retry|try again/i })
     expect(retry).toBeInTheDocument()
     retry.click()
     expect(h.refetch).toHaveBeenCalled()

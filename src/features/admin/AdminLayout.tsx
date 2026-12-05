@@ -156,6 +156,10 @@ function AccountActions() {
           <span className="user-name" title={user.email}>
             {profile?.full_name || user.email}
           </span>
+          {/* T42.8: the owner manual, on every admin page (it left the dashboard's page head). */}
+          <a className="btn btn-small btn-outline" href="/guides/venue-owner-manual.pdf" download>
+            Download owner manual (PDF)
+          </a>
           <button
             type="button"
             className="btn btn-small btn-ghost"
@@ -344,10 +348,11 @@ function AdminWorkspace({
           <Link
             to="/admin/bookings"
             className="btn btn-small btn-ghost admin-alert-link"
-            aria-label={`Booking alerts, ${navCount} new`}
+            aria-label={navCount > 0 ? `Booking alerts, ${navCount} new` : "Booking alerts"}
           >
             <Bell size={18} aria-hidden="true" />
-            <span aria-hidden="true">{navCount}</span>
+            {/* T42.8: no number at 0, only the icon with its name. */}
+            {navCount > 0 && <span aria-hidden="true">{navCount}</span>}
           </Link>
           <Link to="/" className="btn btn-small btn-ghost admin-topbar-public">
             View public site

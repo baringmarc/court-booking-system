@@ -17,9 +17,10 @@ function save(qr: BookingQr, slug: string) {
   link.remove()
 }
 
-/** The QR, the note and Save (T34.1): the end of the admin sidebar and of the phone menu drawer, and the dialog's body. */
+/** The QR, the note and Download QR code (T34.1, T42.8): the end of the admin sidebar and of the phone menu drawer, and the dialog's body. */
 export function BookingQrCard({ qr, address, slug, venueName, large = false }: Props & { large?: boolean }) {
-  const size = large ? 280 : 160
+  // T42.8: the sidebar and drawer card is compact (a small code beside the note); the dialog keeps the large code.
+  const size = large ? 280 : 72
   return (
     <div className={`booking-qr${large ? ' booking-qr-large' : ''}`}>
       {qr.status === 'ready' ? (
@@ -30,7 +31,7 @@ export function BookingQrCard({ qr, address, slug, venueName, large = false }: P
       <p className="booking-qr-note">{NOTE}</p>
       {qr.status === 'failed' && <p className="booking-qr-link">{address}</p>}
       <button type="button" className="btn btn-small btn-outline" disabled={qr.status !== 'ready'} onClick={() => save(qr, slug)}>
-        Save
+        Download QR code
       </button>
     </div>
   )

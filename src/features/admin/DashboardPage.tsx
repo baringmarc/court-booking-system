@@ -19,6 +19,8 @@ import { PHONE_QUERY, useMediaQuery } from '../../lib/useMediaQuery'
 import { CourtCards } from './CourtCards'
 import { NeedsAttention } from './NeedsAttention'
 import { useAttention } from './useAttention'
+import { useGlanceReads } from './useGlanceReads'
+import { BlockError } from './BlockError'
 import { EarningsSection } from './EarningsSection'
 import { SetupChecklist } from './SetupChecklist'
 import { PostOpenSlotsDialog } from './PostOpenSlotsDialog'
@@ -74,7 +76,6 @@ function DashboardFrame({ view, onView, clock, walkIn, attentionCount, children 
           {clock && <p className="muted dashboard-clock">{clock}</p>}
         </div>
         <div className="dashboard-head-actions">
-          <a className="btn btn-small btn-outline dashboard-manual" href="/guides/venue-owner-manual.pdf" download>Download owner manual (PDF)</a>
           {walkIn && (
             <button type="button" className="btn btn-small dashboard-walk-in" aria-expanded={walkIn.open} onClick={walkIn.onToggle}>+ Walk-in</button>
           )}
@@ -168,6 +169,20 @@ function DashboardDay({ settings, courts, now, today, view, onView }: DayProps) 
   const sessionTitle = (id: string) => openPlay.data?.find((s) => s.id === id)?.title
   const gridReady = !draft && courts.length > 0 && !availability.isPending && !availability.isError && !schedulePending && !scheduleError
 
+  // T42.8 (F19): which of Today's blocks failed. Two or more get one banner with one Try again for every failed read, and
+  // each of those blocks a muted "Couldn't load"; a single failed block keeps its own message and Try again. Today's
+  // bookings feed both Today's courts and the glance's Bookings figure, so their failure fails both blocks.
+  const glance = useGlanceReads(today, now, tz)
+  const courtsFailed = courts.length > 0 && !draft && (availability.isError || !!scheduleError)
+  const failedBlocks = [attention.failed.length > 0, courtsFailed, glance.failed.length > 0 || !!scheduleError].filter(Boolean).length
+  const quiet = view === 'today' && failedBlocks >= 2
+  const retryAll = () => {
+    attention.retry()
+    if (availability.isError) availability.refetch()
+    if (scheduleError) retrySchedule()
+    glance.retry()
+  }
+
   const walkIn = settings.walk_ins_enabled ? {
     open: walkInOpen,
     onToggle: () => setWalkInOpen((open) => !open),
@@ -183,8 +198,14 @@ function DashboardDay({ settings, courts, now, today, view, onView }: DayProps) 
     <DashboardFrame view={view} onView={onView} clock={formatDayAndTime(today, now, tz)} walkIn={walkIn} attentionCount={attention.total}>
       {view === 'insights' ? <EarningsSection today={today} timeZone={tz} currency={currency} /> : (
         <div className="stack">
+          {quiet && (
+            <div className="alert alert-error today-errors" role="alert">
+              <p>Some of today's information didn't load.</p>
+              <button type="button" className="btn btn-small btn-outline" onClick={retryAll}>Try again</button>
+            </div>
+          )}
           {/* T42.1: what staff must act on comes first, full width. */}
-          <NeedsAttention bookings={attentionBookings} now={now} timeZone={tz} currency={currency} today={today} />
+          <NeedsAttention bookings={attentionBookings} now={now} timeZone={tz} currency={currency} today={today} quiet={quiet} />
 
           {/* T40.3, T42.2: Courts now, its own card above the timeline once the grid has loaded. T31.1b: Post open slots
               (the day's open slots as a picture and caption for Facebook) sits in its heading. */}
@@ -205,9 +226,9 @@ function DashboardDay({ settings, courts, now, today, view, onView }: DayProps) 
             ) : draft ? (
               <p className="muted">Players can book once you publish your venue. Your courts and their free times show here then.</p>
             ) : availability.isPending || schedulePending ? <PageLoader /> : availability.isError ? (
-              <ErrorMessage error={availability.error} onRetry={() => availability.refetch()} />
+              <BlockError error={availability.error} onRetry={() => availability.refetch()} quiet={quiet} />
             ) : scheduleError ? (
-              <ErrorMessage error={scheduleError} onRetry={retrySchedule} />
+              <BlockError error={scheduleError} onRetry={retrySchedule} quiet={quiet} />
             ) : phone && !fullDay ? (
               <>
                 <NowAndNext courts={courts} slots={availability.data} bookings={todays} now={now} timeZone={tz} sessionTitle={sessionTitle} />
@@ -227,7 +248,7 @@ function DashboardDay({ settings, courts, now, today, view, onView }: DayProps) 
 
           {/* T42.4: Today at a glance, last on Today (it replaced T40.4's four headline cards). */}
           <HeadlineNumbers today={today} now={now} timeZone={tz} currency={currency}
-            todays={schedulePending || scheduleError ? null : todays} todaysError={scheduleError} onRetry={retrySchedule} />
+            todays={schedulePending || scheduleError ? null : todays} todaysError={scheduleError} onRetry={retrySchedule} quiet={quiet} />
         </div>
       )}
     </DashboardFrame>
