@@ -225,8 +225,13 @@ async function checkEarnings(page: Page, before: number, reference: string) {
   await expect(monthRanking.locator('tfoot').getByRole('row')).toContainText('All courts')
   // T42.7: the two notes are toggletips in the column headers (no Sport column); the revenue note opens on click.
   await expect(monthRanking.getByRole('columnheader', { name: 'Sport' })).toHaveCount(0)
-  await monthRanking.getByRole('button', { name: 'About court revenue' }).click()
-  await expect(earnings.getByText("Court revenue is the court price of the period's confirmed bookings by play date, not money collected.")).toBeVisible()
+  // T44.1: on a phone the thead is hidden, so the note's button is the copy next to the "Courts ranked" heading.
+  const isPhone = test.info().project.name === 'phone'
+  const rankHead = earnings.getByRole('heading', { name: 'Courts ranked', exact: true }).locator('xpath=..')
+  const revenueTip = (isPhone ? rankHead : monthRanking).getByRole('button', { name: 'About court revenue' })
+  await revenueTip.click()
+  await expect(revenueTip).toHaveAttribute('aria-expanded', 'true')
+  await expect((isPhone ? rankHead : monthRanking).getByText("Court revenue is the court price of the period's confirmed bookings by play date, not money collected.")).toBeVisible()
   await expect(earnings.getByText('Sorted by occupancy, then court revenue')).toBeVisible()
   await expect(earnings.getByText('Empty squares had no bookings.')).toBeVisible()
   // T42.7: at 360px the table stacks, so its region does not scroll sideways and the name and revenue show.
@@ -237,6 +242,21 @@ async function checkEarnings(page: Page, before: number, reference: string) {
     const firstRow = monthRanking.locator('tbody tr').first()
     await expect(firstRow.getByRole('rowheader')).toBeVisible()
     await expect(firstRow.getByText(/₱/).last()).toBeVisible()
+    // T44.1 (F1): no scroll box on a phone: no inner vertical scroll, no border, every court row and All courts visible.
+    const innerScroll = await region.evaluate((el) => el.scrollHeight - el.clientHeight)
+    expect(innerScroll, 'courts ranked scrolls inside a box at 360px').toBeLessThanOrEqual(1)
+    expect(await region.evaluate((el) => (globalThis as unknown as { getComputedStyle(e: unknown): { borderTopWidth: string } }).getComputedStyle(el).borderTopWidth)).toBe('0px')
+    const bodyRows = monthRanking.locator('tbody tr')
+    const rowCount = await bodyRows.count()
+    expect(rowCount).toBeGreaterThan(0)
+    for (let i = 0; i < rowCount; i++) {
+      await bodyRows.nth(i).scrollIntoViewIfNeeded()
+      await expect(bodyRows.nth(i)).toBeVisible()
+    }
+    const allCourts = monthRanking.locator('tfoot tr')
+    await allCourts.scrollIntoViewIfNeeded()
+    await expect(allCourts).toBeVisible()
+    await expect(allCourts).toContainText('All courts')
   }
   expect(await axeViolations(page), 'earnings, heatmap and ranking').toEqual([])
   const insightsOverflow = await page.evaluate<number>('document.documentElement.scrollWidth - document.documentElement.clientWidth')

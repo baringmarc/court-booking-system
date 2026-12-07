@@ -2,6 +2,10 @@ import { useId } from 'react'
 import { Toggletip } from '../../components/Toggletip'
 import { formatHours, formatShare, occupancy, type HourTotals, type RankedCourt } from './earnings'
 
+const OCCUPANCY_NOTE =
+  "Occupancy is the booked share of each court's open hours, minus closures, capped at 100%. Open play is shown apart and isn't counted as booked. Only courts open for booking now are counted."
+const REVENUE_NOTE = "Court revenue is the court price of the period's confirmed bookings by play date, not money collected."
+
 type Props = { courts: RankedCourt[]; money: (n: number) => string }
 
 function OccupancyCell({ share }: { share: number | null }) {
@@ -18,7 +22,8 @@ function OccupancyCell({ share }: { share: number | null }) {
 /**
  * T40.6 (replaces T11.5's split bars): every active court ranked by occupancy, with its booked and open play hours
  * and court revenue, then All courts. The order comes from `rankCourts`. T42.7: no Sport column, the two notes are
- * toggletips on their headers, and each cell's `data-label` lets a phone stack a court as one row (F22).
+ * toggletips on their headers, and each cell's `data-label` lets a phone stack a court as one row (F22). T44.1 (F1):
+ * on a phone the wrapper is no scroll box and the notes sit beside the heading.
  */
 export function CourtsRanked({ courts, money }: Props) {
   const titleId = useId()
@@ -33,12 +38,21 @@ export function CourtsRanked({ courts, money }: Props) {
 
   return (
     <section className="stack" aria-labelledby={titleId}>
-      <h3 id={titleId}>Courts ranked</h3>
+      {/* T44.1 (F1): on a phone the table header is hidden, so the two notes sit beside the heading instead. */}
+      <div className="rank-head toggletip-host">
+        <h3 id={titleId}>Courts ranked</h3>
+        {courts.length > 0 && (
+          <span className="rank-notes">
+            <Toggletip label="About occupancy">{OCCUPANCY_NOTE}</Toggletip>
+            <Toggletip label="About court revenue">{REVENUE_NOTE}</Toggletip>
+          </span>
+        )}
+      </div>
       {courts.length === 0 ? (
         <p className="muted">No active courts.</p>
       ) : (
         <>
-          <div className="table-scroll" tabIndex={0} role="region" aria-label="Courts ranked table">
+          <div className="table-scroll rank-scroll" tabIndex={0} role="region" aria-label="Courts ranked table">
             <table className="data-table rank-table" aria-label="Courts ranked by occupancy">
               <thead>
                 <tr>
@@ -46,7 +60,7 @@ export function CourtsRanked({ courts, money }: Props) {
                   <th scope="col" className="toggletip-host">
                     Occupancy
                     <Toggletip label="About occupancy">
-                      Occupancy is the booked share of each court's open hours, minus closures, capped at 100%. Open play is shown apart and isn't counted as booked. Only courts open for booking now are counted.
+                      {OCCUPANCY_NOTE}
                     </Toggletip>
                   </th>
                   <th scope="col">Booked</th>
@@ -54,7 +68,7 @@ export function CourtsRanked({ courts, money }: Props) {
                   <th scope="col" className="toggletip-host">
                     Court revenue
                     <Toggletip label="About court revenue">
-                      Court revenue is the court price of the period's confirmed bookings by play date, not money collected.
+                      {REVENUE_NOTE}
                     </Toggletip>
                   </th>
                 </tr>
