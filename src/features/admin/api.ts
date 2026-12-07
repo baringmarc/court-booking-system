@@ -111,6 +111,10 @@ export const adminKeys = {
   refundsOwed: () => [currentVenueId(), 'admin-refunds-owed'] as const,
   earnings: (from: string, to: string) => [currentVenueId(), 'admin-earnings', from, to] as const,
   allEarnings: () => [currentVenueId(), 'admin-earnings'] as const,
+  /** T40.4: accepted payments in a range for the headline numbers, under allEarnings so a payment change refreshes it. */
+  paymentsRange: (start: string, end: string) => [currentVenueId(), 'admin-earnings', 'payments-range', start, end] as const,
+  /** T40.4: the light bookings read for the trend lines, under allBookings so every booking mutation refreshes it. */
+  bookingsRange: (start: string, end: string) => [currentVenueId(), 'admin-bookings', 'range', start, end] as const,
   allMovedParts: () => [currentVenueId(), 'admin-moved-parts'] as const,
   movedParts: (bookingId: string) => [currentVenueId(), 'admin-moved-parts', bookingId] as const,
   setup: setupStatusKey,
@@ -404,6 +408,35 @@ export async function fetchBookingsForExport(startIso: string, endIso: string): 
     .filter((b) => Date.parse(b.slot_start) >= start && Date.parse(b.slot_start) < end)
 }
 
+/** T40.4: what the dashboard's trend lines read of a booking (no contact details). */
+export type RangeBooking = {
+  court_id: string
+  slot_start: string
+  slot_end: string
+  status: Enums<'booking_status'>
+  total_amount: number
+}
+
+/** Every booking that starts in [startIso, endIso), light: court, time, status and amount only (T40.4). */
+export async function fetchBookingsInRange(startIso: string, endIso: string): Promise<RangeBooking[]> {
+  const rows = await allPages((from, to) => supabase
+    .from('bookings')
+    .select('court_id, during, status, total_amount')
+    .eq('venue_id', currentVenueId())
+    .overlaps('during', `[${startIso},${endIso})`)
+    .order('during')
+    .order('id')
+    .range(from, to))
+  const start = Date.parse(startIso)
+  const end = Date.parse(endIso)
+  return rows
+    .map((row) => {
+      const { start: slot_start, end: slot_end } = parseTstzRange(row.during)
+      return { court_id: row.court_id, slot_start, slot_end, status: row.status, total_amount: Number(row.total_amount) }
+    })
+    .filter((b) => Date.parse(b.slot_start) >= start && Date.parse(b.slot_start) < end)
+}
+
 export type ExportPayment = {
   booking_reference: string
   method: Enums<'payment_method'>
@@ -449,7 +482,7 @@ export async function fetchPaymentsForExport(startIso: string, endIso: string): 
   }))
 }
 
-/** The earnings summary for venue dates from–to, inclusive (T10.6): raw JSON, read with parseEarnings. */
+/** The earnings summary for venue dates from–to, inclusive (T10.6): raw JSON, parsed by useEarnings. */
 export async function fetchEarnings(from: string, to: string) {
   return unwrap(await supabase.rpc('get_earnings', { p_from: from, p_to: to, p_venue_id: currentVenueId() }))
 }

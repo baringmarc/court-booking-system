@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { ErrorMessage } from '../../components/ErrorMessage'
 import { PageLoader } from '../../components/PageLoader'
 import { useAvailability } from '../booking/hooks'
@@ -7,24 +7,31 @@ import type { Court, StaffSchedulePeriod } from '../catalog/api'
 import { useCreateWalkIn } from './hooks'
 import { WalkInForm } from './WalkInForm'
 
-type Props = { today: string; courts: Court[]; now: Date; timeZone: string; currency: string; periods: StaffSchedulePeriod[] }
+type Props = {
+  /** T42.1: opened and closed by the page head's "+ Walk-in" button (DashboardPage). */
+  open: boolean
+  onClose: () => void
+  today: string; courts: Court[]; now: Date; timeZone: string; currency: string; periods: StaffSchedulePeriod[]
+}
 
-/** The dashboard's "+ Walk-in" card. Only loaded when the venue has walk-ins on (DashboardPage, T18.4). */
-export function WalkInSection({ today, courts, now, timeZone, currency, periods }: Props) {
-  const [showWalkIn, setShowWalkIn] = useState(false)
+/**
+ * The dashboard's walk-in card, under the page head while open. Only loaded when the venue has walk-ins on
+ * (DashboardPage, T18.4). It stays mounted, so the last walk-in's confirmation line outlives closing the form.
+ */
+export function WalkInSection({ open, onClose, today, courts, now, timeZone, currency, periods }: Props) {
   const [lastWalkIn, setLastWalkIn] = useState<string | null>(null)
+  const headingId = useId()
+  if (!open && !lastWalkIn) return null
   return (
-    <section className="card stack">
+    <section className="card stack" aria-labelledby={headingId}>
       <div className="page-head">
-        <h2>Walk-in</h2>
-        <button type="button" className="btn btn-small" aria-expanded={showWalkIn} onClick={() => setShowWalkIn((v) => !v)}>
-          {showWalkIn ? 'Close' : '+ Walk-in'}
-        </button>
+        <h2 id={headingId}>Walk-in</h2>
+        {open && <button type="button" className="btn btn-small btn-outline" onClick={onClose}>Close</button>}
       </div>
       {lastWalkIn && <div className="alert alert-info" role="status"><p>Walk-in {lastWalkIn} recorded and confirmed.</p></div>}
-      {showWalkIn && (
+      {open && (
         <WalkInPanel today={today} courts={courts} now={now} timeZone={timeZone} currency={currency} periods={periods}
-          onRecorded={(ref) => { setLastWalkIn(ref); setShowWalkIn(false) }} />
+          onRecorded={(ref) => { setLastWalkIn(ref); onClose() }} />
       )}
     </section>
   )

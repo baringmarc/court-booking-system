@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import { AxeBuilder } from '@axe-core/playwright'
 import { expect, type Locator, type Page } from '@playwright/test'
 import { localSupabase } from './local.ts'
+import { E2E_PORT } from './ports.ts'
 
 /** Everything a test creates is tagged so global teardown can remove it. */
 export const E2E_PREFIX = 'E2E'
@@ -49,7 +50,7 @@ export async function createAdmin() {
 
 /**
  * Creates a second, active venue `e2e-<kind>-<n>` with a name, daily hours and one court (T13.9), for the isolation
- * flows. Open it at `http://<slug>.localhost:5179`. Teardown deletes every `e2e-*` venue.
+ * flows. Open it at `http://<slug>.localhost:<E2E_PORT>`. Teardown deletes every `e2e-*` venue.
  */
 export async function createVenue(kind = 'venue') {
   const service = serviceClient()
@@ -65,7 +66,7 @@ export async function createVenue(kind = 'venue') {
   const court = `${E2E_PREFIX} ${kind} Court`
   const { error: courtError } = await service.from('courts').insert({ venue_id: venue.id, name: court, sport: 'tennis', default_hourly_rate: 700 })
   if (courtError) throw courtError
-  return { id: venue.id, slug, name, court, url: `http://${slug}.localhost:5179` }
+  return { id: venue.id, slug, name, court, url: `http://${slug}.localhost:${E2E_PORT}` }
 }
 
 /** Removes a venue made by `createVenue`: hours, settings and courts don't cascade from `venues`. Members do. */
@@ -118,7 +119,8 @@ export async function logInAdmin(page: Page, email: string, password: string, pa
   await page.goto(path)
   await submitAdminLogin(page, email, password)
   await expect(page.getByRole('main')).toBeVisible()
-  await expect(page.getByRole('link', { name: 'View public site' })).toBeVisible()
+  // T42.5: the Account button shows on every width (View public site moved into the phone's drawer).
+  await expect(page.getByRole('button', { name: 'Account', exact: true })).toBeVisible()
   await expect.poll(() => {
     const url = new URL(page.url())
     return url.pathname + url.search
@@ -256,4 +258,15 @@ export async function axeBothSchemes(page: Page, include?: string) {
   }
   await page.emulateMedia({ colorScheme: null })
   return found
+}
+
+/**
+ * T42.5: on a phone, Today's courts opens on Now & next; this opens the full-day timeline (a no-op on a laptop, where
+ * the timeline shows at once). `dayView` is the "Today's courts" region. Waits for one of the two to load first.
+ */
+export async function openFullDayTimeline(dayView: Locator) {
+  const open = dayView.getByRole('button', { name: 'Open full-day timeline' })
+  await dayView.getByRole('region', { name: 'Courts by hour' }).or(open).first().waitFor()
+  if (await open.isVisible()) await open.click()
+  await dayView.getByRole('region', { name: 'Courts by hour' }).waitFor()
 }

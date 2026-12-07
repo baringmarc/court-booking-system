@@ -8,8 +8,9 @@ import { createClient } from '@supabase/supabase-js'
 import { drainVenueFileCleanup, storageAdapter, type CleanupStorage } from '../supabase/functions/_shared/venueCleanup.ts'
 import { E2E_PREFIX, addVenueStaff, axeBothSchemes, createPlatformAdmin, createPlayer, createVenue, deleteVenue, serviceClient } from './support/helpers.ts'
 import { localSupabase } from './support/local.ts'
+import { E2E_PORT } from './support/ports.ts'
 
-const CONSOLE = 'http://app.localhost:5179/'
+const CONSOLE = `http://app.localhost:${E2E_PORT}/`
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
 
 test.describe.configure({ mode: 'serial' })

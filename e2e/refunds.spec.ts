@@ -47,13 +47,15 @@ test('an admin cancels a paid booking, settles the refund, and the player sees i
     await expect(row).toContainText('Refund owed')
     await expect(adminPage.getByText(/outside the app/)).toHaveCount(0)
 
-    // The dashboard counts it and links to the filtered list.
+    // The dashboard's Needs attention counts it and links to the filtered list (T40.4: the Refunds owed card is gone).
     await adminPage.goto('/admin')
-    const dashboardCard = adminPage.getByRole('heading', { name: 'Refunds owed', level: 2 }).locator('xpath=ancestor::section[1]')
-    await expect(dashboardCard.locator('.big-number')).toHaveText(/^[1-9]\d*$/)
-    const link = dashboardCard.getByRole('link', { name: 'Open refunds' })
-    await expect(link).toHaveAttribute('href', '/admin/bookings?status=all&refund=owed')
-    await link.click()
+    const needsAttention = adminPage.getByRole('heading', { name: /^Needs attention( \d+)?$/, level: 2 }).locator('xpath=ancestor::section[1]')
+    // T40.4b: a card per refund owed (up to 3, then "+N more refunds owed") and a count badge in the heading.
+    await expect(needsAttention.locator('.attention-count')).toHaveText(/^[1-9]\d*$/)
+    const link = needsAttention.getByRole('link', { name: /^Settle .*'s refund$|^See all refunds owed$/ }).first()
+    await expect(needsAttention.getByText(/^Refund owed ₱[\d,.]+$|^\+\d+ more refunds? owed$/).first()).toBeVisible()
+    await expect(link).toHaveAttribute('href', /\/admin\/bookings\?status=all&(refund=owed|date=\d{4}-\d{2}-\d{2}&booking=)/)
+    await adminPage.goto('/admin/bookings?status=all&refund=owed')
     await expect(adminPage).toHaveURL(/\/admin\/bookings\?status=all&refund=owed$/)
 
     // The filter lists the booking (other bookings with an owed refund may be there too) and the select shows it.

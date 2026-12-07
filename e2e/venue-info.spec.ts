@@ -84,7 +84,7 @@ test('an admin sets an amenity, an info section and a social link, and anyone ca
   await expect(socials.getByRole('alert')).toContainText('TikTok: use an https:// link')
   await socials.getByLabel('TikTok').fill('https://www.tiktok.com/@claudexcourts')
   await socials.getByRole('button', { name: 'Save links' }).click()
-  await expect(socials.getByText('Saved')).toBeVisible()
+  await expect(socials.getByText('Saved', { exact: true })).toBeVisible()
 
   // The public side: an anonymous client reads all three.
   const { url, publishableKey } = localSupabase()
@@ -106,7 +106,7 @@ test('an admin sets an amenity, an info section and a social link, and anyone ca
   await expect(location.getByRole('alert')).toContainText('Paste a Google Maps link')
   await location.getByLabel(/Google Maps link/).fill('https://maps.app.goo.gl/E2eAyalaTriangle')
   await location.getByRole('button', { name: 'Save location' }).click()
-  await expect(location.getByText('Saved')).toBeVisible()
+  await expect(location.getByText('Saved', { exact: true })).toBeVisible()
 
   const player = await page.context().browser()!.newContext({ ...test.info().project.use })
   const home = await player.newPage()

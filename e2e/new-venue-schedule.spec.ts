@@ -6,6 +6,7 @@ import { expect, test } from '@playwright/test'
 import { guardLeaks } from './support/leaks.ts'
 import { E2E_PREFIX, createPlatformAdmin, createPlayer, deleteVenue, serviceClient, submitAdminLogin, venueDate } from './support/helpers.ts'
 import { localSupabase } from './support/local.ts'
+import { E2E_PORT } from './support/ports.ts'
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
@@ -14,7 +15,7 @@ test('a new venue owner saves an 11 PM close and players can book the 10 PM slot
   const slug = `e2e-newv-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`
   const name = `${E2E_PREFIX} New Venue ${slug.slice(-4)}`
   const court = `${E2E_PREFIX} New Venue Court`
-  const url = `http://${slug}.localhost:5179`
+  const url = `http://${slug}.localhost:${E2E_PORT}`
   const date = venueDate(10)
   const [y, m, d] = date.split('-').map(Number)
   const day = DAY_NAMES[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]

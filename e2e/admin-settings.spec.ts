@@ -23,7 +23,7 @@ test('T17.4 category pages preserve values, independent saves and dirty navigati
     await nameInput.fill(`${venue.name} Renamed`)
     await page.getByLabel('Address', { exact: true }).fill('456 E2E Court Street')
     await page.getByRole('button', { name: 'Save location' }).click()
-    await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible()
+    await expect(page.getByRole('status').filter({ hasText: /^Saved$/ })).toBeVisible()
     await expect(nameInput).toHaveValue(`${venue.name} Renamed`)
     await page.getByRole('link', { name: /Back to Settings/ }).click()
     const warning = page.getByRole('dialog', { name: 'Unsaved changes' })

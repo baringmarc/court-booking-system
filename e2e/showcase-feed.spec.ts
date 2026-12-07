@@ -4,9 +4,10 @@
 import { expect, test } from '@playwright/test'
 import { guardLeaks } from './support/leaks.ts'
 import { axeBothSchemes, createPlatformAdmin, createVenue, deleteVenue } from './support/helpers.ts'
+import { E2E_PORT, E2E_SITE_PORT } from './support/ports.ts'
 
-const SITE = 'http://127.0.0.1:5180/'
-const CONSOLE = 'http://app.localhost:5179/'
+const SITE = `http://127.0.0.1:${E2E_SITE_PORT}/`
+const CONSOLE = `http://app.localhost:${E2E_PORT}/`
 
 test('approving a venue in the console puts it on the marketing site, and removing it takes it off', async ({ page }) => {
   const venue = await createVenue('showcase')

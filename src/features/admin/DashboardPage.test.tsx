@@ -17,6 +17,10 @@ vi.mock('./hooks', () => ({
   useAdminBookings: () => query({ bookings: [] }),
   useProofQueueCount: () => query(0),
   useRefundsOwedCount: () => query(0),
+  // T40.4: the headline numbers read these.
+  useEarnings: () => query({ collected: { total: 0, count: 0, byMethod: [] }, previous: { total: 0, count: 0, byMethod: [] }, daily: [], courts: [], sports: [] }),
+  usePaymentsInRange: () => query([]),
+  useBookingsInRange: () => query([]),
 }))
 vi.mock('../booking/hooks', () => ({ useAvailability: () => query([]) }))
 vi.mock('../openPlay/hooks', () => ({ useUpcomingOpenPlay: () => query([]) }))
@@ -39,7 +43,7 @@ describe('T18.4 DashboardPage walk-ins setting', () => {
 
   it('has no walk-in action when walk_ins_enabled is false', async () => {
     await renderDashboard({ walk_ins_enabled: false })
-    expect(await screen.findByRole('heading', { name: 'Proofs to review' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Bookings today' })).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument()) // a lazy chunk would have resolved
     expect(screen.queryByRole('button', { name: '+ Walk-in' })).not.toBeInTheDocument()
   })
@@ -51,7 +55,7 @@ describe('T18.4 DashboardPage walk-ins setting', () => {
 
   it('does not show the action just because the old env var is true', async () => {
     await renderDashboard({ walk_ins_enabled: false }, 'true')
-    expect(await screen.findByRole('heading', { name: 'Proofs to review' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Bookings today' })).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument()) // a lazy chunk would have resolved
     expect(screen.queryByRole('button', { name: '+ Walk-in' })).not.toBeInTheDocument()
   })

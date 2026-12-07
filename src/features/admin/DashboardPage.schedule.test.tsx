@@ -30,6 +30,10 @@ vi.mock('./hooks', () => ({
   useAdminBookings: (...args: unknown[]) => adminBookings(...args),
   useProofQueueCount: () => query(0),
   useRefundsOwedCount: () => query(0),
+  // T40.4: the headline numbers read these.
+  useEarnings: () => query({ collected: { total: 0, count: 0, byMethod: [] }, previous: { total: 0, count: 0, byMethod: [] }, daily: [], courts: [], sports: [] }),
+  usePaymentsInRange: () => query([]),
+  useBookingsInRange: () => query([]),
 }))
 vi.mock('../booking/hooks', () => ({ useAvailability: () => query([]) }))
 vi.mock('../openPlay/hooks', () => ({ useUpcomingOpenPlay: () => query([]) }))
@@ -47,7 +51,8 @@ async function renderDashboard() {
   const { DashboardPage } = await import('./DashboardPage')
   render(<MemoryRouter><DashboardPage /></MemoryRouter>)
 }
-const dates = () => adminBookings.mock.calls.map((c) => (c[0] as { date: string }).date)
+// Needs attention's proof and refund queues also call useAdminBookings with date: null (T42.1); the T32.2 point is the schedule dates.
+const dates = () => adminBookings.mock.calls.map((c) => (c[0] as { date: string | null }).date).filter(Boolean)
 
 beforeEach(() => {
   adminBookings.mockReset()
@@ -62,7 +67,7 @@ describe('T32.2 DashboardPage today from the staff schedule', () => {
     const overnight = period('2030-01-06', '2030-01-05T22:00:00.000Z', '2030-01-06T18:00:00.000Z') // 06:00 -> 02:00 next day
     state.byDate = { '2030-01-06': ok([overnight]), '2030-01-07': ok([]) }
     await renderDashboard()
-    await screen.findByRole('heading', { name: 'Proofs to review' })
+    await screen.findByRole('heading', { name: 'Bookings today' })
     const today = adminBookings.mock.calls.find((c) => (c[0] as { date: string }).date === '2030-01-06')
     expect(today).toBeDefined()
     const next = adminBookings.mock.calls.find((c) => (c[0] as { date: string }).date === '2030-01-07' && c[1] === 'Asia/Manila')
@@ -76,7 +81,7 @@ describe('T32.2 DashboardPage today from the staff schedule', () => {
     const ended = period('2030-01-06', '2030-01-06T00:00:00.000Z', '2030-01-06T14:00:00.000Z') // 08:00 -> 22:00 Manila
     state.byDate = { '2030-01-06': ok([ended]), '2030-01-07': ok([period('2030-01-07', '2030-01-06T22:00:00.000Z', '2030-01-07T14:00:00.000Z')]) }
     await renderDashboard()
-    await screen.findByRole('heading', { name: 'Proofs to review' })
+    await screen.findByRole('heading', { name: 'Bookings today' })
     expect(new Set(dates())).toEqual(new Set(['2030-01-07', '2030-01-08']))
     // no schedule at all yesterday: same answer
     adminBookings.mockClear()
@@ -94,7 +99,7 @@ describe('T32.2 DashboardPage today from the staff schedule', () => {
       '2030-01-07': ok([period('2030-01-07', '2030-01-06T22:00:00.000Z', '2030-01-07T14:00:00.000Z')]), // 06:00 -> 22:00
     }
     await renderDashboard()
-    await screen.findByRole('heading', { name: 'Proofs to review' })
+    await screen.findByRole('heading', { name: 'Bookings today' })
     const todayCall = adminBookings.mock.calls.find((c) => (c[0] as { date: string }).date === '2030-01-07')
     expect(todayCall?.[1]).toBe('Asia/Manila')
     const nextCall = adminBookings.mock.calls.find((c) => (c[0] as { date: string }).date === '2030-01-08')
@@ -107,7 +112,7 @@ describe('T32.2 DashboardPage today from the staff schedule', () => {
     state.now = new Date('2030-01-07T04:00:00.000Z')
     state.byDate = { '2030-01-06': { data: undefined, isPending: true, isError: false, error: null, refetch: vi.fn() } }
     await renderDashboard()
-    await screen.findByRole('heading', { name: 'Proofs to review' })
+    await screen.findByRole('heading', { name: 'Bookings today' })
     expect((await screen.findAllByText('Loading…')).length).toBeGreaterThan(0)
     expect(screen.queryByText('0')).not.toBeInTheDocument() // no "0 bookings today" while the schedule is unknown
   })
@@ -117,7 +122,7 @@ describe('T32.2 DashboardPage today from the staff schedule', () => {
     const refetch = vi.fn()
     state.byDate = { '2030-01-06': { data: undefined, isPending: false, isError: true, error: new Error('schedule boom'), refetch } }
     await renderDashboard()
-    await screen.findByRole('heading', { name: 'Proofs to review' })
+    await screen.findByRole('heading', { name: 'Bookings today' })
     const retry = (await screen.findAllByRole('button', { name: 'Try again' }))[0]
     fireEvent.click(retry)
     expect(refetch).toHaveBeenCalled()

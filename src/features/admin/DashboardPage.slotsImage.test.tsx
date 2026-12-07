@@ -24,6 +24,10 @@ vi.mock('./hooks', () => ({
   useAdminBookings: () => query({ bookings: [] }),
   useProofQueueCount: () => query(0),
   useRefundsOwedCount: () => query(0),
+  // T40.4: the headline numbers read these.
+  useEarnings: () => query({ collected: { total: 0, count: 0, byMethod: [] }, previous: { total: 0, count: 0, byMethod: [] }, daily: [], courts: [], sports: [] }),
+  usePaymentsInRange: () => query([]),
+  useBookingsInRange: () => query([]),
 }))
 vi.mock('../booking/hooks', () => ({
   useAvailability: () => (h.availabilityPending
@@ -52,7 +56,7 @@ const dayPeriod = { court_id: 'c1', operating_date: '2030-01-07', period_start: 
 async function renderDashboard() {
   const { DashboardPage } = await import('./DashboardPage')
   render(<MemoryRouter><DashboardPage /></MemoryRouter>)
-  await screen.findByRole('heading', { name: 'Proofs to review' })
+  await screen.findByRole('heading', { name: 'Bookings today' })
 }
 
 describe('DashboardPage post open slots (T31.1b)', () => {
@@ -63,9 +67,9 @@ describe('DashboardPage post open slots (T31.1b)', () => {
     h.dialogProps = []
   })
 
-  it("the Post open slots button is in the Today's courts card header", async () => {
+  it("the Post open slots button is in the Courts now card header (T42.2)", async () => {
     await renderDashboard()
-    const card = screen.getByRole('heading', { name: "Today's courts" }).closest('section')!
+    const card = screen.getByRole('heading', { name: 'Courts now' }).closest('section')!
     expect(within(card).getByRole('button', { name: 'Post open slots' })).toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'Slots image' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Download image' })).not.toBeInTheDocument()

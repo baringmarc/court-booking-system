@@ -92,7 +92,7 @@ afterEach(() => {
 })
 
 const aside = () => document.querySelector('aside.admin-sidebar') as HTMLElement
-const saveIn = (root: HTMLElement) => within(root).getByRole('button', { name: 'Save' })
+const saveIn = (root: HTMLElement) => within(root).getByRole('button', { name: 'Download QR code' })
 
 describe('T34.1 sidebar card', () => {
   it('shows the QR image, the heading text and Save, above the Collapse sidebar button', async () => {

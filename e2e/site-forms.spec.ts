@@ -7,8 +7,9 @@ import { guardLeaks } from './support/leaks.ts'
 import { createClient } from '@supabase/supabase-js'
 import { E2E_PREFIX, createPlatformAdmin, serviceClient } from './support/helpers.ts'
 import { localSupabase } from './support/local.ts'
+import { E2E_PORT } from './support/ports.ts'
 
-const CONSOLE = 'http://app.localhost:5179/'
+const CONSOLE = `http://app.localhost:${E2E_PORT}/`
 
 async function signInConsole(page: Page, path = '') {
   const admin = await createPlatformAdmin()

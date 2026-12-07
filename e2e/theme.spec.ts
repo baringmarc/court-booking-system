@@ -27,7 +27,7 @@ test("an admin's preset shows for a signed-out player", async ({ page, browser }
   await expect(picker.getByRole('button', { name: 'Plotline' })).toHaveAttribute('aria-pressed', 'true')
 
   await picker.getByRole('button', { name: 'Ocean' }).click()
-  await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: /^Saved$/ })).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'ocean')
   expect(await axeBothSchemes(page, '.theme-grid')).toEqual([])
 
@@ -60,7 +60,7 @@ test('an admin picks Slate, then Midnight, which is dark in both color schemes',
   const picker = page.getByRole('group', { name: 'Website colors' })
 
   await picker.getByRole('button', { name: 'Slate' }).click()
-  await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: /^Saved$/ })).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'slate')
   expect(await axeBothSchemes(page, '.theme-grid')).toEqual([])
 

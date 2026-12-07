@@ -1,18 +1,19 @@
 import { existsSync } from 'node:fs'
 import { defineConfig, devices } from '@playwright/test'
 import { localSupabase } from './e2e/support/local.ts'
+import { E2E_PORT, E2E_SITE_PORT } from './e2e/support/ports.ts'
 
 // E2E runs Vite against the LOCAL Supabase stack (`npx supabase start`). Env vars set here take
 // precedence over .env, which points at the linked project.
 const supabase = localSupabase()
-const PORT = 5179
+const PORT = E2E_PORT
 // Every flow runs under the demo venue's subdomain (T13.9): Chromium resolves *.localhost to loopback, and the app
 // reads the venue from the host. `app.localhost` (console) and other venues' hosts use full URLs in their specs.
 export const VENUE_HOST = `http://claudex-courts.localhost:${PORT}`
 // The marketing site (T17.30's showcase journey) runs from the sibling checkout when there is one, like check:drift.
 const SITE_DIR = '../plotline-site'
 const hasSite = existsSync(`${SITE_DIR}/package.json`)
-const SITE_PORT = 5180
+const SITE_PORT = E2E_SITE_PORT
 
 export default defineConfig({
   testDir: 'e2e',
@@ -27,6 +28,7 @@ export default defineConfig({
   reporter: 'list',
   timeout: 60_000,
   expect: { timeout: 10_000 },
+  globalSetup: './e2e/support/setup.ts',
   globalTeardown: './e2e/support/teardown.ts',
   use: {
     baseURL: VENUE_HOST,

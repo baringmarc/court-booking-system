@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Slot } from '../booking/selection'
-import { isWalkInStartable, maxWalkInSlots, nextBooking, operatingDayBookings, todayHoursLabel } from './dashboard'
+import { isWalkInStartable, maxWalkInSlots, operatingDayBookings, todayHoursLabel } from './dashboard'
 
 const now = new Date('2030-01-07T02:30:00.000Z') // 10:30 Manila
 const at = (h: number) => new Date(Date.UTC(2030, 0, 7, h - 8)).toISOString()
@@ -90,23 +90,3 @@ describe('todayHoursLabel (T17.30)', () => {
   })
 })
 
-describe('nextBooking (T17.30)', () => {
-  const b = (id: string, from: number, to: number) => ({ id, slot_start: at(from), slot_end: at(to) })
-
-  it('returns the first booking by start that has not ended', () => {
-    expect(nextBooking([b('c', 14, 15), b('a', 8, 9), b('b', 11, 12)], now)?.id).toBe('b')
-  })
-
-  it('counts a booking in progress', () => {
-    expect(nextBooking([b('a', 10, 11), b('b', 14, 15)], now)?.id).toBe('a')
-  })
-
-  it('does not count a booking that ends exactly now', () => {
-    expect(nextBooking([{ id: 'a', slot_start: at(9), slot_end: now.toISOString() }, b('b', 14, 15)], now)?.id).toBe('b')
-  })
-
-  it('returns null when everything has ended or there are none', () => {
-    expect(nextBooking([b('a', 8, 9)], now)).toBeNull()
-    expect(nextBooking([], now)).toBeNull()
-  })
-})

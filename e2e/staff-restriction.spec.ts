@@ -14,7 +14,14 @@ test('staff see operations links but not Earnings, Reports or Settings, and the 
   const staff = await createStaff()
   await logInAdmin(page, staff.email, staff.password, '/admin')
   await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Proofs to review' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: "Today's courts" })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Earnings', exact: true })).toHaveCount(0)
+  // M42 merge: Earnings is the Insights tab, so staff get no tab list, and ?view=insights shows them Today.
+  await expect(page.getByRole('tab', { name: 'Insights' })).toHaveCount(0)
+  // 2026-12-07: Today at a glance (payments and earnings) is the owner's too.
+  await expect(page.getByRole('heading', { name: 'Today at a glance' })).toHaveCount(0)
+  await page.goto('/admin?view=insights')
+  await expect(page.getByRole('heading', { name: "Today's courts" })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Earnings', exact: true })).toHaveCount(0)
 
   const nav = await adminNav(page)
@@ -50,6 +57,7 @@ test('staff see no Settings link on the Courts page', async ({ page }) => {
 test('an owner still sees Earnings, Reports, Settings and the Settings page', async ({ page }) => {
   const owner = await createAdmin()
   await logInAdmin(page, owner.email, owner.password, '/admin')
+  await page.getByRole('tab', { name: 'Insights' }).click()
   await expect(page.getByRole('heading', { name: 'Earnings', exact: true })).toBeVisible()
 
   const nav = await adminNav(page)

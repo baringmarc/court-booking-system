@@ -3,6 +3,7 @@
 import { expect, test } from '@playwright/test'
 import { guardLeaks } from './support/leaks.ts'
 import { addVenueStaff, createAdmin, createPlayer, createVenue, deleteVenue, serviceClient, submitAdminLogin } from './support/helpers.ts'
+import { E2E_PORT } from './support/ports.ts'
 
 type E2EVenue = Awaited<ReturnType<typeof createVenue>>
 const venues: E2EVenue[] = []
@@ -42,7 +43,7 @@ test('player view: each venue host lists only its own courts; an unknown subdoma
   await expect(page.getByText('Badminton 1')).toHaveCount(0)
   await expect(page.getByText('Pickleball 1')).toHaveCount(0)
 
-  await page.goto('http://e2e-nope-xyz.localhost:5179/')
+  await page.goto(`http://e2e-nope-xyz.localhost:${E2E_PORT}/`)
   await expect(page.getByRole('heading', { name: 'Venue not found' })).toBeVisible()
 })
 

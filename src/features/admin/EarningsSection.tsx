@@ -1,26 +1,33 @@
 import { useId, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { DatePicker } from '../../components/DatePicker'
 import { ErrorMessage } from '../../components/ErrorMessage'
 import { PageLoader } from '../../components/PageLoader'
+import { Toggletip } from '../../components/Toggletip'
 import { formatMoney } from '../../lib/format'
 import { errorMessage } from '../../lib/errors'
 import { addDays, formatDateLabel, zonedLocalToISO } from '../../lib/time'
 import { METHOD_LABELS } from '../booking/proofInput'
-import { SPORT_LABELS } from '../catalog/api'
 import {
-  barShares, changeText, formatHours, formatShare, hourBar, occupancy, parseEarnings, periodRange, previousLabel, rangeDays,
-  rangeProblem, type DateRange, type Earnings, type HourTotals, type Period,
+  averagePerDay, barShares, bookedHourBuckets, comparisonRange, formatHours, openHourCells, periodEnd, periodFromParam,
+  periodRange, previousLabel, rangeDays, rangeProblem, rankCourts, revenueChartPoints, unsoldHours, withComparison,
+  yourEarnings, type DateRange, type Earnings, type Period,
 } from './earnings'
+import { RevenueChart } from './RevenueChart'
+import { ChangeLine } from './ChangeLine'
+import { compareValues } from './headline'
+import { BookedHoursHeatmap } from './BookedHoursHeatmap'
+import { CourtsRanked } from './CourtsRanked'
 import { bookingsCsv, downloadCsv, paymentsCsv } from './csv'
 import { DEFAULT_FILTERS, filtersToParams } from './bookingFilters'
-import { useEarnings, useExportRows } from './hooks'
+import { useBookingsInRange, useEarnings, useExportRows, useSchedule } from './hooks'
 import { usePlatformFee } from '../booking/hooks'
 
 const PERIODS: { value: Period; label: string }[] = [
   { value: 'today', label: 'Today' },
   { value: 'week', label: 'This week' },
   { value: 'month', label: 'This month' },
+  { value: 'last-month', label: 'Last month' },
   { value: 'custom', label: 'Custom range' },
 ]
 
@@ -32,18 +39,44 @@ type Props = {
 }
 
 /**
- * Earnings for a period (T10.7, from get_earnings): money collected per method against the period before, booked
- * hours and occupancy per court and sport, a bar per day, and bookings still to come. Money is counted by the date it
- * came in; hours by operating day (SPEC §10).
+ * The chosen period (T42.6): a preset is URL state (`?period=`, none or unknown = This month), so a link or reload
+ * keeps it; a custom range stays local and takes `period` out of the URL.
+ */
+function usePeriod(): [Period, (next: Period) => void] {
+  const [params, setParams] = useSearchParams()
+  const [custom, setCustom] = useState(false)
+  const period: Period = custom ? 'custom' : periodFromParam(params.get('period'))
+  const choose = (next: Period) => {
+    const copy = new URLSearchParams(params)
+    if (next === 'custom') copy.delete('period')
+    else copy.set('period', next)
+    setCustom(next === 'custom')
+    setParams(copy)
+  }
+  return [period, choose]
+}
+
+/**
+ * Earnings for a period (T10.7, from get_earnings): one receipt of what came in, went back out and Plotline's fees
+ * took, against the same days of the period before (T42.6), with a chart per day, booked hours and occupancy per
+ * court, and bookings still to come. Money is counted by the date it came in; hours by operating day (SPEC §10).
  */
 export function EarningsSection({ today, timeZone, currency }: Props) {
   const headingId = useId()
-  const [period, setPeriod] = useState<Period>('today')
+  const [period, setPeriod] = usePeriod()
   const [custom, setCustom] = useState<DateRange>({ from: addDays(today, -29), to: today })
   const range = periodRange(period, today, custom)
   const problem = period === 'custom' ? rangeProblem(range) : null
+  const compare = comparisonRange(period, today, custom)
   const earnings = useEarnings(range.from, range.to, !problem)
+  // Read with the figures, so the fee note is ready when the receipt shows.
+  const fee = usePlatformFee()
+  // T42.6: get_earnings compares with the days just before; for a week, a month or last month, the same days of the
+  // period before come from a second call. Until it loads (or if it fails), the figures show without a change line.
+  const comparison = useEarnings(compare?.from ?? '', compare?.to ?? '', !!compare && !problem)
   const label = (d: string) => formatDateLabel(d, timeZone)
+  const span = (r: DateRange) => (r.from === r.to ? label(r.from) : `${label(r.from)} – ${label(r.to)}`)
+  const toDate = period === 'week' ? ', week to date' : period === 'month' ? ', month to date' : ''
 
   return (
     <section className="card stack" aria-labelledby={headingId}>
@@ -65,7 +98,7 @@ export function EarningsSection({ today, timeZone, currency }: Props) {
         </div>
       )}
       <p className="muted small">
-        {range.from === range.to ? label(range.from) : `${label(range.from)} – ${label(range.to)}`}
+        {span(range)}{toDate}{compare && ` · compared with ${span(compare)}`}
       </p>
 
       {problem ? (
@@ -75,214 +108,271 @@ export function EarningsSection({ today, timeZone, currency }: Props) {
       ) : earnings.isError ? (
         <ErrorMessage error={earnings.error} onRetry={() => earnings.refetch()} />
       ) : (
-        <EarningsBody earnings={parseEarnings(earnings.data)} period={period} days={rangeDays(range)} currency={currency}
-          timeZone={timeZone} />
+        <EarningsBody
+          earnings={compare && comparison.isSuccess ? withComparison(earnings.data, comparison.data) : earnings.data}
+          compared={!compare || comparison.isSuccess}
+          previousRange={compare ?? { from: earnings.data.previous.from, to: earnings.data.previous.to }}
+          axisEnd={periodEnd(period, today, custom)}
+          fee={fee.isSuccess ? fee.data : null}
+          period={period} range={range} currency={currency} timeZone={timeZone} />
       )}
       {!problem && <CsvExport range={range} timeZone={timeZone} currency={currency} />}
     </section>
   )
 }
 
-/** The bookings that owe a refund (T30.6), as on the dashboard card. */
+/** The bookings that owe a refund (T30.6), as Needs attention links them (T40.3). */
 const REFUNDS_OWED_LINK = `/admin/bookings?${filtersToParams({ ...DEFAULT_FILTERS, status: 'all', refund: 'owed' })}`
 
-type BodyProps = { earnings: Earnings; period: Period; days: number; currency: string; timeZone: string }
-
-function EarningsBody({ earnings, period, days, currency, timeZone }: BodyProps) {
-  const { collected, previous, refundsDue, refunded, net, comingUp } = earnings
-  const before = previousLabel(period, days)
-  const money = (n: number) => formatMoney(n, currency)
-
-  return (
-    <>
-      <div className="dash-cards">
-        <section>
-          <h3>Collected</h3>
-          <p className="big-number">{money(collected.total)}</p>
-          <p className="small muted">{changeText(collected.total, previous.total, before, money)}</p>
-          {collected.byMethod.length > 0 ? (
-            <ul className="list" aria-label="Collected by method">
-              {collected.byMethod.map((m) => (
-                <li key={`${m.method}:${m.paidWith ?? ''}`} className="list-row">
-                  <span>{m.paidWith ?? METHOD_LABELS[m.method] ?? m.method} <span className="muted small">({m.count})</span></span>
-                  <span>{money(m.amount)}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="muted">Nothing collected in this period.</p>
-          )}
-          {refundsDue.count > 0 && (
-            <p className="form-warning" role="status">
-              Refunds owed: {money(refundsDue.total)} ({refundsDue.count} {refundsDue.count === 1 ? 'refund' : 'refunds'}).{' '}
-              <Link to={REFUNDS_OWED_LINK}>Settle them</Link>
-            </p>
-          )}
-          <RevenueSplitList split={earnings.split} before={before} money={money} />
-        </section>
-        <section>
-          <h3>Refunded</h3>
-          <p className="big-number">{money(refunded.total)}</p>
-          <p className="small muted">{changeText(refunded.total, refunded.previous.total, before, money)}</p>
-          {refunded.byMethod.length > 0 ? (
-            <ul className="list" aria-label="Refunded by method">
-              {refunded.byMethod.map((m) => (
-                <li key={m.method} className="list-row">
-                  <span>{METHOD_LABELS[m.method] ?? m.method} <span className="muted small">({m.count})</span></span>
-                  <span>{money(m.amount)}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="muted">Nothing refunded in this period.</p>
-          )}
-        </section>
-        <section>
-          <h3>Net</h3>
-          <p className="big-number">{money(net.total)}</p>
-          <p className="small muted">{changeText(net.total, net.previous.total, before, money)}</p>
-          <p className="small muted">Collected minus refunded.</p>
-        </section>
-        <section>
-          <h3>Coming up</h3>
-          <p className="big-number">{comingUp.count}</p>
-          <p className="small muted">
-            {comingUp.count === 1 ? 'confirmed booking' : 'confirmed bookings'} not played yet, worth {money(comingUp.value)}.
-          </p>
-        </section>
-      </div>
-      <p className="small">{`Booked again with Same time next week: ${earnings.rebooked.count}`}</p>
-
-      <HoursTable earnings={earnings} />
-
-      {days > 1 && <DailyChart earnings={earnings} money={money} timeZone={timeZone} />}
-    </>
-  )
+type BodyProps = {
+  earnings: Earnings
+  /** False while the comparison range loads or after it failed: no change line then. */
+  compared: boolean
+  /** The days the chart's dashed line shows. */
+  previousRange: DateRange
+  /** The last day on the chart's axis (after today for This week and This month). */
+  axisEnd: string
+  /** Plotline's booking fee for the fee note, null while it loads or if it failed. */
+  fee: number | null
+  period: Period
+  range: DateRange
+  currency: string
+  timeZone: string
 }
 
-/** T17.34: a receipt-style sum, owner_earnings = total_revenue − plotline_fees (SPEC §6). */
-const SPLIT_ROWS = [
-  { key: 'totalRevenue', label: 'Total revenue', sign: '', className: '' },
-  { key: 'plotlineFees', label: 'Plotline fees', sign: '−', className: 'split-fees' },
-  { key: 'ownerEarnings', label: 'Your earnings', sign: '=', className: 'split-total' },
-] as const
+function EarningsBody({ earnings, compared, previousRange, axisEnd, fee, period, range, currency, timeZone }: BodyProps) {
+  const days = rangeDays(range)
+  const { collected, refundsDue, refunded, comingUp } = earnings
+  const before = previousLabel(period, days)
+  const money = (n: number) => formatMoney(n, currency)
+  const methodShares = barShares(collected.byMethod.map((m) => m.amount))
+  const chart = days > 1
 
-/** T11.14: total revenue, Plotline's fees and the owner's earnings, each against the period before. */
-function RevenueSplitList({ split, before, money }: { split: Earnings['split']; before: string; money: (n: number) => string }) {
-  const fee = usePlatformFee()
+  const refundsOwed = refundsDue.count > 0 && (
+    <p className="form-warning" role="status">
+      Refunds owed: {money(refundsDue.total)} ({refundsDue.count} {refundsDue.count === 1 ? 'refund' : 'refunds'}).{' '}
+      <Link to={REFUNDS_OWED_LINK}>Settle them</Link>
+    </p>
+  )
+  const receipt = (
+    <section className="stack-tight">
+      <Receipt earnings={earnings} fee={fee} money={money} />
+      {compared && (
+        <ChangeLine c={compareValues(yourEarnings(earnings.split.current, refunded.total), yourEarnings(earnings.split.previous, refunded.previous.total))}
+          format={money} against={before} />
+      )}
+      {refundsOwed}
+    </section>
+  )
+  const comingUpFigure = (
+    <section>
+      <h3>Coming up</h3>
+      <p className="big-number">{comingUp.count}</p>
+      <p className="small muted">
+        {comingUp.count === 1 ? 'confirmed booking' : 'confirmed bookings'} not played yet, worth {money(comingUp.value)}.
+      </p>
+    </section>
+  )
+  const rebookedFigure = (
+    <section className="toggletip-host">
+      <div className="figure-head">
+        <h3>Rebooked weekly</h3>
+        <Toggletip label="About Rebooked weekly">
+          Confirmed bookings in this period made from a Same time next week link, counted by play date.
+        </Toggletip>
+      </div>
+      <p className="big-number">{earnings.rebooked.count}</p>
+    </section>
+  )
+  // T40.9 (4A): where the money came from and what went back out, side by side on a wide screen.
+  const breakdown = (
+    <div className="earnings-breakdown">
+      <section>
+        <h3>Paid with</h3>
+        {collected.byMethod.length > 0 ? (
+          <ul className="list" aria-label="Collected by method">
+            {collected.byMethod.map((m, i) => (
+              <li key={`${m.method}:${m.paidWith ?? ''}`} className="list-row method-row">
+                <span>{m.paidWith ?? METHOD_LABELS[m.method] ?? m.method} <span className="muted small">({m.count})</span></span>
+                <span>{money(m.amount)}</span>
+                <span className="method-bar" aria-hidden="true"><span className="bar" style={{ width: `${methodShares[i] * 100}%` }} /></span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted">Nothing collected in this period.</p>
+        )}
+      </section>
+      {refunded.byMethod.length > 0 && (
+        <section>
+          <h3>Refunded by method</h3>
+          <ul className="list" aria-label="Refunded by method">
+            {refunded.byMethod.map((m) => (
+              <li key={m.method} className="list-row">
+                <span>{METHOD_LABELS[m.method] ?? m.method} <span className="muted small">({m.count})</span></span>
+                <span>{money(m.amount)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  )
+
   return (
     <>
-      <ul className="list" aria-label="Revenue split">
-        {SPLIT_ROWS.map(({ key, label, sign, className }) => (
-          <li key={key} className={`list-row${className ? ` ${className}` : ''}`}>
-            <span>
-              {sign && <span className="split-sign" aria-hidden="true">{sign} </span>}{label}
-              <span className="small muted block">{changeText(split.current[key], split.previous[key], before, money)}</span>
-            </span>
-            <span className="split-amount">{money(key === 'plotlineFees' && split.current[key] > 0 ? -split.current[key] : split.current[key])}</span>
-          </li>
-        ))}
-      </ul>
-      {fee.isSuccess && (
-        <p className="small muted">
-          Plotline fees are Plotline's booking fee: {money(fee.data)} per confirmed online booking, paid by the player on
-          top of the court price. Walk-ins carry no fee.
-        </p>
+      {chart ? (
+        <div className="revenue-layout">
+          <div className="revenue-main stack">
+            {receipt}
+            <DailyChart earnings={earnings} previousRange={previousRange} axisEnd={axisEnd} money={money} timeZone={timeZone} />
+            {breakdown}
+          </div>
+          <div className="revenue-side">
+            <section>
+              <h3>Average per day</h3>
+              <p className="big-number">{money(averagePerDay(collected.total, days))}</p>
+              <p className="small muted">Collected over {days === rangeDays({ from: range.from, to: axisEnd }) ? `the period's ${days} days` : `the ${days} days so far`}.</p>
+            </section>
+            {comingUpFigure}
+            {rebookedFigure}
+          </div>
+        </div>
+      ) : (
+        <>
+          {receipt}
+          <div className="earnings-figures">
+            {comingUpFigure}
+            {rebookedFigure}
+          </div>
+          {breakdown}
+        </>
       )}
+
+      <BookedHours earnings={earnings} range={range} chart={chart} money={money} timeZone={timeZone} />
     </>
   )
 }
 
 /**
- * Booked hours (T11.5, the user's "split bars"): a row per court, grouped by sport, then all courts. Each row has a bar
- * of its bookable hours split into booked, open play and free, and the same numbers as text, so nothing relies on
- * the bar or its colors.
+ * T42.6 (F7): the period as one receipt, Collected − Refunded − Plotline fees = Your earnings. `split.total_revenue` is
+ * the period's collected payments (migration 20261120080043), so Your earnings = owner_earnings − refunded adds up.
  */
-function HoursTable({ earnings }: { earnings: Earnings }) {
-  const titleId = useId()
-  const total: HourTotals = earnings.courts.reduce(
-    (t, c) => ({
-      openHours: t.openHours + c.openHours, blackoutHours: t.blackoutHours + c.blackoutHours,
-      soldHours: t.soldHours + c.soldHours, openPlayHours: t.openPlayHours + c.openPlayHours,
-    }),
-    { openHours: 0, blackoutHours: 0, soldHours: 0, openPlayHours: 0 },
-  )
-  if (earnings.courts.length === 0) return <p className="muted">No active courts.</p>
-  const several = earnings.sports.length > 1
-
+function Receipt({ earnings, fee, money }: { earnings: Earnings; fee: number | null; money: (n: number) => string }) {
+  const { collected, refunded, split } = earnings
+  const negative = (n: number) => money(n > 0 ? -n : n)
   return (
-    <section className="hours" aria-labelledby={titleId}>
-      <h3 id={titleId}>Booked hours</h3>
-      <ul className="hours-legend" aria-hidden="true">
-        <li><i className="key-booked" />Booked</li>
-        <li><i className="key-open-play" />Open play</li>
-        <li><i className="key-free" />Free</li>
-      </ul>
-      {earnings.sports.map((s) => {
-        const label = SPORT_LABELS[s.sport] ?? s.sport
-        return (
-          <div key={s.sport} className="hours-group">
-            <div className="hours-head">
-              <h4>{label}</h4>
-              {several && <span className="hours-figures">{figures(s)}</span>}
-            </div>
-            <ul className="booked-list" aria-label={`${label} courts`}>
-              {earnings.courts.filter((c) => c.sport === s.sport).map((c) => (
-                <li key={c.courtId} className="booked-row">
-                  <span className="hours-name">{c.name}</span>
-                  <HoursBar hours={c} />
-                  <span className="hours-figures">{figures(c)}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )
-      })}
-      <p className="booked-row hours-total">
-        <span className="hours-name">All courts</span>
-        <HoursBar hours={total} />
-        <span className="hours-figures">{figures(total)}</span>
-      </p>
-      <p className="muted small">
-        Each bar is a court's open hours, minus closures. Occupancy is the booked share of those hours. Open play is shown apart and isn't counted as booked. Only courts open for booking now are counted.
-      </p>
-    </section>
+    <ul className="list receipt" aria-label="Earnings receipt">
+      <li className="list-row receipt-collected">
+        <span>Collected</span>
+        <span className="split-amount">{money(collected.total)}</span>
+      </li>
+      <li className="list-row split-fees">
+        <span><span className="split-sign" aria-hidden="true">− </span>Refunded</span>
+        <span className="split-amount">{negative(refunded.total)}</span>
+      </li>
+      <li className="list-row split-fees toggletip-host">
+        <span>
+          <span className="split-sign" aria-hidden="true">− </span>Plotline fees
+          <Toggletip label="About Plotline fees">
+            {fee !== null ? (
+              <>Plotline fees are Plotline's booking fee: {money(fee)} per confirmed online booking, paid by the player
+                on top of the court price. Walk-ins carry no fee.</>
+            ) : (
+              // Until the current fee loads (or if it can't), the note says what the fee is without the amount.
+              <>Plotline fees are Plotline's booking fee on each confirmed online booking, which the player pays on top of
+                the court price. Walk-ins carry no fee.</>
+            )}
+          </Toggletip>
+        </span>
+        <span className="split-amount">{negative(split.current.plotlineFees)}</span>
+      </li>
+      <li className="list-row split-total">
+        <span><span className="split-sign" aria-hidden="true">= </span>Your earnings</span>
+        <span className="split-amount">{money(yourEarnings(split.current, refunded.total))}</span>
+      </li>
+    </ul>
   )
 }
 
-/** "52 h booked · 62% · 8 h open play". */
-function figures(h: HourTotals) {
-  return `${formatHours(h.soldHours)} booked · ${formatShare(occupancy(h))} · ${formatHours(h.openPlayHours)} open play`
+/** The period's bounds as instants: venue midnight of `from` to venue midnight after `to` (as the CSV export reads). */
+function rangeBounds(range: DateRange, timeZone: string) {
+  return {
+    startIso: zonedLocalToISO(`${range.from}T00:00`, timeZone),
+    endIso: zonedLocalToISO(`${addDays(range.to, 1)}T00:00`, timeZone),
+  }
 }
 
-function HoursBar({ hours }: { hours: HourTotals }) {
-  const bar = hourBar(hours)
-  const pct = (share: number) => `${Math.round(share * 1000) / 10}%`
+type BookedHoursProps = { earnings: Earnings; range: DateRange; chart: boolean; money: (n: number) => string; timeZone: string }
+
+/**
+ * T40.6: booked hours by day and time (periods over one day) and courts ranked (every period), from the light read of
+ * the period's bookings; the heatmap's open hours come from the weekly hours. Each loads and fails on its own.
+ */
+function BookedHours({ earnings, range, chart, money, timeZone }: BookedHoursProps) {
+  const { startIso, endIso } = rangeBounds(range, timeZone)
+  const bookings = useBookingsInRange(startIso, endIso)
+  const schedule = useSchedule()
+  const courtIds = earnings.courts.map((c) => c.courtId)
+
+  const pending = (q: { isPending: boolean; isError: boolean; error: unknown; refetch: () => unknown }) =>
+    q.isPending ? <PageLoader /> : q.isError ? <ErrorMessage error={q.error} onRetry={() => q.refetch()} /> : null
+
   return (
-    <span className="hours-bar" role="img"
-      aria-label={bar ? `Out of ${formatHours(bar.bookable)} open` : 'No open hours'}>
-      {bar && <span className="hours-booked" style={{ width: pct(bar.booked) }} />}
-      {bar && <span className="hours-open-play" style={{ width: pct(bar.openPlay) }} />}
-    </span>
+    <>
+      {chart && (pending(bookings) ?? pending(schedule) ?? (bookings.data && schedule.data && (
+        <BookedHoursHeatmap
+          booked={bookedHourBuckets(bookings.data.filter((b) => courtIds.includes(b.court_id)), timeZone)}
+          open={openHourCells(schedule.data, courtIds, range)}
+          unsold={unsoldHours(earnings.courts)} />
+      )))}
+      {pending(bookings) ?? (bookings.data && <CourtsRanked courts={rankCourts(earnings.courts, bookings.data)} money={money} />)}
+    </>
   )
 }
 
-/** One labelled bar per day, so the chart reads without colour and the text is its own alternative. */
-function DailyChart({ earnings, money, timeZone }: { earnings: Earnings; money: (n: number) => string; timeZone: string }) {
-  const shares = barShares(earnings.daily.map((d) => d.collected))
+/**
+ * T40.5: collected per day against the period before (a second get_earnings call for `previousRange`: the same days
+ * of the period before, T42.6, or get_earnings' own previous range). While that loads, or if it fails, the chart and table show this period alone. The table in
+ * the "Show as table" disclosure is the chart's text alternative.
+ */
+type DailyChartProps = { earnings: Earnings; previousRange: DateRange; axisEnd: string; money: (n: number) => string; timeZone: string }
+
+function DailyChart({ earnings, previousRange, axisEnd, money, timeZone }: DailyChartProps) {
+  // The comparison range's query is shared with EarningsSection's (the same key), so this is not a second request.
+  const before = useEarnings(previousRange.from, previousRange.to, !!previousRange.from)
+  const points = revenueChartPoints(earnings.daily, before.isSuccess ? before.data.daily : undefined, axisEnd)
+  const days = points.filter((p) => !p.toCome)
+  const hasPrevious = days.some((p) => p.previousCollected !== null)
   return (
-    <section>
+    <section className="stack">
       <h3>Collected per day</h3>
-      {earnings.daily.every((d) => d.collected === 0) && <p className="muted small">No payments in this period yet.</p>}
-      <ul className="bar-chart" aria-label="Collected per day">
-        {earnings.daily.map((d, i) => (
-          <li key={d.date}>
-            <span className="bar-label">{formatDateLabel(d.date, timeZone)}</span>
-            <span className="bar-track" aria-hidden="true"><span className="bar" style={{ width: `${shares[i] * 100}%` }} /></span>
-            <span className="bar-value">{money(d.collected)} <span className="muted">· {formatHours(d.soldHours)}</span></span>
-          </li>
-        ))}
-      </ul>
+      <RevenueChart points={points} money={money} timeZone={timeZone} />
+      <details className="chart-table">
+        <summary>Show as table</summary>
+        <div className="table-scroll" tabIndex={0} role="region" aria-label="Collected per day table">
+          <table className="data-table" aria-label="Collected per day">
+            <thead>
+              <tr>
+                <th scope="col">Day</th>
+                <th scope="col">Collected</th>
+                {hasPrevious && <th scope="col">Previous period</th>}
+                <th scope="col">Booked hours</th>
+              </tr>
+            </thead>
+            <tbody>
+              {days.map((p) => (
+                <tr key={p.date}>
+                  <td>{formatDateLabel(p.date, timeZone)}</td>
+                  <td>{money(p.collected)}</td>
+                  {hasPrevious && <td>{p.previousCollected === null ? '—' : money(p.previousCollected)}</td>}
+                  <td>{formatHours(p.soldHours)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
     </section>
   )
 }
@@ -294,8 +384,7 @@ function DailyChart({ earnings, money, timeZone }: { earnings: Earnings; money: 
 function CsvExport({ range, timeZone, currency }: { range: DateRange; timeZone: string; currency: string }) {
   const [includeContact, setIncludeContact] = useState(false)
   const exportRows = useExportRows()
-  const startIso = zonedLocalToISO(`${range.from}T00:00`, timeZone)
-  const endIso = zonedLocalToISO(`${addDays(range.to, 1)}T00:00`, timeZone)
+  const { startIso, endIso } = rangeBounds(range, timeZone)
   const busy = exportRows.isPending ? exportRows.variables?.kind : null
 
   function run(kind: 'bookings' | 'payments') {

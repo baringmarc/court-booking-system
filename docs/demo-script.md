@@ -37,7 +37,7 @@ A walkthrough of Claudex Courts, about 4 to 5 minutes. Record it at 1080p, with 
 ## 5. Running the venue (2:20 to 3:15), desktop
 
 **On screen:**
-- The dashboard: today's courts with full names (a booking is one block over its hours), the proofs to review, and the earnings. Switch between Today, This week and This month, point at Total revenue, Your earnings and Plotline fees, the collected total per method, the change from the period before, the occupancy table and the daily bars, then use "Export bookings (CSV)" and "Export payments (CSV)".
+- The dashboard's Today tab: Needs attention (the proofs to review), Courts now, and Today's courts as a timeline (a booking is one block over its hours). Then the Insights tab: switch between Today, This week, This month and Last month, point at the receipt (Collected, Refunded, Plotline fees, Your earnings), the collected-per-day chart against the period before, the collected total per method, the booked-hours heatmap and Courts ranked, then use "Export bookings (CSV)" and "Export payments (CSV)".
 - Leave the tab in the background while a guest books: the title shows the new-booking count. (Walk-ins are off unless Plotline turns them on for the venue in the console, so skip them.)
 - Open play: create a session, and show the error when it overlaps a booking.
 - Schedule: set a day that closes at 2 AM, and point out "closes next day".
@@ -67,7 +67,7 @@ A separate, silent, captioned recording of about 70 seconds for the admin tour o
 
 | # | On screen | Caption |
 | --- | --- | --- |
-| 1 | The Dashboard: Proofs to review, Today's bookings, Next booking; a scroll down to today's earnings and back | Your day at a glance: today’s bookings, payments to check and who is next. |
+| 1 | The Dashboard: Needs attention, Courts now and Today's courts (Today at a glance, with Payments received today, Bookings today and Occupancy today, is last on the page); a scroll down and back | Your day at a glance: today’s bookings, payments to check and who is next. |
 | 2 | Bookings: search a reference, the booking opens with its GCash receipt, "Approve and confirm", the confirmation message | A player sent a payment proof. Open it, check the receipt and confirm the booking. |
 | 3 | Tomorrow's bookings: open a confirmed one, Reschedule, Tomorrow, another court, 4 PM, the reason "Rain: the court is wet", "Move booking" | Rain or repairs? Move a booking to another court or time, and tell the player why. |
 | 4 | Schedule: Sunday closes at 11 PM instead of 10 PM, "Review & save", "Save changes" | Change your opening hours whenever you need to. Your booking page updates right away. |

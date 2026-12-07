@@ -3,6 +3,7 @@
 import { expect, test } from '@playwright/test'
 import { guardLeaks } from './support/leaks.ts'
 import { createPlatformAdmin, createVenue, deleteVenue, emailText, serviceClient } from './support/helpers.ts'
+import { E2E_PORT } from './support/ports.ts'
 
 // Locally the function redirects to the first PUBLIC_SITE_URL (no PUBLIC_ROOT_DOMAIN); on the hosted project it is the
 // venue's own subdomain. Point the link at the venue host, keeping its real token.
@@ -49,7 +50,7 @@ test('a platform admin re-sends the invite and the owner signs in with the new l
     await service.from('venue_members').insert({ venue_id: venue.id, user_id: invited.data.user.id, role: 'owner' }).throwOnError()
 
     const admin = await createPlatformAdmin()
-    await page.goto(`http://app.localhost:5179/venues?q=${venue.slug}&open=${venue.id}`)
+    await page.goto(`http://app.localhost:${E2E_PORT}/venues?q=${venue.slug}&open=${venue.id}`)
     await page.getByLabel('Email').fill(admin.email)
     await page.getByLabel('Password').fill(admin.password)
     await page.getByRole('button', { name: 'Sign in' }).click()

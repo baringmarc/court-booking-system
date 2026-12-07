@@ -30,6 +30,9 @@
   --btn-text: var(--brown);
   --danger: #a3361f;
   --danger-contrast: #ffffff;
+  /* T40.8: change lines, the same in every venue theme (5.4:1 or better on each light theme's surface). */
+  --trend-up: #1f6f3a;
+  --trend-down: #a3361f;
   --highlight: var(--terracotta);
   --pending-bg: #f6e4dd;
   /* Card and section heading bands (T11.4): sage by default, rose where the player has something to do. */
@@ -100,6 +103,8 @@
     --btn-hover: #c9d4bc;
     --danger: #f2b4a3;
     --danger-contrast: var(--brown);
+    --trend-up: #8fd6a3; /* 6.5:1 or better on each dark surface, themes included (T40.8) */
+    --trend-down: #f2b4a3;
     --highlight: var(--rose);
     --pending-bg: rgba(232, 196, 184, 0.2);
     --open-play: var(--rose);
@@ -362,7 +367,7 @@ a.list-row:hover { background: var(--accent-soft); }
 .setup-done { color: var(--muted); }
 .setup-done .setup-icon { border-color: transparent; background: var(--accent-soft); color: var(--text); }
 
-/* Revenue split (T17.34): total − fees = earnings, with the sum carried by the signs, a divider and weight. */
+/* The earnings receipt (T17.34, T42.6): collected − refunded − fees = earnings, with the sum carried by the signs, a divider and weight. */
 .split-fees, .split-fees .split-amount { color: var(--muted); }
 .list > li.split-total { border-top: 2px solid var(--border-strong); background: var(--accent-soft); font-weight: 700; font-size: 1.125rem; padding-inline: 12px; border-radius: 0 0 var(--radius) var(--radius); }
 .split-total .small { font-weight: 400; }
@@ -496,7 +501,7 @@ button.day:focus-visible, .slot:focus-visible { outline: 2px solid var(--accent)
 /* A merged block (T10.5): the button fills every row and court it spans. A cell height lets 100% resolve. */
 .slot-grid td.slot-span { height: 1px; }
 /* Rows keep a free slot's height even when a merged block is the only cell in them. */
-.slot-grid:not(.day-grid) tbody th { height: 44px; }
+.slot-grid tbody th { height: 44px; }
 .slot-span .slot { height: 100%; }
 .slot-range { display: block; font-size: 0.75rem; font-weight: 400; }
 .slot {
@@ -516,16 +521,123 @@ button.day:focus-visible, .slot:focus-visible { outline: 2px solid var(--accent)
 .slot.slot-free:hover { border-color: var(--accent); background: var(--accent-soft); }
 .slot-selected, .slot-selected:hover { background: var(--btn); border-color: var(--accent); color: var(--btn-text); }
 .slot-booked { background: var(--slot-booked-bg); border-color: transparent; color: var(--text); }
-/* Admin day view (T9.8): the slot grid's layout with full names and references. */
-.table-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.day-grid td { padding: 6px 8px; min-width: 96px; vertical-align: top; font-size: 0.8rem; border-radius: 6px; }
-.day-booked { background: var(--slot-booked-bg); }
-/* The accent green on the booked grey is 4.39:1 (T9.8, below AA for small text): links there use the text colour,
-   still underlined. */
-.day-booked a { color: var(--text); }
-.day-name { display: block; font-weight: 700; overflow-wrap: anywhere; }
-.day-blackout { background: repeating-linear-gradient(135deg, transparent 0 5px, var(--slot-closed-stripe) 5px 9px); }
-.day-past, .day-none { color: var(--muted); text-align: center; }
+.table-scroll:focus-visible, .timeline-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Admin Today's courts timeline (T40.2): courts across, hours down, blocks placed by time, a now line. Each state
+   differs in more than colour: every block names its state in words, and closures are hatched. */
+.timeline-scroll {
+  --tl-head: 32px; --tl-hour: 56px; /* --tl-hour is TIMELINE_HOUR_PX in dashboard.ts */
+  overflow-x: auto;
+  /* T42.3: an edge fade where courts overflow sideways (scroll shadows: the covers move with the content). */
+  background:
+    linear-gradient(to right, var(--surface) 30%, transparent) left / 24px 100% no-repeat local,
+    linear-gradient(to left, var(--surface) 30%, transparent) right / 24px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgb(0 0 0 / 0.14), transparent) left / 12px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgb(0 0 0 / 0.14), transparent) right / 12px 100% no-repeat scroll;
+}
+/* T42.3: about 5 hours in a fixed-height box, scrolled to the hours around now; the court names stay on top. */
+.timeline-scroll.timeline-windowed { overflow-y: auto; max-height: calc(var(--tl-head) + 5 * var(--tl-hour) + 2.25rem); }
+.timeline {
+  position: relative; display: grid; gap: 0 6px;
+  /* T42.3: full width, columns down to about 96px so 8 courts fit at 1280px. */
+  grid-template-columns: 76px repeat(var(--tl-courts), minmax(96px, 1fr));
+}
+.tl-head { height: var(--tl-head); font-weight: 700; font-size: 0.85rem; display: flex; align-items: center; }
+.timeline-windowed .tl-head { position: sticky; top: 0; z-index: 4; background: var(--surface); }
+.tl-controls { display: flex; flex-wrap: wrap; gap: 6px; }
+.tl-earlier { margin: 0; font-size: 0.85rem; }
+.tl-body { position: relative; height: calc(var(--tl-hours) * var(--tl-hour)); }
+.tl-col .tl-body { background: repeating-linear-gradient(to bottom, var(--border) 0 1px, transparent 1px var(--tl-hour)); border-radius: 6px; }
+.tl-hour { position: absolute; right: 6px; transform: translateY(-1px); font-size: 0.75rem; line-height: 1.2; color: var(--muted); text-align: right; white-space: nowrap; }
+/* T40.8: the closing time hangs just under the last row's bottom line. The room for it is on the scroll box, not the
+   timeline, whose height places the now line. */
+.timeline-scroll { padding-bottom: 2.25rem; } /* two lines: "12 AM" over "(next day)" */
+.tl-block {
+  position: absolute; left: 0; right: 0; overflow: hidden; padding: 4px 8px; border-radius: 6px;
+  border: 1px solid var(--border); border-left-width: 4px; background: var(--surface); color: var(--text);
+  font-size: 0.78rem; line-height: 1.3; display: flex; flex-direction: column; gap: 1px;
+}
+.tl-block a { color: var(--text); font-weight: 600; }
+/* T40.4b: a booking block is the link to its booking. An outline marks hover and focus, so no tint stacks on the
+   block's own fill (that would cut its text contrast). */
+a.tl-block { text-decoration: none; cursor: pointer; }
+a.tl-block:hover { box-shadow: inset 0 0 0 2px var(--accent); }
+a.tl-block:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; z-index: 3; }
+.tl-name { font-weight: 700; overflow-wrap: anywhere; }
+.tl-state { font-weight: 600; }
+.tl-range, .tl-extras { color: var(--muted); }
+.tl-paid { background: var(--accent-soft); border-left-color: var(--accent); }
+.tl-waiting { background: var(--pending-bg); border-left-color: var(--border-strong); border-left-style: dashed; }
+.tl-proof { background: var(--pending-bg); border-left-color: var(--accent); }
+.tl-open-play { background: var(--slot-open-bg); border-left-color: var(--open-play); }
+.tl-closed { background: repeating-linear-gradient(135deg, var(--surface) 0 5px, var(--slot-closed-stripe) 5px 9px); border-left-color: var(--slot-closed-stripe); }
+/* Ended blocks fade by losing their fill, not their text contrast. */
+.tl-block.tl-ended { background: var(--surface); border-color: var(--border); border-left-color: var(--border-strong); }
+.tl-block.tl-ended.tl-closed { background: repeating-linear-gradient(135deg, var(--surface) 0 5px, var(--slot-closed-stripe) 5px 9px); }
+.tl-now {
+  position: absolute; left: 70px; right: 0; z-index: 2; height: 0; border-top: 2px solid var(--danger);
+  top: calc(var(--tl-head) + (100% - var(--tl-head)) * var(--tl-now)); pointer-events: none;
+}
+.tl-now span {
+  position: absolute; left: -70px; top: -10px; width: 64px; text-align: right; font-size: 0.72rem; font-weight: 700;
+  background: var(--surface); color: var(--text);
+}
+.tl-switcher { display: none; flex-wrap: wrap; gap: 6px; }
+.tl-switcher [aria-pressed='true'] { background: var(--btn); color: var(--btn-text); border-color: var(--btn); }
+/* Phone: one court at a time, picked in the switcher; no sideways page scroll. */
+@media (max-width: 640px) {
+  .tl-switcher { display: flex; }
+  .timeline { grid-template-columns: 76px minmax(0, 1fr); }
+  .tl-col[data-selected='false'] { display: none; }
+}
+/* T40.3: live court cards above the timeline (a row that scrolls sideways with snap points on a phone) and Needs
+   attention beside the timeline on a laptop, above it on a phone. Each state is named in words on its badge. */
+.court-cards-summary { margin: 0; font-weight: 600; }
+/* T42.2: Courts now. The cards wrap into a grid (every busy court shows at 1280px) and the courts free all day are
+   one line of chips. In use is the strong fill: the accent on the card surface, the pair already used for accent
+   text on cards, so it holds 4.5:1 in every theme and mode; Free is the quiet outline. No coloured left border. */
+.courts-now-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; min-width: 0; }
+.courts-now-title h2 { margin: 0; }
+.court-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 10px; }
+.court-cards:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.court-card { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); min-width: 0; }
+.court-card p { margin: 0; }
+.court-card-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 4px 8px; }
+/* A long court name wraps beside the badge, which keeps its size on one line; on a card too narrow for both (phones),
+   the badge moves under the name instead of squeezing it. */
+.court-card-head h3 { flex: 1 1 9rem; margin: 0; font-size: 0.95rem; line-height: 1.35; min-width: 0; overflow-wrap: break-word; }
+.court-card-head .court-badge { flex-shrink: 0; white-space: nowrap; }
+.court-card-body { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.court-card-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-weight: 700; overflow-wrap: anywhere; }
+.court-badge-in_use { background: var(--accent); color: var(--surface); }
+.badge.badge-paid { background: var(--accent-soft); color: var(--accent); }
+.court-badge-open_play { background: var(--slot-open-bg); color: var(--text); }
+.badge.badge-unpaid { background: var(--pending-bg); color: var(--text); }
+.court-badge-free { background: var(--surface); color: var(--text); box-shadow: inset 0 0 0 1px var(--border-strong); }
+.court-card-progress { height: 6px; border-radius: 999px; background: var(--border); overflow: hidden; }
+.court-card-progress span { display: block; height: 100%; background: var(--accent); }
+.court-card-next { border-top: 1px solid var(--border); padding-top: 6px; }
+.courts-free-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; }
+.court-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.court-chip { padding: 2px 10px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--border-strong); background: var(--surface); font-size: 0.85rem; font-weight: 600; }
+/* T42.1: Needs attention is Today's first card, full width; its heading band turns rose while anything is due,
+   and with nothing due it is a single "All clear" line. T44.2 (F2): an h2 at the other cards' title size. */
+.needs-attention h2 { display: flex; align-items: center; gap: 8px; }
+.admin .card.needs-attention-due > h2:first-child { background: var(--tint-rose); }
+.needs-attention-due .attention-count { background: var(--surface); box-shadow: inset 0 0 0 1px currentColor; }
+.admin .card.needs-attention-clear { padding-block: 12px; }
+.attention-clear { margin: 0; display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.attention-clear svg { flex-shrink: 0; color: var(--accent); }
+/* T40.4b (design 3A): a count badge by the heading and each item a small card: title, action, detail. */
+.attention-count { display: inline-flex; align-items: center; justify-content: center; min-width: 1.6em; padding: 1px 8px; border-radius: 999px; background: var(--pending-bg); color: var(--text); font-size: 0.8rem; font-weight: 700; }
+.attention-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.attention-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.attention-title { font-weight: 700; font-size: 0.9rem; overflow-wrap: anywhere; }
+.attention-go { grid-row: span 2; align-self: center; font-weight: 700; font-size: 0.9rem; white-space: nowrap; }
+/* T44.3 (F4): the action is a small outline button (`btn btn-outline btn-small`), 44px tall on a phone. */
+@media (max-width: 640px) { .attention-go { min-height: 44px; padding-inline: 16px; } }
+.attention-detail, .attention-sent { color: var(--muted); font-size: 0.82rem; overflow-wrap: anywhere; }
+.attention-sent { grid-column: 1; }
+@media (min-width: 720px) { .attention-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); } }
 /* The booker's first name under "Booked" (T9.8), cut with an ellipsis in narrow cells. A fixed max width so a
    long name can't widen the grid's columns (table cells size to their content). */
 .slot-promo { display: block; max-width: 8em; margin: 0 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.7rem; font-weight: 700; }
@@ -543,7 +655,6 @@ button.day:focus-visible, .slot:focus-visible { outline: 2px solid var(--accent)
 /* Open play: tinted with a thick left bar, and pressable (it opens the session's details). */
 .slot-open_play { background: var(--slot-open-bg); border-color: var(--open-play); border-left-width: 4px; color: var(--text); }
 .slot.slot-open_play:hover { background: color-mix(in srgb, var(--open-play) 32%, var(--surface)); }
-.day-open_play { background: var(--slot-open-bg); box-shadow: inset 4px 0 0 var(--open-play); }
 .selection-bar {
   position: sticky; bottom: 12px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
   background: var(--surface); border: 1px solid var(--accent); border-radius: var(--radius); padding: 12px 14px; box-shadow: var(--shadow);
@@ -613,10 +724,10 @@ button.day:focus-visible, .slot:focus-visible { outline: 2px solid var(--accent)
 .row-button:hover { background: var(--accent-soft); }
 .row-button.selected { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
 /* On a selected row a tinted badge stacks its tint on the row's, which drops its text under 4.5:1 (found in T10.10).
-   The plain surface keeps the contrast; the outline keeps the badge shape. */
-.row-button.selected .badge.status-confirmed, .row-button.selected .badge.status-completed,
-.row-button.selected .badge.status-expired, .row-button.selected .badge.status-rejected,
-.row-button.selected .badge.status-cancelled { background: var(--surface); box-shadow: inset 0 0 0 1px currentColor; }
+   The plain surface keeps the contrast; the outline keeps the badge shape. A hovered row has the same tint (T40.4: a
+   phone tap leaves the hover where it landed, 4.45:1 on the bookings list). */
+.row-button:is(.selected, :hover) :is(.badge.status-confirmed, .badge.status-completed, .badge.status-expired,
+  .badge.status-rejected, .badge.status-cancelled) { background: var(--surface); box-shadow: inset 0 0 0 1px currentColor; }
 .row-button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .admin-split { display: grid; gap: 16px; align-items: start; }
 @media (min-width: 900px) { .admin-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
@@ -626,6 +737,37 @@ button.day:focus-visible, .slot:focus-visible { outline: 2px solid var(--accent)
 .dash-cards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 .dash-cards .card { margin-bottom: 0; }
 .big-number { font-size: 2rem; font-weight: 700; margin: 0 0 4px; }
+/* T42.4: Today at a glance: three figures side by side on a laptop, stacked on a phone, each with its change line. */
+.glance-figures { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.glance-figure { gap: 4px; }
+.glance-figure h3 { margin: 0; font-size: 0.9375rem; font-weight: 600; color: var(--muted); }
+.glance-figure .big-number { margin: 0; }
+.glance-figure .big-number a { color: inherit; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+/* The accent link fails 4.5:1 on the dark heading band; the text colour, underlined, passes in both schemes. */
+.glance-card > .page-head a { color: var(--text); font-weight: 600; text-underline-offset: 3px; }
+/* T42.5: on a phone each figure is a row: label, change and detail on the left, the figure on the right. */
+@media (max-width: 640px) {
+  .glance-figures { grid-template-columns: 1fr; gap: 0; }
+  .glance-figure { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--border); }
+  .glance-figure:first-child { border-top: 0; padding-top: 0; }
+  .glance-figure > * { grid-column: 1; }
+  .glance-figure > .big-number { grid-column: 2; grid-row: 1 / span 3; font-size: 1.75rem; }
+}
+/* T42.5: Now & next, the phone's Today list. Each row names court, who, hours and the payment state in words. */
+.now-next h3 { margin: 0; font-size: 0.9375rem; font-weight: 600; color: var(--muted); }
+.now-next-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.now-next-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 10px 12px; min-height: 44px; border: 1px solid var(--border); border-radius: 8px; color: var(--text); text-decoration: none; }
+a.now-next-row:hover { border-color: var(--text); }
+.now-next-row .nn-court { font-weight: 700; }
+.now-next-row .nn-name { flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; }
+.now-next-row .nn-range, .now-next-row .nn-state, .now-next-row .nn-left { font-size: 0.875rem; color: var(--muted); }
+.now-next-row .nn-left { font-weight: 600; color: var(--text); }
+/* T40.8: change lines, green for good news and red for bad (fixed tokens, not the venue theme's accent, each 4.5:1
+   or better on the card surface), muted when neutral. The arrow icon and the words carry the direction too. */
+.change-line { margin: 0; font-weight: 600; color: var(--muted); }
+.change-line[data-tone='good'] { color: var(--trend-up); }
+.change-line[data-tone='bad'] { color: var(--trend-down); }
+.change-icon { display: inline-block; vertical-align: -0.125em; margin-right: 2px; }
 
 /* Modal dialogs (T9.11d): the native <dialog>, sized for a phone first. */
 .dialog {
@@ -727,17 +869,81 @@ a.venue-address:focus-visible { outline: 2px solid var(--accent); outline-offset
 .info-panel .info-body { padding-top: 10px; }
 .info-panel .info-body p:last-child { margin-bottom: 0; }
 
-/* Earnings (T10.7): a plain data table, and a bar per day with its label and amount as text. */
+/* Earnings (T10.7): a plain data table. */
 .data-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
 .data-table th, .data-table td { padding: 6px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
 .data-table th[scope='row'], .data-table thead th:first-child { text-align: left; white-space: normal; }
 .data-table thead th { font-weight: 700; color: var(--muted); white-space: normal; vertical-align: bottom; }
 .data-table .subtotal th, .data-table .subtotal td, .data-table tfoot th, .data-table tfoot td { font-weight: 700; }
-.bar-chart { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
-.bar-chart li { display: grid; grid-template-columns: 7.5em 1fr auto; align-items: center; gap: 8px; font-size: 0.8rem; }
-.bar-track { height: 12px; border-radius: 6px; background: var(--accent-soft); overflow: hidden; }
 .bar { display: block; height: 100%; background: var(--accent); }
-.bar-value { white-space: nowrap; text-align: right; }
+/* T40.5: payment methods as horizontal bars under their text (decorative; the text carries the figures). */
+.method-row { flex-wrap: wrap; row-gap: 4px; }
+.method-bar { flex-basis: 100%; height: 6px; border-radius: 3px; background: var(--accent-soft); overflow: hidden; }
+/* T40.5: the revenue chart beside its figures (side by side from 960px), the period before dashed. */
+.revenue-layout { display: grid; gap: 16px; }
+.revenue-main, .revenue-side { min-width: 0; }
+.revenue-side { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); align-content: start; }
+/* T40.9 (4A): compact figures beside the chart and in Today's row (smaller than the Collected total), divided by
+   rules, and the breakdown (Paid with, Refunded by method) side by side where it fits. */
+.revenue-side .big-number, .earnings-figures .big-number { font-size: 1.375rem; }
+.revenue-side > section, .earnings-figures > section { padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.revenue-side > section:last-child { border-bottom: 0; padding-bottom: 0; }
+.revenue-side h3, .earnings-figures h3 { margin: 0 0 2px; font-size: 0.875rem; font-weight: 600; color: var(--muted); }
+.earnings-figures { display: grid; gap: 12px 16px; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); } /* 2 × 2 at 360px */
+.earnings-breakdown { display: grid; gap: 16px 24px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); align-items: start; }
+.earnings-breakdown h3 { margin-top: 0; }
+@media (min-width: 960px) {
+  .revenue-layout { grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr); }
+  .revenue-side { grid-template-columns: 1fr; }
+}
+.revenue-chart { display: grid; gap: 6px; }
+.revenue-chart > p { margin: 0; }
+.chart-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.8rem; color: var(--muted); }
+.chart-legend li { display: flex; align-items: center; gap: 6px; }
+.chart-legend i { display: inline-block; width: 18px; border-top: 2px solid var(--accent); }
+.chart-legend .key-previous { border-top: 2px dashed var(--muted); }
+.chart-plot { position: relative; height: 180px; padding-top: 18px; }
+.chart-scale { position: absolute; top: 0; left: 0; font-size: 0.75rem; color: var(--muted); }
+.chart-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.chart-axis { stroke: var(--border-strong); stroke-width: 1; }
+.chart-current { stroke: var(--accent); stroke-width: 2.5; }
+.chart-previous { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.chart-guide { stroke: var(--muted); stroke-width: 1; opacity: 0.5; }
+.chart-days { position: absolute; inset: 18px 0 0; display: flex; }
+.chart-day { flex: 1; min-width: 0; border-radius: 4px; }
+.chart-day:hover { background: var(--accent-soft); }
+.chart-day:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--accent-soft); }
+.chart-tip {
+  position: absolute; top: 0; transform: translate(-50%, -100%); z-index: 2; width: max-content; max-width: min(260px, 80vw);
+  padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text);
+  box-shadow: var(--shadow); font-size: 0.8rem; pointer-events: none;
+}
+/* T42.6: the days after today, the line's last point and the toggletip. */
+.chart-overlay { position: absolute; inset: 18px 0 0; pointer-events: none; }
+.chart-marker { position: absolute; transform: translate(-50%, -50%); overflow: visible; }
+.chart-today-marker { fill: var(--surface); stroke: var(--accent); stroke-width: 2.5; }
+.chart-to-come {
+  position: absolute; top: 18px; right: 0; bottom: 0; pointer-events: none; border-radius: 4px;
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--border) 45%, transparent) 0 6px, transparent 6px 12px);
+  display: flex; justify-content: center; padding-top: 4px;
+}
+.chart-to-come span { background: var(--surface); padding: 0 6px; border-radius: 4px; height: fit-content; }
+/* The open text spans its host (a receipt row, a figure), so it never runs off a phone screen. */
+.toggletip { display: inline-flex; vertical-align: middle; }
+.toggletip-host { position: relative; }
+.toggletip-button {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; padding: 2px;
+  border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer;
+}
+.toggletip-button:hover, .toggletip-button[aria-expanded="true"] { color: var(--accent); }
+.toggletip-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.toggletip-text.open {
+  position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 3; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface); color: var(--text); box-shadow: var(--shadow); font-size: 0.8rem; font-weight: 400; line-height: 1.4;
+}
+.chart-dates { display: flex; justify-content: space-between; margin: 0; }
+.chart-table summary { cursor: pointer; font-weight: 600; }
+.chart-table[open] summary { margin-bottom: 8px; }
 
 /* Brand shapes beside the home hero (T11.4): flat circles in the palette, decorative, wide screens only, kept to
    the right of the text (never behind it). */
@@ -831,37 +1037,49 @@ details[open]::details-content { block-size: auto; }
   .date-tile.is-today::after { bottom: 4px; }
 }
 
-/* Booked hours (T11.5, split bars): a row per court with its bar (booked, open play, free) and the figures as text.
-   On a phone the bar goes under the name. */
-.hours { display: flex; flex-direction: column; gap: 6px; margin-top: 24px; }
-.hours > h3 { margin-bottom: 8px; }
-.hours-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 0; margin: 0 0 4px; font-size: 0.8rem; color: var(--muted); }
-.hours-legend li { display: inline-flex; align-items: center; gap: 6px; }
-.hours-legend i { width: 12px; height: 12px; border-radius: 3px; display: block; }
-.key-booked, .hours-booked { background: var(--accent); }
-.key-open-play, .hours-open-play { background: var(--open-play); }
-.key-free { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--border-strong); }
-.hours-head { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; padding: 10px 0 2px; }
-.hours-head h4 { margin: 0; font-family: var(--serif); font-size: 1rem; font-weight: 600; }
-.booked-list { list-style: none; margin: 0; padding: 0; }
-.booked-row {
-  display: grid; grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr) 17.5em; align-items: center; gap: 4px 14px;
-  margin: 0; padding: 8px 0; border-top: 1px solid var(--border); font-size: 0.875rem;
-}
-.hours-total { border-top: 2px solid var(--text); font-weight: 700; }
-.hours-name { min-width: 0; overflow-wrap: anywhere; }
-.hours-figures { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
-.hours-head .hours-figures { font-size: 0.875rem; }
-.hours-total .hours-figures { color: var(--text); }
-.hours-bar {
-  display: flex; height: 12px; border-radius: 999px; overflow: hidden;
-  background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--border-strong);
-}
+/* T40.6: booked hours by day and time (a table whose cells are shaded by data-level, the number always printed) and
+   courts ranked by occupancy (replaces T11.5's split bars). */
+.heatmap { border-collapse: separate; border-spacing: 2px; font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.heatmap th { font-weight: 600; color: var(--muted); white-space: nowrap; padding: 2px 4px; }
+.heatmap tbody th { text-align: left; }
+.heatmap td { min-width: 3.2em; padding: 4px; text-align: center; border-radius: 4px; white-space: nowrap; color: var(--text); position: relative; }
+/* T42.7: the cell holds an empty cell's hidden "0 h booked" (absolute), so it can't widen the page past the scroll box. */
+.heatmap td[data-level='0'] { background: transparent; color: var(--muted); }
+.heatmap td.heat-closed[data-level='0'] { background: repeating-linear-gradient(135deg, transparent 0 4px, var(--slot-closed-stripe) 4px 5px); }
+.heatmap td[data-level='1'] { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.heatmap td[data-level='2'] { background: color-mix(in srgb, var(--accent) 24%, var(--surface)); }
+.heatmap td[data-level='3'] { background: color-mix(in srgb, var(--accent) 36%, var(--surface)); }
+.heatmap td[data-level='4'] { background: var(--accent); color: var(--surface); font-weight: 700; }
+.heatmap-scroll { padding: 4px; }
+.heatmap-notes { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.rank-occupancy { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.rank-bar { display: block; width: 64px; height: 8px; border-radius: 4px; background: var(--accent-soft); overflow: hidden; }
+.rank-table tfoot th, .rank-table tfoot td { border-top: 2px solid var(--text); border-bottom: 0; }
+.rank-table th .toggletip-text.open { min-width: 14rem; text-align: left; white-space: normal; }
+.rank-head { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.rank-notes { display: none; }
+/* T42.7 (F22): on a phone each court is one stacked row (name, occupancy bar and %, booked, open play, revenue). */
 @media (max-width: 640px) {
-  /* Stacked: the name, its figures, then the bar across the full width. */
-  .booked-row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
-  .booked-row .hours-figures { text-align: left; }
-  .booked-row .hours-bar { grid-row: 3; margin-top: 4px; }
+  .rank-table, .rank-table tbody, .rank-table tfoot, .rank-table tr { display: block; width: 100%; }
+  .rank-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .rank-table tr > th, .rank-table tr > td { display: flex; justify-content: space-between; gap: 8px; padding: 0; border: 0; text-align: left; }
+  .rank-table tr > th[data-label='Court'] { grid-column: 1 / -1; font-weight: 700; }
+  .rank-table tr > td::before { content: attr(data-label); color: var(--muted); font-weight: 400; }
+  .rank-table tr > td[data-label='Occupancy'] { grid-column: 1 / -1; }
+  .rank-table tfoot tr { border-top: 2px solid var(--text); border-bottom: 0; }
+  .rank-table tfoot th, .rank-table tfoot td { border-top: 0; }
+  /* T44.1 (F1): no scroll box on a phone (the page scrolls), no header row (each cell names its column), and the two
+     notes sit beside the heading. Each court is a padded 2x2 grid under its name. */
+  .table-scroll.rank-scroll { max-height: none; overflow: visible; border: 0; border-radius: 0; }
+  .rank-table thead { display: none; }
+  .rank-table tr { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px 4px; gap: 6px 16px; }
+  .rank-table tr > td { flex-direction: column; justify-content: flex-start; gap: 2px; }
+  /* T44.4: "Court revenue by play date" is wider than half a phone row, so the cell labels wrap (cells are nowrap). */
+  .rank-table tr > td::before { white-space: normal; }
+  .rank-table tr > td[data-label='Occupancy'] { grid-column: auto; }
+  .rank-table .rank-occupancy { justify-content: flex-start; }
+  .rank-table .rank-bar { width: 48px; }
+  .rank-notes { display: inline-flex; align-items: center; gap: 2px; }
 }
 .admin-login-logo { margin-bottom: 16px; }
 
@@ -936,6 +1154,7 @@ details[open]::details-content { block-size: auto; }
   --band-text: #ebecf4; --band-muted: #c2c4d6; --band-accent: #a9b8ff; --shape-ring: #353646;
   --shape-dot: #4a3451; --shape-leaf: #323448; --open-play: #d8a5e9; --shadow: none;
   --danger: #f2b4a3; --danger-contrast: #3b2f2a; --promo: #e9c46a;
+  --trend-up: #8fd6a3; --trend-down: #f2b4a3;
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -1090,6 +1309,14 @@ details[open]::details-content { block-size: auto; }
 /* Booking-site QR code (T34.1): the end of the sidebar (above Collapse sidebar) and of the drawer, and a small dialog. */
 .booking-qr { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; text-align: center; }
 .admin-drawer .booking-qr { margin-top: 24px; }
+.admin-drawer-public { margin-top: 24px; width: 100%; justify-content: center; }
+/* T42.5: the phone top bar keeps one row (menu, venue name, bell, Account): the public site link is in the drawer. */
+@media (max-width: 640px) {
+  /* Only the venue admin's bar (the platform console shares .admin-topbar). The name gives way first, cut with an
+     ellipsis, so menu, name, bell and Account share one row; an extra control (the venue switcher) still wraps. */
+  .venue-topbar .admin-venue-name { flex: 1 1 0; min-width: 5rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+  .admin-topbar-public { display: none; }
+}
 .booking-qr img, .booking-qr-placeholder { display: block; max-width: 100%; height: auto; aspect-ratio: 1; border-radius: 4px; background: #fff; }
 .booking-qr-placeholder { background: var(--bg); }
 .booking-qr-note { margin: 0; font-weight: 700; font-size: .9rem; }
@@ -1099,6 +1326,11 @@ details[open]::details-content { block-size: auto; }
 .dialog.booking-qr-dialog { width: min(360px, calc(100vw - 32px)); }
 .booking-qr-dialog .dialog-body { display: flex; flex-direction: column; gap: 8px; }
 .booking-qr-close { align-self: flex-end; }
+/* T42.8: the sidebar and drawer card is compact (a small code beside the note, Download QR code under both), so the
+   sidebar fits 800px tall without scrolling. The dialog keeps the large stacked code. */
+.booking-qr:not(.booking-qr-large) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 10px; padding: 10px; text-align: left; }
+.booking-qr:not(.booking-qr-large) > :is(.booking-qr-link, .btn) { grid-column: 1 / -1; }
+.booking-qr:not(.booking-qr-large) > .btn { justify-content: center; }
 .settings-category-grid { display: grid; gap: 16px; margin-top: 24px; }
 .modal-backdrop { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, .5); }
 .modal-backdrop .dialog { margin: 0; max-height: calc(100vh - 32px); overflow: auto; padding: 20px; }
@@ -1219,6 +1451,25 @@ details[open]::details-content { block-size: auto; }
   border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap;
 }
 .tab:hover { color: var(--text); }
+/* T42.1: Needs attention's count on the Today tab. */
+.tab-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 1.5em; padding: 0 6px; border-radius: 999px; background: var(--tint-rose); color: var(--text); font-size: 0.78rem; font-weight: 700; line-height: 1.5; }
+/* T42.1: the dashboard's page head: the heading over the day and time, the actions (with "+ Walk-in" last) at the right. */
+.dashboard-head { align-items: flex-start; }
+.dashboard-title { display: flex; flex-direction: column; gap: 2px; }
+.dashboard-clock { margin: 0; font-size: 0.9rem; }
+.dashboard-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+/* T42.5: on a phone "+ Walk-in" sits beside the heading, so the first screen reaches Courts now (no row of buttons of its
+   own). T42.8: the owner manual moved to Account. */
+@media (max-width: 640px) {
+  .dashboard-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title walk" "clock clock"; gap: 2px 12px; align-items: center; }
+  .dashboard-title, .dashboard-head-actions { display: contents; }
+  .dashboard-title h1 { grid-area: title; }
+  .dashboard-clock { grid-area: clock; }
+  .dashboard-walk-in { grid-area: walk; }
+}
+/* The dashboard's Today/Insights tabs: room between the tab line and the panel's first cards. */
+.dashboard-tabs { margin-bottom: 16px; }
+@media (min-width: 720px) { .dashboard-tabs { margin-bottom: 24px; } }
 .tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
 .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .tab-unsaved { font-size: 0; }

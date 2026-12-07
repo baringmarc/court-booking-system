@@ -13,6 +13,7 @@ import {
   fetchAdminBookings,
   fetchAdminGroup,
   fetchBookingsForExport,
+  fetchBookingsInRange,
   fetchPaymentsForExport,
   fetchEarnings,
   fetchProofQueueCount,
@@ -73,6 +74,7 @@ import { openPlayKeys, type OpenPlayInput } from '../openPlay/api'
 import { venueKeys, type Amenity, type InfoSection, type PaymentAccount } from '../venue/api'
 import type { AmenityKey } from '../venue/amenities'
 import type { SocialPlatform } from '../venue/social'
+import { parseEarnings } from './earnings'
 import type { BookingFilters } from './bookingFilters'
 import { currentVenueId } from '../../lib/currentVenue'
 
@@ -193,9 +195,34 @@ export function useExportRows() {
   })
 }
 
-/** The earnings summary for venue dates from–to (T10.7). */
+/**
+ * T40.4: accepted payments in a range (the headline numbers' same-time cut). The end moves with the clock, so the last
+ * figures stay on screen while the next range loads.
+ */
+export function usePaymentsInRange(startIso: string, endIso: string, enabled = true) {
+  return useQuery({
+    queryKey: adminKeys.paymentsRange(startIso, endIso),
+    queryFn: () => fetchPaymentsForExport(startIso, endIso),
+    staleTime: 30_000,
+    enabled,
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** T40.4: the light bookings read in a range (the headline numbers' bookings trend). */
+export function useBookingsInRange(startIso: string, endIso: string, enabled = true) {
+  return useQuery({
+    queryKey: adminKeys.bookingsRange(startIso, endIso),
+    queryFn: () => fetchBookingsInRange(startIso, endIso),
+    staleTime: 30_000,
+    enabled,
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** The earnings summary for venue dates from–to (T10.7), parsed (T40.4: the headline numbers read several ranges). */
 export function useEarnings(from: string, to: string, enabled = true) {
-  return useQuery({ queryKey: adminKeys.earnings(from, to), queryFn: () => fetchEarnings(from, to), staleTime: 30_000, enabled })
+  return useQuery({ queryKey: adminKeys.earnings(from, to), queryFn: () => fetchEarnings(from, to), select: parseEarnings, staleTime: 30_000, enabled })
 }
 
 export function useCreateWalkIn() {

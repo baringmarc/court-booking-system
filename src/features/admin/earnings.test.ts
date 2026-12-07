@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  hourBar,
-  barShares, change, changeText, formatHours, formatShare, occupancy, parseEarnings, periodRange, previousLabel, rangeDays,
+  barShares, formatHours, formatShare, occupancy, parseEarnings, periodRange, previousLabel, rangeDays,
   rangeProblem, weekStart,
 } from './earnings'
 
@@ -13,12 +12,13 @@ describe('periods', () => {
     expect(weekStart('2027-01-01')).toBe('2026-12-28') // across a year
   })
 
-  it('covers whole periods', () => {
+  it('covers the periods to date (T42.6: the whole-week and whole-month ranges are gone)', () => {
     expect(periodRange('today', '2026-10-28')).toEqual({ from: '2026-10-28', to: '2026-10-28' })
     expect(periodRange('week', '2026-10-25')).toEqual({ from: '2026-10-19', to: '2026-10-25' })
-    expect(periodRange('month', '2026-10-25')).toEqual({ from: '2026-10-01', to: '2026-10-31' })
-    expect(periodRange('month', '2028-02-10')).toEqual({ from: '2028-02-01', to: '2028-02-29' }) // a leap year
+    expect(periodRange('month', '2026-10-25')).toEqual({ from: '2026-10-01', to: '2026-10-25' })
+    expect(periodRange('month', '2028-02-10')).toEqual({ from: '2028-02-01', to: '2028-02-10' }) // a leap year
     expect(periodRange('month', '2026-11-30')).toEqual({ from: '2026-11-01', to: '2026-11-30' })
+    expect(periodRange('last-month', '2026-11-10')).toEqual({ from: '2026-10-01', to: '2026-10-31' })
     expect(periodRange('custom', '2026-10-25', { from: '2026-09-01', to: '2026-09-15' })).toEqual({ from: '2026-09-01', to: '2026-09-15' })
   })
 
@@ -33,7 +33,9 @@ describe('periods', () => {
   it('names the previous period', () => {
     expect(previousLabel('today', 1)).toBe('yesterday')
     expect(previousLabel('week', 7)).toBe('last week')
-    expect(previousLabel('month', 31)).toBe('the previous 31 days')
+    expect(previousLabel('month', 31)).toBe('last month')
+    expect(previousLabel('last-month', 30)).toBe('the month before')
+    expect(previousLabel('custom', 31)).toBe('the previous 31 days')
   })
 })
 
@@ -110,30 +112,15 @@ describe('figures', () => {
   it('formats shares and hours', () => {
     expect(formatShare(0.426)).toBe('43%')
     expect(formatShare(null)).toBe('—')
+    // T42.7: a share above 0 that rounds to 0% reads "<1%"; exactly 0 stays "0%".
+    expect(formatShare(0.004)).toBe('<1%')
+    expect(formatShare(0.0001)).toBe('<1%')
+    expect(formatShare(0)).toBe('0%')
+    expect(formatShare(0.005)).toBe('1%')
+    expect(formatShare(0.01)).toBe('1%')
+    expect(formatShare(1)).toBe('100%')
     expect(formatHours(12)).toBe('12 h')
     expect(formatHours(1.25)).toBe('1.3 h')
-  })
-
-  it('compares with the previous period', () => {
-    expect(change(1500, 1000)).toEqual({ diff: 500, percent: 50 })
-    expect(change(800, 1000)).toEqual({ diff: -200, percent: -20 })
-    expect(change(500, 0)).toEqual({ diff: 500, percent: null })
-    expect(change(0, 0)).toEqual({ diff: 0, percent: null })
-  })
-
-  it('words the change from the previous period (T11.14 changeText)', () => {
-    const peso = (n: number) => `P${n}`
-    expect(changeText(1500, 1000, 'yesterday', peso)).toBe('P500 more than yesterday (+50%).')
-    // The amount is always positive; "less" says the direction.
-    expect(changeText(800, 1000, 'last week', peso)).toBe('P200 less than last week (-20%).')
-    expect(changeText(0, 10, 'yesterday', peso)).toBe('P10 less than yesterday (-100%).')
-    // Nothing before: no percentage.
-    expect(changeText(20, 0, 'the previous 31 days', peso)).toBe('P20 more than the previous 31 days.')
-    expect(changeText(0, 0, 'yesterday', peso)).toBe('The same as yesterday.')
-    expect(changeText(990, 990, 'last week', peso)).toBe('The same as last week.')
-    // Rounded like change(): 1480 vs 990 is +49.49…% → +49%; centavo noise is not a change.
-    expect(changeText(1480, 990, 'yesterday', peso)).toBe('P490 more than yesterday (+49%).')
-    expect(changeText(0.1 + 0.2, 0.3, 'yesterday', peso)).toBe('The same as yesterday.')
   })
 
   it('sizes bars against the best day', () => {
@@ -143,23 +130,3 @@ describe('figures', () => {
   })
 })
 
-describe('hourBar (T11.5)', () => {
-  const h = (openHours: number, blackoutHours: number, soldHours: number, openPlayHours: number) =>
-    ({ openHours, blackoutHours, soldHours, openPlayHours })
-
-  it('splits the bookable hours into booked and open play', () => {
-    expect(hourBar(h(84, 0, 52, 8))).toEqual({ booked: 52 / 84, openPlay: 8 / 84, bookable: 84 })
-  })
-
-  it('leaves out blackout hours, and caps the two shares at the whole bar', () => {
-    expect(hourBar(h(16, 4, 6, 0))).toEqual({ booked: 0.5, openPlay: 0, bookable: 12 })
-    // 3 sold of 2 bookable (a booking under a blackout): full, with no room for open play.
-    expect(hourBar(h(16, 14, 3, 1))).toEqual({ booked: 1, openPlay: 0, bookable: 2 })
-    expect(hourBar(h(10, 0, 6, 8))).toEqual({ booked: 0.6, openPlay: 0.4, bookable: 10 })
-  })
-
-  it('is null when nothing was bookable', () => {
-    expect(hourBar(h(0, 0, 0, 0))).toBeNull()
-    expect(hourBar(h(8, 8, 0, 0))).toBeNull()
-  })
-})
