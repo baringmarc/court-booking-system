@@ -20,6 +20,7 @@ Before you start, read the **Learned rules** section of CLAUDE.md: they come fro
 
 ## Parallel work (read before starting a second thing at the same time)
 
+- **Own e2e port:** two worktrees can't both use Vite's port 5179. Set `E2E_PORT` (and `E2E_SITE_PORT`) for the second one (CLAUDE.md, "Several sessions"); the shared lock still serializes the database.
 - **Another session may be active in this working tree.** `git status --short` can show files you didn't touch. They belong to that session: don't edit, stage, revert or "fix" them, and don't treat their red tests as yours. The Stop hook only runs for a session that edited code itself, but a failure it reports can still come from the other session's half-finished work: check `git status` before changing anything.
 - **Pre-drafting the next task while this one is in review** is allowed only as read-only research: facts from docs or the code, and a list of open questions. Don't write signatures or a plan that rest on this task's unfinished design. When the review passes, re-check the draft against the final code (L3: grep the names) before the plan gate. If this task's review is likely to change names or behavior the next one depends on, don't pre-draft.
 - **Never** run the test-writer and the builder at the same time, and never run two `/implement` runs on tasks in one dependency chain.

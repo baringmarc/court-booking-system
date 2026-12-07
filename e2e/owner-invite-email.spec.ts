@@ -6,6 +6,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { guardLeaks } from './support/leaks.ts'
 import { axeBothSchemes, createPlatformAdmin, createPlayer, createVenue, deleteVenue, serviceClient, uniqueEmail } from './support/helpers.ts'
 import { localSupabase } from './support/local.ts'
+import { E2E_PORT } from './support/ports.ts'
 
 const SUPPORT = 'plotline.admin1@gmail.com'
 const PDF = 'venue-owner-manual-v1.2.pdf'
@@ -209,7 +210,7 @@ test('a caller who is not a platform admin gets 403 and no email or membership; 
 })
 
 async function openVenue(page: Page, venue: { id: string; slug: string; name: string }, admin: { email: string; password: string }) {
-  await page.goto(`http://app.localhost:5179/venues?q=${venue.slug}&open=${venue.id}`)
+  await page.goto(`http://app.localhost:${E2E_PORT}/venues?q=${venue.slug}&open=${venue.id}`)
   await page.getByLabel('Email').fill(admin.email)
   await page.getByLabel('Password').fill(admin.password)
   await page.getByRole('button', { name: 'Sign in' }).click()
@@ -310,7 +311,7 @@ test('an active venue: the invite email links the venue address', async () => {
 })
 
 test('an unknown venue address shows "Venue not found" with a sign-in hint for owners, axe clean', async ({ page }) => {
-  await page.goto(`http://e2e-nope-${Date.now()}.localhost:5179/`)
+  await page.goto(`http://e2e-nope-${Date.now()}.localhost:${E2E_PORT}/`)
   await expect(page.getByRole('heading', { name: 'Venue not found' })).toBeVisible()
   const hint = page.getByRole('link', { name: /sign in to set it up/i })
   await expect(hint).toBeVisible()

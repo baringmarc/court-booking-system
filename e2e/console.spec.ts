@@ -3,8 +3,9 @@
 import { expect, test, type Page } from '@playwright/test'
 import { guardLeaks } from './support/leaks.ts'
 import { createPlatformAdmin, createPlayer } from './support/helpers.ts'
+import { E2E_PORT } from './support/ports.ts'
 
-const CONSOLE = 'http://app.localhost:5179/'
+const CONSOLE = `http://app.localhost:${E2E_PORT}/`
 
 async function signIn(page: Page, email: string, password: string, path = '') {
   await page.goto(CONSOLE + path)

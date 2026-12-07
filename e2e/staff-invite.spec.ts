@@ -3,6 +3,7 @@
 import { expect, test } from '@playwright/test'
 import { guardLeaks } from './support/leaks.ts'
 import { createPlatformAdmin, createVenue, deleteVenue, emailText, serviceClient } from './support/helpers.ts'
+import { E2E_PORT } from './support/ports.ts'
 
 // Locally the function redirects to the first PUBLIC_SITE_URL; point the link at the venue host, keeping its token.
 function onVenueHost(link: string, redirectTo: string) {
@@ -17,7 +18,7 @@ test('a platform admin invites staff and the staff member sets a password and re
   const email = `e2e-staff-${Date.now().toString(36)}@example.com`
   try {
     const admin = await createPlatformAdmin()
-    await page.goto(`http://app.localhost:5179/venues?q=${venue.slug}&open=${venue.id}`)
+    await page.goto(`http://app.localhost:${E2E_PORT}/venues?q=${venue.slug}&open=${venue.id}`)
     await page.getByLabel('Email').fill(admin.email)
     await page.getByLabel('Password').fill(admin.password)
     await page.getByRole('button', { name: 'Sign in' }).click()

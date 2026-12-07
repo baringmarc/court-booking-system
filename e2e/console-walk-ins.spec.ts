@@ -2,8 +2,9 @@
 import { expect, test } from '@playwright/test'
 import { guardLeaks } from './support/leaks.ts'
 import { axeBothSchemes, createPlatformAdmin, serviceClient, venueId } from './support/helpers.ts'
+import { E2E_PORT } from './support/ports.ts'
 
-const CONSOLE = 'http://app.localhost:5179/'
+const CONSOLE = `http://app.localhost:${E2E_PORT}/`
 
 async function setSwitch(enabled: boolean) {
   await serviceClient().from('venue_settings').update({ walk_ins_enabled: enabled }).eq('venue_id', await venueId()).throwOnError()

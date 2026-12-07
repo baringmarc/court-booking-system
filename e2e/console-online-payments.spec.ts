@@ -5,8 +5,9 @@ import { guardLeaks } from './support/leaks.ts'
 import {
   E2E_PREFIX, axeBothSchemes, createPlatformAdmin, pickFirstFreeSlot, serviceClient, venueDate, venueId,
 } from './support/helpers.ts'
+import { E2E_PORT } from './support/ports.ts'
 
-const CONSOLE = 'http://app.localhost:5179/'
+const CONSOLE = `http://app.localhost:${E2E_PORT}/`
 
 async function setSwitch(enabled: boolean) {
   await serviceClient().from('venue_settings').update({ online_payments_enabled: enabled }).eq('venue_id', await venueId()).throwOnError()

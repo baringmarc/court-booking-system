@@ -8,8 +8,9 @@ import {
 } from './support/helpers.ts'
 import { localSupabase } from './support/local.ts'
 import { createClient } from '@supabase/supabase-js'
+import { E2E_PORT } from './support/ports.ts'
 
-const CONSOLE = 'http://app.localhost:5179/'
+const CONSOLE = `http://app.localhost:${E2E_PORT}/`
 
 /** Signs in on `path` (a deep link such as `venues?q=…&open=…`); the guard shows the form first. */
 async function signInConsole(page: Page, path = '') {
@@ -72,7 +73,7 @@ test('a lead becomes a published, showcased venue', async ({ page }) => {
     const owner = await page.context().browser()!.newContext()
     const ownerPage = await owner.newPage()
     try {
-      await ownerPage.goto(`http://${slug}.localhost:5179/admin/login`)
+      await ownerPage.goto(`http://${slug}.localhost:${E2E_PORT}/admin/login`)
       // A draft venue is invisible to anon, so its host shows the "Staff sign in" form first (VenueProvider).
       await expect(ownerPage.getByRole('heading', { name: 'Staff sign in' })).toBeVisible()
       await ownerPage.getByLabel('Email').fill(ownerEmail)
@@ -85,17 +86,17 @@ test('a lead becomes a published, showcased venue', async ({ page }) => {
       await expect(instructionsRow.getByText('To do')).toBeVisible()
       await expect(ownerPage.getByRole('button', { name: 'Publish venue' })).toBeDisabled()
 
-      await ownerPage.goto(`http://${slug}.localhost:5179/admin/settings/payments`)
+      await ownerPage.goto(`http://${slug}.localhost:${E2E_PORT}/admin/settings/payments`)
       const instructions = ownerPage.getByRole('textbox', { name: /shown to players/i })
       await ownerPage.getByRole('button', { name: 'Use example' }).click()
       await expect(instructions).not.toHaveValue('')
       expect((await service.from('venue_settings').select('payment_instructions').eq('venue_id', venue!.id).single().throwOnError()).data!.payment_instructions).toBe('')
       await ownerPage.getByRole('button', { name: 'Save instructions' }).click()
-      await expect(ownerPage.getByText('Saved')).toBeVisible()
+      await expect(ownerPage.getByText('Saved', { exact: true })).toBeVisible()
       await expect.poll(async () => (await service.from('venue_settings').select('payment_instructions').eq('venue_id', venue!.id).single()).data?.payment_instructions)
         .not.toBe('')
 
-      await ownerPage.goto(`http://${slug}.localhost:5179/admin`)
+      await ownerPage.goto(`http://${slug}.localhost:${E2E_PORT}/admin`)
       await expect(ownerPage.getByRole('listitem').filter({ hasText: 'Add payment instructions' }).getByText('Done')).toBeVisible()
       // T35.1: on the draft, Today's courts explains instead of failing; right after publishing (no reload) it shows the grid.
       const todaysCourts = ownerPage.locator('section[aria-labelledby="day-view-heading"]')
@@ -121,11 +122,11 @@ test('a lead becomes a published, showcased venue', async ({ page }) => {
       const { url, publishableKey } = localSupabase()
       const anon = createClient(url, publishableKey, { auth: { persistSession: false } })
       expect((await anon.from('public_venues').select('slug').eq('slug', slug)).data).toHaveLength(0)
-      await ownerPage.goto(`http://${slug}.localhost:5179/admin/settings/venue`)
+      await ownerPage.goto(`http://${slug}.localhost:${E2E_PORT}/admin/settings/venue`)
       await expect(ownerPage.getByLabel('List this venue on the Plotline website')).toHaveCount(0)
       await ownerPage.getByLabel('City').fill('Makati')
       await ownerPage.getByRole('button', { name: 'Save city' }).click()
-      await expect(ownerPage.getByText('Saved')).toBeVisible()
+      await expect(ownerPage.getByText('Saved', { exact: true })).toBeVisible()
       await ownerPage.reload()
       await expect(ownerPage.getByLabel('City')).toHaveValue('Makati')
       expect(await axeBothSchemes(ownerPage)).toEqual([])
