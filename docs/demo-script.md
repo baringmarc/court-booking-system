@@ -37,7 +37,7 @@ A walkthrough of Claudex Courts, about 4 to 5 minutes. Record it at 1080p, with 
 ## 5. Running the venue (2:20 to 3:15), desktop
 
 **On screen:**
-- The dashboard: today's courts with full names (a booking is one block over its hours), the proofs to review, and the earnings. Switch between Today, This week, This month and Last month, point at the receipt (Collected, Refunded, Plotline fees, Your earnings), the collected total per method, the change from the period before, the occupancy table and the daily bars, then use "Export bookings (CSV)" and "Export payments (CSV)".
+- The dashboard's Today tab: Needs attention (the proofs to review), Courts now, and Today's courts as a timeline (a booking is one block over its hours). Then the Insights tab: switch between Today, This week, This month and Last month, point at the receipt (Collected, Refunded, Plotline fees, Your earnings), the collected-per-day chart against the period before, the collected total per method, the booked-hours heatmap and Courts ranked, then use "Export bookings (CSV)" and "Export payments (CSV)".
 - Leave the tab in the background while a guest books: the title shows the new-booking count. (Walk-ins are off unless Plotline turns them on for the venue in the console, so skip them.)
 - Open play: create a session, and show the error when it overlaps a booking.
 - Schedule: set a day that closes at 2 AM, and point out "closes next day".

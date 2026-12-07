@@ -24,15 +24,15 @@ Names are stable: plotline-site refers to them. Desktop is 1280 × 800 at 1×; p
 
 | File | Page | What it must show |
 | --- | --- | --- |
-| `dashboard-desktop.png` | Dashboard | The four headline numbers and the top of Today's courts |
-| `earnings-desktop.png` | Dashboard, Earnings | "This month": collected, the revenue split with Plotline's ₱10 fees, booked hours |
+| `dashboard-desktop.png` | Dashboard, Today | Needs attention with proofs to review, and Courts now |
+| `earnings-desktop.png` | Dashboard, Insights | "This month" to date: the earnings receipt (collected, refunded, Plotline's ₱10 fees, your earnings) and the collected-per-day chart |
 | `bookings-desktop.png` | Bookings | A booking list and a payment proof open for review, with the receipt and Approve |
 | `schedule-desktop.png` | Schedule | Opening hours (bottom of the tab) with Week at a glance |
 | `open-play-desktop.png` | Open Play | Upcoming sessions |
 | `courts-desktop.png` | Courts | Courts grouped by sport, with their hourly rates |
 | `reports-desktop.png` | Reports (the fee statement) | This month's fees so far and the month's totals |
 | `settings-desktop.png` | Settings | The five settings categories |
-| `dashboard-phone.png` | Dashboard | The same cards on a phone |
+| `dashboard-phone.png` | Dashboard, Today | Needs attention and Courts now on a phone |
 | `bookings-phone.png` | Bookings | A payment proof under review on a phone |
 
 ## The demo video
