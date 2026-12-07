@@ -25,7 +25,7 @@ const api = dashboard as unknown as {
   nextCourtBooking: (courtName: string, bookings: LiveBooking[], now: Date) => LiveBooking | null
   liveSummary: (rows: { courtName: string; status: CourtNow }[]) => { inUse: number; free: number; nextFree: { courtName: string; at: string } | null }
   attentionItems: (input: { proofs: Ref[]; proofCount: number; refunds: Ref[]; refundCount: number; bookings: LiveBooking[]; now: Date }) => AttentionItem[]
-  attentionTotal: (items: AttentionItem[], counts: { proofCount: number; refundCount: number }) => number
+  attentionTotal: (items: AttentionItem[]) => number
   owedRefundAmount: (booking: { refunds: { amount: number; status: string }[] }) => number
   ATTENTION_LIMIT: number
 }
@@ -277,12 +277,12 @@ describe('attentionTotal (T40.4b)', () => {
   it('is the proof total plus the refund total plus the unpaid and hold items', () => {
     const u = pending('u', minutesFromNow(10), minutesFromNow(70), { expires_at: minutesFromNow(5) }) // one unpaid_soon and one hold_ending
     const items = api.attentionItems({ proofs: [{ id: 'p1' }, { id: 'p2' }, { id: 'p3' }], proofCount: 7, refunds: [{ id: 'r1' }], refundCount: 1, bookings: [u], now: NOW })
-    expect(api.attentionTotal(items, { proofCount: 7, refundCount: 1 })).toBe(7 + 1 + 2)
+    expect(api.attentionTotal(items)).toBe(7 + 1 + 2)
   })
 
   it('is 0 when nothing needs attention', () => {
     const items = api.attentionItems({ proofs: [], proofCount: 0, refunds: [], refundCount: 0, bookings: [], now: NOW })
-    expect(api.attentionTotal(items, { proofCount: 0, refundCount: 0 })).toBe(0)
+    expect(api.attentionTotal(items)).toBe(0)
   })
 })
 

@@ -7,6 +7,7 @@ import { formatDateLabel, hourInZone, todayInZone } from '../../lib/time'
 import { paymentLabel } from '../booking/proofInput'
 import { pendingPayment, type AdminBooking } from './api'
 import { DEFAULT_FILTERS, filtersToParams } from './bookingFilters'
+import { groupPayment } from './groups'
 import { bookingHref, owedRefundAmount, waitedText, type LiveBooking } from './dashboard'
 import { useAttention, type AttentionCard } from './useAttention'
 
@@ -25,7 +26,7 @@ type Item = AttentionCard
  * T40.3, T40.4b: what staff should act on now, as cards with one action each (design 3A): proofs to review and refunds
  * owed one per booking (up to three each, then "+N more"), unpaid bookings playing or starting within the hour and
  * holds about to end. The badge counts every item. T42.1: the first block on Today, its heading band rose while
- * anything is due, and one "All clear" line when nothing is.
+ * anything is due, and one "All clear" line when nothing is. T45.1: a multi-court checkout is one card ("N courts").
  */
 export function NeedsAttention({ bookings, now, timeZone, currency, today, quiet = false }: Props) {
   const headingId = useId()
@@ -62,12 +63,24 @@ export function NeedsAttention({ bookings, now, timeZone, currency, today, quiet
   )
 }
 
-/** "GCash proof sent 25 min ago": the pending attempt's method and how long since the latest one was sent (T42.1). */
-function proofSent(b: Pick<AdminBooking, 'payments'>, now: Date, timeZone: string): string | null {
-  const payment = pendingPayment(b)
-  const sentAt = b.payments.reduce<string | null>((latest, p) => (p.submitted_at && (!latest || p.submitted_at > latest) ? p.submitted_at : latest), null)
+/**
+ * "GCash proof sent 25 min ago": the pending attempt's method and how long since the latest one was sent (T42.1); for a
+ * checkout, across its courts (T45.1).
+ */
+function proofSent(courts: Pick<AdminBooking, 'payments'>[], payment: AdminBooking['payments'][number] | null, now: Date, timeZone: string): string | null {
+  const sentAt = courts.flatMap((c) => c.payments)
+    .reduce<string | null>((latest, p) => (p.submitted_at && (!latest || p.submitted_at > latest) ? p.submitted_at : latest), null)
   return payment && sentAt ? `${paymentLabel(payment)} proof sent ${waitedText(sentAt, now, timeZone)}` : null
 }
+
+type Slot = { court_name: string; slot_start: string; slot_end: string }
+
+/** A card's courts (T45.1): a checkout's listed courts, else the booking alone. */
+const courtsOf = <T,>(item: { booking: T; courts?: T[] }): T[] => item.courts ?? [item.booking]
+/** "Court B", or "3 courts" for a checkout. */
+const where = (courts: Slot[]) => (courts.length > 1 ? `${courts.length} courts` : courts[0].court_name)
+const earliest = (courts: Slot[]) => courts.reduce((a, c) => (Date.parse(c.slot_start) < Date.parse(a) ? c.slot_start : a), courts[0].slot_start)
+const latestEnd = (courts: Slot[]) => courts.reduce((a, c) => (Date.parse(c.slot_end) > Date.parse(a) ? c.slot_end : a), courts[0].slot_end)
 
 function itemKey(item: Item) {
   return 'booking' in item ? `${item.kind}:${item.booking.id}` : item.kind
@@ -84,35 +97,45 @@ function Card({ item, now, timeZone, currency, today }: CardProps) {
   switch (item.kind) {
     case 'proof': {
       const b = item.booking
-      const payment = pendingPayment(b)
+      const courts = courtsOf(item)
+      const start = earliest(courts)
+      // A checkout's pending proof is its pending payments summed (one row per court; T33.6).
+      const { payment, amount } = item.courts ? groupPayment(courts) : { payment: pendingPayment(b), amount: pendingPayment(b)?.amount ?? 0 }
       return (
-        <Row title="Proof to review" detail={`${b.guest_name} · ${b.court_name}, ${day(b.slot_start)} ${time(b.slot_start)}${payment ? ` · ${money(payment.amount)}` : ''}`}
-          sent={proofSent(b, now, timeZone)} to={href(b)} action="Review" label={`Review ${b.guest_name}'s proof`} />
+        <Row title="Proof to review" detail={`${b.guest_name} · ${where(courts)}, ${day(start)} ${time(start)}${payment ? ` · ${money(amount)}` : ''}`}
+          sent={proofSent(courts, payment, now, timeZone)} to={href(b)} action="Review" label={`Review ${b.guest_name}'s proof`} />
       )
     }
     case 'more_proofs':
       return <Row title={`+${item.count} more ${item.count === 1 ? 'proof' : 'proofs'} to review`} to="/admin/bookings" action="Review all" label="Review all proofs" />
     case 'unpaid_soon': {
       const b = item.booking
-      const playing = Date.parse(b.slot_start) <= now.getTime()
+      const courts = courtsOf(item)
+      const start = earliest(courts)
+      const playing = Date.parse(start) <= now.getTime()
       return (
-        <Row title={playing ? 'Unpaid and playing now' : `Unpaid, starts at ${time(b.slot_start)}`}
-          detail={`${b.guest_name} · ${b.court_name}, ${time(b.slot_start)} – ${time(b.slot_end)}`}
+        <Row title={playing ? 'Unpaid and playing now' : `Unpaid, starts at ${time(start)}`}
+          detail={`${b.guest_name} · ${where(courts)}, ${time(start)} – ${time(latestEnd(courts))}`}
           to={href(b)} action="Open" label={`Open ${b.guest_name}'s booking`} />
       )
     }
     case 'hold_ending': {
       const b = item.booking
-      const minutes = Math.ceil((Date.parse(b.expires_at!) - now.getTime()) / 60_000)
+      const courts = courtsOf(item)
+      const ends = Math.min(...courts.map((c) => Date.parse(c.expires_at!)))
+      const minutes = Math.ceil((ends - now.getTime()) / 60_000)
       return (
-        <Row title={`Hold ends in ${minutes} min`} detail={`${b.guest_name} · ${b.court_name}, ${time(b.slot_start)}`}
+        <Row title={`Hold ends in ${minutes} min`} detail={`${b.guest_name} · ${where(courts)}, ${time(earliest(courts))}`}
           to={href(b)} action="Open" label={`Open ${b.guest_name}'s booking`} />
       )
     }
     case 'refund': {
       const b = item.booking
+      const courts = courtsOf(item)
+      // In centavos, so the courts' refunds add up exactly.
+      const owed = courts.reduce((total, c) => total + Math.round(owedRefundAmount(c) * 100), 0) / 100
       return (
-        <Row title={`Refund owed ${money(owedRefundAmount(b))}`} detail={`${b.guest_name} · ${b.court_name}, ${day(b.slot_start)}`}
+        <Row title={`Refund owed ${money(owed)}`} detail={`${b.guest_name} · ${where(courts)}, ${day(earliest(courts))}`}
           to={href(b)} action="Settle" label={`Settle ${b.guest_name}'s refund`} />
       )
     }

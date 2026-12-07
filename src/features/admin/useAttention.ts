@@ -27,6 +27,6 @@ export function useAttention(bookings: LiveBooking[] | null, now: Date, timeZone
   const items: AttentionCard[] = ready
     ? attentionItems({ proofs: proofs.data?.bookings ?? [], refunds: refunds.data?.bookings ?? [], bookings: bookings ?? [], now, ...counts })
     : []
-  const total = ready && bookings ? attentionTotal(items, counts) : null
+  const total = ready && bookings ? attentionTotal(items) : null
   return { items, total, ready, failed, retry: () => failed.forEach((q) => q.refetch()) }
 }

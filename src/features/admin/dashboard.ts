@@ -145,7 +145,11 @@ export function timelineWindow(day: TimelineSpan, now: Date, hours = 5): Timelin
 // T40.3: live court cards and Needs attention.
 
 /** What the live cards and Needs attention read of a booking. `status` may be a display status ('completed'). */
-export type LiveBooking = { id: string; reference_code: string; court_name: string; slot_start: string; slot_end: string; guest_name: string; status: DisplayStatus; expires_at: string | null }
+export type LiveBooking = {
+  id: string; reference_code: string; court_name: string; slot_start: string; slot_end: string; guest_name: string; status: DisplayStatus; expires_at: string | null
+  /** A multi-court checkout's group and its lead (M33): Needs attention shows the checkout as one card (T45.1). */
+  booking_group_id?: string | null; group_lead_id?: string | null
+}
 
 export type CourtNow<B extends LiveBooking = LiveBooking> =
   | { kind: 'in_use'; booking: B; paid: boolean; freeAt: string; minutesLeft: number; progress: number }
@@ -205,13 +209,45 @@ export function liveSummary(rows: { courtName: string; status: CourtNow<LiveBook
 /** T40.4b: at most this many proofs and this many refunds are listed one by one; the rest fold into a "+N more" card. */
 export const ATTENTION_LIMIT = 3
 
+/** What groups a row into its checkout (M33). Rows without a group are single bookings. */
+type Groupable = { id: string; booking_group_id?: string | null; group_lead_id?: string | null }
+
+/**
+ * A booking card: `booking` is the booking itself, or a checkout's lead (T45.1). `courts` is set only for a checkout with
+ * two or more listed courts, in list order.
+ */
+type Entry<T> = { booking: T; courts?: T[] }
+
 export type AttentionItem<B extends LiveBooking = LiveBooking, P extends { id: string } = { id: string }, R extends { id: string } = { id: string }> =
-  | { kind: 'proof'; booking: P }
+  | ({ kind: 'proof' } & Entry<P>)
   | { kind: 'more_proofs'; count: number }
-  | { kind: 'unpaid_soon'; booking: B }
-  | { kind: 'hold_ending'; booking: B }
-  | { kind: 'refund'; booking: R }
+  | ({ kind: 'unpaid_soon' } & Entry<B>)
+  | ({ kind: 'hold_ending' } & Entry<B>)
+  | ({ kind: 'refund' } & Entry<R>)
   | { kind: 'more_refunds'; count: number }
+
+/**
+ * One entry per checkout (T45.1), in list order: where the group's first listed row was, standing for its lead (the
+ * listed row that is `group_lead_id`, else the first listed one). A single booking is its own entry, without `courts`.
+ */
+export function checkoutEntries<T extends Groupable>(rows: T[]): Entry<T>[] {
+  const byGroup = new Map<string, T[]>()
+  const order: (T | T[])[] = []
+  for (const row of rows) {
+    const id = row.booking_group_id
+    if (!id) { order.push(row); continue }
+    const courts = byGroup.get(id)
+    if (courts) { courts.push(row); continue }
+    const created = [row]
+    byGroup.set(id, created)
+    order.push(created)
+  }
+  return order.map((e) => {
+    if (!Array.isArray(e)) return { booking: e }
+    if (e.length === 1) return { booking: e[0] }
+    return { booking: e.find((c) => c.id === c.group_lead_id) ?? e[0], courts: e }
+  })
+}
 
 const UNPAID_SOON_MS = 60 * 60_000
 const HOLD_ENDING_MS = 15 * 60_000
@@ -220,9 +256,10 @@ const HOLD_ENDING_MS = 15 * 60_000
  * Needs attention, in order (T40.3, T40.4b): proofs to review one per booking (up to ATTENTION_LIMIT, in the order
  * given, then "+N more" from the total); unpaid bookings playing or starting within 60 minutes (by start); holds ending
  * within 15 minutes (by expiry); refunds owed one per booking (up to ATTENTION_LIMIT, then "+N more"). A booking can be
- * in both booking lists.
+ * in both booking lists. T45.1: each list is one card per checkout (`checkoutEntries`), the limit counts cards, and
+ * "+N more" is the checkouts after the limit plus whatever the count holds beyond the list.
  */
-export function attentionItems<B extends LiveBooking, P extends { id: string }, R extends { id: string }>(input: {
+export function attentionItems<B extends LiveBooking, P extends Groupable, R extends Groupable>(input: {
   proofs: P[]; proofCount: number; refunds: R[]; refundCount: number; bookings: B[]; now: Date
 }): AttentionItem<B, P, R>[] {
   const t = input.now.getTime()
@@ -233,23 +270,28 @@ export function attentionItems<B extends LiveBooking, P extends { id: string }, 
   const holds = pending
     .filter((b) => b.expires_at !== null && Date.parse(b.expires_at) > t && Date.parse(b.expires_at) <= t + HOLD_ENDING_MS)
     .sort((a, b) => Date.parse(a.expires_at!) - Date.parse(b.expires_at!))
-  const proofs = input.proofs.slice(0, ATTENTION_LIMIT)
-  const refunds = input.refunds.slice(0, ATTENTION_LIMIT)
-  const moreProofs = input.proofCount - proofs.length
-  const moreRefunds = input.refundCount - refunds.length
+  const proofEntries = checkoutEntries(input.proofs)
+  const refundEntries = checkoutEntries(input.refunds)
+  const proofs = proofEntries.slice(0, ATTENTION_LIMIT)
+  const refunds = refundEntries.slice(0, ATTENTION_LIMIT)
+  const moreProofs = proofEntries.length - proofs.length + Math.max(0, input.proofCount - input.proofs.length)
+  const moreRefunds = refundEntries.length - refunds.length + Math.max(0, input.refundCount - input.refunds.length)
   return [
-    ...proofs.map((booking) => ({ kind: 'proof' as const, booking })),
+    ...proofs.map((entry) => ({ kind: 'proof' as const, ...entry })),
     ...(moreProofs > 0 ? [{ kind: 'more_proofs' as const, count: moreProofs }] : []),
-    ...unpaid.map((booking) => ({ kind: 'unpaid_soon' as const, booking })),
-    ...holds.map((booking) => ({ kind: 'hold_ending' as const, booking })),
-    ...refunds.map((booking) => ({ kind: 'refund' as const, booking })),
+    ...checkoutEntries(unpaid).map((entry) => ({ kind: 'unpaid_soon' as const, ...entry })),
+    ...checkoutEntries(holds).map((entry) => ({ kind: 'hold_ending' as const, ...entry })),
+    ...refunds.map((entry) => ({ kind: 'refund' as const, ...entry })),
     ...(moreRefunds > 0 ? [{ kind: 'more_refunds' as const, count: moreRefunds }] : []),
   ]
 }
 
-/** The badge beside "Needs attention": every proof and refund owed, and each unpaid or hold item. */
-export function attentionTotal(items: AttentionItem<LiveBooking, { id: string }, { id: string }>[], counts: { proofCount: number; refundCount: number }): number {
-  return counts.proofCount + counts.refundCount + items.filter((i) => i.kind === 'unpaid_soon' || i.kind === 'hold_ending').length
+/**
+ * The badge beside "Needs attention": what the cards stand for, each booking or checkout card once and each "+N more"
+ * card its N (T45.1; was the proof and refund counts by booking, so a three-court checkout counted 3).
+ */
+export function attentionTotal(items: AttentionItem<LiveBooking, { id: string }, { id: string }>[]): number {
+  return items.reduce((total, i) => total + ('count' in i ? i.count : 1), 0)
 }
 
 /** What a booking's refunds still owe (T30.5 records them as 'owed' until settled). */
