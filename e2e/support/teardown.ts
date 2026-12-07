@@ -4,6 +4,8 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { E2E_PREFIX, serviceClient, venueId } from './helpers.ts'
+import { sweepNewProofFiles } from './proofs.ts'
+import { PROOF_BASELINE_ENV } from './setup.ts'
 
 /**
  * Finished file-cleanup rows of venues that no longer exist (T17.27: every console deletion leaves one per bucket).
@@ -120,6 +122,11 @@ export default async function teardown() {
   }
 
   clearFinishedVenueCleanup()
+
+  // H29: proof files of bookings that something else deleted (a spec, a venue deletion) are orphans once the rows are gone.
+  // Only folders made during this run are swept; a missing baseline (teardown run alone) sweeps nothing.
+  const baseline = process.env[PROOF_BASELINE_ENV]
+  if (baseline) await sweepNewProofFiles(JSON.parse(baseline) as string[])
 
   // Tagged leads (T14.14, through their venue name).
   const { error: leadsError } = await service.from('leads').delete().like('venue_name', `${E2E_PREFIX}%`)

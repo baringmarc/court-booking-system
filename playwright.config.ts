@@ -28,6 +28,7 @@ export default defineConfig({
   reporter: 'list',
   timeout: 60_000,
   expect: { timeout: 10_000 },
+  globalSetup: './e2e/support/setup.ts',
   globalTeardown: './e2e/support/teardown.ts',
   use: {
     baseURL: VENUE_HOST,
