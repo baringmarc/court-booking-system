@@ -132,6 +132,7 @@ For a task that isn't risky, state your plan in two or three lines, naming what 
 - **Order (/retro M27: M26 close-out, T27.7, T27.10):** only after the reviewer's PASS, make the tick, Notes, Handoff and SPEC §9 edits; then re-run the full gate (step 6), because the commit guard checks exactly the current changes; then commit. Don't tick or mark the Handoff done before the review, and don't edit after the last passing run.
 - Anchor TASKS.md edits on the task's own heading (`### [~] T27.10 …`) and edit inside that block. Never match on a line other tasks share word for word, such as an Acceptance line (T27.10's Notes landed under T22.2).
 - Tick the task `[x]` and add a short `Notes:` line under it with the key evidence (test files) and any follow-ups.
+- In a close-out task, SPEC §9's ✅ and the milestone's "done" line in the Handoff are step-8 edits too: make them after the reviewer's PASS, never with the doc checks before the gate (/retro M43: T43.2).
 - Update the Handoff section:
   - **Next task**
   - **State** (one line)
