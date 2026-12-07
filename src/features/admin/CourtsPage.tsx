@@ -7,6 +7,7 @@ import { sportsOf } from '../catalog/sportOrder'
 import { formatMoney } from '../../lib/format'
 import { useReorderCourts } from './hooks'
 import { SortableList } from './SortableList'
+import { useVenueAccess } from '../auth/useVenueAccess'
 
 /** "4 active · 1 archived", or "4 active" when nothing is archived. */
 function courtCount(courts: Court[]) {
@@ -19,6 +20,7 @@ export function CourtsPage() {
   const courts = useCourts({ includeInactive: true })
   const currency = useVenueSettings().data?.currency
   const move = useReorderCourts()
+  const { isOwner } = useVenueAccess()
 
   return (
     <section className="page">
@@ -37,8 +39,13 @@ export function CourtsPage() {
         <div className="stack">
           <p className="court-count">{courtCount(courts.data)}</p>
           <p className="muted small">
-            Courts are listed in the order players see them. Change the order of sports in{' '}
-            <Link to="/admin/settings">Settings</Link>.
+            Courts are listed in the order players see them.
+            {/* Settings are owner-only (T43.1). */}
+            {isOwner && (
+              <>
+                {' '}Change the order of sports in <Link to="/admin/settings">Settings</Link>.
+              </>
+            )}
           </p>
           {move.isError && <ErrorMessage error={move.error} />}
           {sportsOf(courts.data).map((sport) => {

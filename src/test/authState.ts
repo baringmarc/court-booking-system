@@ -16,6 +16,7 @@ export function authState(who: Who, overrides: Partial<AuthState> = {}): AuthSta
     user,
     profile,
     venueIds: who === 'admin' ? ['venue-a'] : [],
+    ownerVenueIds: who === 'admin' ? ['venue-a'] : [],
     isAdmin: who === 'admin',
     loading: false,
     profileError: null,

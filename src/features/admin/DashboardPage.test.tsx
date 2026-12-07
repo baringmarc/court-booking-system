@@ -6,6 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 const settings = vi.hoisted(() => ({ value: {} as Record<string, unknown> }))
 const query = (data: unknown) => ({ data, isPending: false, isError: false, error: null, refetch: vi.fn() })
 
+// T43.1: these pages read the user's role; render them as an owner.
+vi.mock('../auth/useVenueAccess', () => ({ useVenueAccess: () => ({ isOwner: true, isPending: false }) }))
 vi.mock('../catalog/hooks', () => ({
   useVenueSettings: () => query({ timezone: 'Asia/Manila', currency: 'PHP', ...settings.value }),
   useCourts: () => query([]),
