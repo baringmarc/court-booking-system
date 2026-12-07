@@ -80,6 +80,11 @@ test.describe.serial('needs attention cards and clickable timeline blocks', () =
         const overflow = await adminPage.evaluate<number>('document.documentElement.scrollWidth - document.documentElement.clientWidth')
         expect(overflow).toBeLessThanOrEqual(0)
 
+        // T44.3: Review is a button-sized link: at least 44px tall on the phone project, at least 24px on desktop.
+        const box = await review.boundingBox()
+        expect(box, 'Review link has a box').not.toBeNull()
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(test.info().project.name.toLowerCase().includes('phone') ? 44 : 24)
+
         await review.click()
         await expect(adminPage).toHaveURL(/\/admin\/bookings\?.*booking=/)
       } finally {

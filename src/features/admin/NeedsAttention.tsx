@@ -125,7 +125,8 @@ function Row({ title, detail, sent, to, action, label }: { title: string; detail
   return (
     <li className="attention-item">
       <span className="attention-title">{title}</span>
-      <Link className="attention-go" to={to} aria-label={label}>{action}</Link>
+      {/* T44.3 (F4): a small outline button, 44px tall on a phone, not a text link. */}
+      <Link className="btn btn-outline btn-small attention-go" to={to} aria-label={label}>{action}</Link>
       {detail && <span className="attention-detail">{detail}</span>}
       {sent && <span className="attention-sent">{sent}</span>}
     </li>

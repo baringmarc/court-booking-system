@@ -633,6 +633,8 @@ a.tl-block:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px
 .attention-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 .attention-title { font-weight: 700; font-size: 0.9rem; overflow-wrap: anywhere; }
 .attention-go { grid-row: span 2; align-self: center; font-weight: 700; font-size: 0.9rem; white-space: nowrap; }
+/* T44.3 (F4): the action is a small outline button (`btn btn-outline btn-small`), 44px tall on a phone. */
+@media (max-width: 640px) { .attention-go { min-height: 44px; padding-inline: 16px; } }
 .attention-detail, .attention-sent { color: var(--muted); font-size: 0.82rem; overflow-wrap: anywhere; }
 .attention-sent { grid-column: 1; }
 @media (min-width: 720px) { .attention-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); } }
