@@ -19,6 +19,14 @@ export async function fetchAdminVenueIds(userId: string): Promise<string[]> {
   return rows.map((r) => r.venue_id)
 }
 
+/** The venues the user owns (their own venue_members rows with role 'owner'). Staff see operations only (T43.1). */
+export async function fetchOwnerVenueIds(userId: string): Promise<string[]> {
+  const rows = unwrap(
+    await supabase.from('venue_members').select('venue_id').eq('user_id', userId).eq('role', 'owner').order('venue_id'),
+  )
+  return rows.map((r) => r.venue_id)
+}
+
 /** Whether the user is a platform admin (RLS lets them read only their own `platform_admins` row). */
 export async function fetchIsPlatformAdmin(userId: string): Promise<boolean> {
   const row = unwrap(await supabase.from('platform_admins').select('user_id').eq('user_id', userId).maybeSingle())

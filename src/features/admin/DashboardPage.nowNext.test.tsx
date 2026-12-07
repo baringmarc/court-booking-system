@@ -9,6 +9,7 @@ const h = vi.hoisted(() => ({ courts: [] as unknown[], bookings: [] as unknown[]
 const query = (data: unknown) => ({ data, isPending: false, isError: false, error: null, refetch: vi.fn() })
 
 vi.mock('../venue/useVenue', () => ({ useVenue: () => ({ id: 'venue-a', slug: 'a-venue', status: 'active' }) }))
+vi.mock('../auth/useVenueAccess', () => ({ useVenueAccess: () => ({ isOwner: true, isPending: false }) }))
 vi.mock('../catalog/hooks', () => ({
   useVenueSettings: () => query({ timezone: 'Asia/Manila', currency: 'PHP' }),
   useCourts: () => query(h.courts),

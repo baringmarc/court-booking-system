@@ -27,6 +27,7 @@ import { PostOpenSlotsDialog } from './PostOpenSlotsDialog'
 import { useVenue } from '../venue/useVenue'
 import { DashboardTabList } from './DashboardTabs'
 import { dashboardPanelProps, useDashboardView, type DashboardView } from './dashboardTabState'
+import { useVenueAccess } from '../auth/useVenueAccess'
 
 // Shown only where Plotline has turned walk-ins on for the venue (T18.4, venue_settings.walk_ins_enabled); the form
 // stays in its own lazy chunk inside the admin bundle.
@@ -35,7 +36,10 @@ const WalkInSection = lazy(() => import('./WalkInSection').then((m) => ({ defaul
 export function DashboardPage() {
   const settings = useVenueSettings()
   const courts = useCourts()
-  const [view, setView] = useDashboardView()
+  // T43.1: Insights is the owner's Earnings; staff see Today only, whatever the URL asks for.
+  const { isOwner } = useVenueAccess()
+  const [urlView, setView] = useDashboardView()
+  const view: DashboardView = isOwner ? urlView : 'today'
 
   if (settings.data && courts.data) return <LoadedDashboard settings={settings.data} courts={courts.data} view={view} onView={setView} />
   return (
@@ -68,6 +72,8 @@ type FrameProps = {
  */
 function DashboardFrame({ view, onView, clock, walkIn, attentionCount, children }: FrameProps) {
   const venue = useVenue()
+  // T43.1: the setup checklist and the Insights tab (Earnings) are for owners; staff get Today without a tab list.
+  const { isOwner } = useVenueAccess()
   return (
     <section className="page">
       <div className="page-head dashboard-head">
@@ -82,10 +88,14 @@ function DashboardFrame({ view, onView, clock, walkIn, attentionCount, children 
         </div>
       </div>
       {walkIn?.section}
-      {venue.status === 'draft' && <SetupChecklist />}
+      {isOwner && venue.status === 'draft' && <SetupChecklist />}
       {/* T40.1: Today and Insights. Only the open view renders, so Insights fetches nothing of its own until it's opened. */}
-      <DashboardTabList view={view} onView={onView} attentionCount={attentionCount} />
-      <div {...dashboardPanelProps(view)}>{children}</div>
+      {isOwner ? (
+        <>
+          <DashboardTabList view={view} onView={onView} attentionCount={attentionCount} />
+          <div {...dashboardPanelProps(view)}>{children}</div>
+        </>
+      ) : children}
     </section>
   )
 }
@@ -103,6 +113,8 @@ function LoadedDashboard({ settings, courts, view, onView }: LoadedProps) {
   // "Today" is the operating day running now (T9.10), read from the effective schedule (get_staff_schedule, T32.2):
   // at 1 AM after a 6 AM–2 AM day, still yesterday's date. Until both days' periods arrive it isn't known.
   const localDate = todayInZone(tz, now)
+  // Staff don't see Today at a glance (the owner's money figures), so their placeholder is the plain loader.
+  const { isOwner } = useVenueAccess()
   const yesterday = useStaffSchedule(addDays(localDate, -1))
   const current = useStaffSchedule(localDate)
   if (yesterday.isPending || current.isPending || yesterday.isError || current.isError) {
@@ -110,7 +122,7 @@ function LoadedDashboard({ settings, courts, view, onView }: LoadedProps) {
     const retry = () => { if (yesterday.isError) yesterday.refetch(); if (current.isError) current.refetch() }
     return (
       <DashboardFrame view={view} onView={onView}>
-        {view === 'insights' ? (failed ? <ErrorMessage error={failed.error} onRetry={retry} /> : <PageLoader />) : (
+        {view === 'insights' || !isOwner ? (failed ? <ErrorMessage error={failed.error} onRetry={retry} /> : <PageLoader />) : (
           <section className="card stack glance-card" aria-labelledby="glance-heading">
             <div className="page-head"><h2 id="glance-heading">Today at a glance</h2></div>
             <div className="glance-figures">
@@ -172,9 +184,12 @@ function DashboardDay({ settings, courts, now, today, view, onView }: DayProps) 
   // T42.8 (F19): which of Today's blocks failed. Two or more get one banner with one Try again for every failed read, and
   // each of those blocks a muted "Couldn't load"; a single failed block keeps its own message and Try again. Today's
   // bookings feed both Today's courts and the glance's Bookings figure, so their failure fails both blocks.
-  const glance = useGlanceReads(today, now, tz)
+  // Today at a glance is the owner's (payments and earnings, SPEC §10 2026-12-07): staff neither read nor count it.
+  const { isOwner } = useVenueAccess()
+  const glance = useGlanceReads(today, now, tz, isOwner)
   const courtsFailed = courts.length > 0 && !draft && (availability.isError || !!scheduleError)
-  const failedBlocks = [attention.failed.length > 0, courtsFailed, glance.failed.length > 0 || !!scheduleError].filter(Boolean).length
+  const glanceFailed = isOwner && (glance.failed.length > 0 || !!scheduleError)
+  const failedBlocks = [attention.failed.length > 0, courtsFailed, glanceFailed].filter(Boolean).length
   const quiet = view === 'today' && failedBlocks >= 2
   const retryAll = () => {
     attention.retry()
@@ -246,9 +261,11 @@ function DashboardDay({ settings, courts, now, today, view, onView }: DayProps) 
             {posting && <PostOpenSlotsDialog settings={settings} courts={courts} today={today} onClose={() => setPosting(false)} />}
           </section>
 
-          {/* T42.4: Today at a glance, last on Today (it replaced T40.4's four headline cards). */}
-          <HeadlineNumbers today={today} now={now} timeZone={tz} currency={currency}
-            todays={schedulePending || scheduleError ? null : todays} todaysError={scheduleError} onRetry={retrySchedule} quiet={quiet} />
+          {/* T42.4: Today at a glance, last on Today (it replaced T40.4's four headline cards). Owners only (2026-12-07). */}
+          {isOwner && (
+            <HeadlineNumbers today={today} now={now} timeZone={tz} currency={currency}
+              todays={schedulePending || scheduleError ? null : todays} todaysError={scheduleError} onRetry={retrySchedule} quiet={quiet} />
+          )}
         </div>
       )}
     </DashboardFrame>

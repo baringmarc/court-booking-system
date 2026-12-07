@@ -123,7 +123,7 @@ export async function createAdmin(tag = 'screens', fullName = 'Marc Admin') {
   await service.from('profiles').update({ full_name: fullName }).eq('id', data.user.id).throwOnError()
   // Admin rights come from venue membership since M12 (T12.10); Claudex Courts is the only venue.
   const { data: venue } = await service.from('venues').select('id').eq('slug', 'claudex-courts').single().throwOnError()
-  await service.from('venue_members').insert({ venue_id: venue.id, user_id: data.user.id, role: 'staff' }).throwOnError()
+  await service.from('venue_members').insert({ venue_id: venue.id, user_id: data.user.id, role: 'owner' }).throwOnError() // T43.1: capture scripts open Earnings, Reports and Settings
   return { id: data.user.id, email, password }
 }
 

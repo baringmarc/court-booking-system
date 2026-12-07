@@ -71,23 +71,29 @@ export const router = createBrowserRouter([
             lazy: () => import('../features/admin/ExtrasPage').then((m) => ({ Component: m.ExtrasPage })),
           },
           {
-            path: 'settings',
+            // Owner-only pages (T43.1): staff get "Owners only". The database still admits staff (SPEC §10 2026-12-05).
+            lazy: () => import('../features/admin/OwnerGuard').then((m) => ({ Component: m.OwnerGuard })),
             children: [
-              { index: true, lazy: () => import('../features/admin/SettingsPage').then((m) => ({ Component: m.SettingsPage })) },
-              { path: 'venue', lazy: () => import('../features/admin/VenueProfileSettingsPage').then((m) => ({ Component: m.VenueProfileSettingsPage })) },
-              { path: 'payments', lazy: () => import('../features/admin/PaymentSettingsPage').then((m) => ({ Component: m.PaymentSettingsPage })) },
-              { path: 'booking', lazy: () => import('../features/admin/BookingRulesSettingsPage').then((m) => ({ Component: m.BookingRulesSettingsPage })) },
-              { path: 'appearance', lazy: () => import('../features/admin/AppearanceSettingsPage').then((m) => ({ Component: m.AppearanceSettingsPage })) },
-              { path: 'policies', lazy: () => import('../features/admin/PoliciesSettingsPage').then((m) => ({ Component: m.PoliciesSettingsPage })) },
+              {
+                path: 'settings',
+                children: [
+                  { index: true, lazy: () => import('../features/admin/SettingsPage').then((m) => ({ Component: m.SettingsPage })) },
+                  { path: 'venue', lazy: () => import('../features/admin/VenueProfileSettingsPage').then((m) => ({ Component: m.VenueProfileSettingsPage })) },
+                  { path: 'payments', lazy: () => import('../features/admin/PaymentSettingsPage').then((m) => ({ Component: m.PaymentSettingsPage })) },
+                  { path: 'booking', lazy: () => import('../features/admin/BookingRulesSettingsPage').then((m) => ({ Component: m.BookingRulesSettingsPage })) },
+                  { path: 'appearance', lazy: () => import('../features/admin/AppearanceSettingsPage').then((m) => ({ Component: m.AppearanceSettingsPage })) },
+                  { path: 'policies', lazy: () => import('../features/admin/PoliciesSettingsPage').then((m) => ({ Component: m.PoliciesSettingsPage })) },
+                ],
+              },
+              {
+                path: 'reports',
+                lazy: () => import('../features/admin/StatementPage').then((m) => ({ Component: m.StatementPage })),
+              },
+              {
+                path: 'statement',
+                lazy: () => import('../features/admin/StatementPage').then((m) => ({ Component: m.StatementPage })),
+              },
             ],
-          },
-          {
-            path: 'reports',
-            lazy: () => import('../features/admin/StatementPage').then((m) => ({ Component: m.StatementPage })),
-          },
-          {
-            path: 'statement',
-            lazy: () => import('../features/admin/StatementPage').then((m) => ({ Component: m.StatementPage })),
           },
           { path: '*', element: <NotFoundPage /> },
         ],

@@ -9,6 +9,7 @@ const h = vi.hoisted(() => ({ proof: 0, refund: 0, walkIns: true }))
 const query = (data: unknown) => ({ data, isPending: false, isError: false, error: null, refetch: vi.fn() })
 
 vi.mock('../venue/useVenue', () => ({ useVenue: () => ({ id: 'venue-a', slug: 'a-venue', status: 'active' }) }))
+vi.mock('../auth/useVenueAccess', () => ({ useVenueAccess: () => ({ isOwner: true, isPending: false }) }))
 vi.mock('../catalog/hooks', () => ({
   useVenueSettings: () => query({ timezone: 'Asia/Manila', currency: 'PHP', walk_ins_enabled: h.walkIns }),
   useCourts: () => query([]),

@@ -49,15 +49,15 @@ const GROUPS = [
     label: "Management",
     links: [
       { to: "/admin/courts", label: "Courts", icon: Building },
-      { to: "/admin/reports", label: "Reports", icon: ChartNoAxesCombined },
-      { to: "/admin/settings", label: "Settings", icon: Settings },
+      { to: "/admin/reports", label: "Reports", icon: ChartNoAxesCombined, ownerOnly: true },
+      { to: "/admin/settings", label: "Settings", icon: Settings, ownerOnly: true },
     ],
   },
 ];
 
 export function AdminLayout() {
   const { user } = useAuth();
-  const { isAdmin, isSupport } = useVenueAccess();
+  const { isAdmin, isSupport, isOwner } = useVenueAccess();
   const { mainRef, skipToMain } = useMainFocus();
   const skipLink = (
     <a href="#main" className="skip-link" onClick={skipToMain}>
@@ -72,7 +72,7 @@ export function AdminLayout() {
   // The alert owner exists only for a signed-in member of this venue, and survives page/drawer changes.
   if (isAdmin && user)
     return (
-      <AdminWorkspace key={user.id} skipLink={skipLink} support={isSupport}>
+      <AdminWorkspace key={user.id} skipLink={skipLink} support={isSupport} owner={isOwner}>
         {content}
       </AdminWorkspace>
     );
@@ -179,11 +179,14 @@ function AdminWorkspace({
   children,
   skipLink,
   support,
+  owner,
 }: {
   children: ReactNode;
   skipLink: ReactNode;
   /** A platform admin who isn't a member of this venue (T41.1). */
   support: boolean;
+  /** An owner or support: sees the owner-only Reports and Settings items (T43.1). */
+  owner: boolean;
 }) {
   const { navCount } = useBookingAlerts();
   const { data: settings, isError: settingsFailed } = useVenueSettings();
@@ -250,7 +253,7 @@ function AdminWorkspace({
         {GROUPS.map((group) => (
           <div className="admin-nav-group" key={group.label}>
             <span className="admin-nav-group-label">{group.label}</span>
-            {group.links.map((link) => {
+            {group.links.filter((link) => owner || !("ownerOnly" in link && link.ownerOnly)).map((link) => {
               const count = link.to === "/admin/bookings" ? navCount : 0;
               const Icon = link.icon;
               return (

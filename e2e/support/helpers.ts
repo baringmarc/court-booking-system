@@ -34,7 +34,7 @@ export async function createPlayer(kind = 'player') {
   return { id: data.user.id, email, password: PASSWORD }
 }
 
-/** Creates a confirmed user and makes them staff of Claudex Courts (admins are promoted in the database, SPEC §2). */
+/** Creates a confirmed user and makes them an owner of Claudex Courts (T43.1: staff can't open Earnings, Reports or Settings; admins are promoted in the database, SPEC §2). */
 export async function createAdmin() {
   const user = await createPlayer('admin')
   const { error } = await serviceClient().from('profiles').update({ full_name: `${E2E_PREFIX} Admin` }).eq('id', user.id)
@@ -42,7 +42,7 @@ export async function createAdmin() {
   // Admin rights come from venue membership (M12); Claudex Courts is the only venue.
   const { data: venue, error: venueError } = await serviceClient().from('venues').select('id').eq('slug', 'claudex-courts').single()
   if (venueError) throw venueError
-  const { error: memberError } = await serviceClient().from('venue_members').insert({ venue_id: venue.id, user_id: user.id, role: 'staff' })
+  const { error: memberError } = await serviceClient().from('venue_members').insert({ venue_id: venue.id, user_id: user.id, role: 'owner' })
   if (memberError) throw memberError
   return { email: user.email, password: user.password }
 }
@@ -79,9 +79,21 @@ export async function deleteVenue(id: string) {
   if (error) throw error
 }
 
-/** Makes an existing user staff of `venueId`. */
-export async function addVenueStaff(venueId: string, userId: string) {
-  const { error } = await serviceClient().from('venue_members').insert({ venue_id: venueId, user_id: userId, role: 'staff' })
+/** Creates a confirmed user who is staff (not an owner) of Claudex Courts (T43.1). Teardown removes the e2e-…@example.com user. */
+export async function createStaff() {
+  const user = await createPlayer('staff')
+  const { error } = await serviceClient().from('profiles').update({ full_name: `${E2E_PREFIX} Staff` }).eq('id', user.id)
+  if (error) throw error
+  const { data: venue, error: venueError } = await serviceClient().from('venues').select('id').eq('slug', 'claudex-courts').single()
+  if (venueError) throw venueError
+  const { error: memberError } = await serviceClient().from('venue_members').insert({ venue_id: venue.id, user_id: user.id, role: 'staff' })
+  if (memberError) throw memberError
+  return { email: user.email, password: user.password }
+}
+
+/** Makes an existing user a member of `venueId`. An owner by default (T43.1: most flows open Settings or Earnings); pass 'staff' for the restricted role. */
+export async function addVenueStaff(venueId: string, userId: string, role: 'owner' | 'staff' = 'owner') {
+  const { error } = await serviceClient().from('venue_members').insert({ venue_id: venueId, user_id: userId, role })
   if (error) throw error
 }
 

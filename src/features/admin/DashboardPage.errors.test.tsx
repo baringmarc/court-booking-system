@@ -20,6 +20,7 @@ function read(key: string, data: unknown) {
 }
 
 vi.mock('../venue/useVenue', () => ({ useVenue: () => ({ id: 'venue-a', slug: 'a-venue', status: 'active' }) }))
+vi.mock('../auth/useVenueAccess', () => ({ useVenueAccess: () => ({ isOwner: true, isPending: false }) }))
 vi.mock('../catalog/hooks', () => ({
   useVenueSettings: () => query({ timezone: 'Asia/Manila', currency: 'PHP' }),
   useCourts: () => query([{ id: 'c1', name: 'Court A', sport: 'tennis', is_active: true }]),

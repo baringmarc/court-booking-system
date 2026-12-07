@@ -16,6 +16,8 @@ const adminBookings = vi.hoisted(() => vi.fn())
 
 const query = (data: unknown) => ({ data, isPending: false, isError: false, error: null, refetch: vi.fn() })
 
+// T43.1: these pages read the user's role; render them as an owner.
+vi.mock('../auth/useVenueAccess', () => ({ useVenueAccess: () => ({ isOwner: true, isPending: false }) }))
 vi.mock('../catalog/hooks', () => ({
   useVenueSettings: () => query({ timezone: 'Asia/Manila', currency: 'PHP', walk_ins_enabled: false }),
   useCourts: () => query([]),
