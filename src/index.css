@@ -620,9 +620,9 @@ a.tl-block:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px
 .court-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .court-chip { padding: 2px 10px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--border-strong); background: var(--surface); font-size: 0.85rem; font-weight: 600; }
 /* T42.1: Needs attention is Today's first card, full width; its heading band turns rose while anything is due,
-   and with nothing due it is a single "All clear" line. */
-.needs-attention h3 { font-size: 0.95rem; display: flex; align-items: center; gap: 8px; }
-.admin .card.needs-attention-due > h3:first-child { background: var(--tint-rose); }
+   and with nothing due it is a single "All clear" line. T44.2 (F2): an h2 at the other cards' title size. */
+.needs-attention h2 { display: flex; align-items: center; gap: 8px; }
+.admin .card.needs-attention-due > h2:first-child { background: var(--tint-rose); }
 .needs-attention-due .attention-count { background: var(--surface); box-shadow: inset 0 0 0 1px currentColor; }
 .admin .card.needs-attention-clear { padding-block: 12px; }
 .attention-clear { margin: 0; display: flex; align-items: center; gap: 8px; font-weight: 600; }

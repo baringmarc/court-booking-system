@@ -82,8 +82,8 @@ describe('NeedsAttention cards (T40.4b)', () => {
       refunds: [refundBooking('r1', 'Rae', at(9))],
       bookings: [pending('u1', minutesFromNow(30), minutesFromNow(90), 'Una', minutesFromNow(10))],
     })
-    expect(screen.getByRole('heading', { level: 3, name: 'Needs attention 8' })).toBeInTheDocument()
-    expect(document.querySelector('h3 .attention-count')).toHaveTextContent('8')
+    expect(screen.getByRole('heading', { level: 2, name: 'Needs attention 8' })).toBeInTheDocument()
+    expect(document.querySelector('h2 .attention-count')).toHaveTextContent('8')
   })
 
   it('reads the proofs with the review queue sorted by play time, and the refunds owed from every status', () => {

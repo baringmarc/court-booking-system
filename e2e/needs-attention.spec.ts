@@ -43,9 +43,9 @@ test.describe.serial('needs attention cards and clickable timeline blocks', () =
       const adminPage = await adminContext.newPage()
       try {
         await logInAdmin(adminPage, admin.email, admin.password)
-        const needs = adminPage.getByRole('heading', { level: 3, name: /^Needs attention( \d+)?$/ }).locator('xpath=ancestor::section[1]')
+        const needs = adminPage.getByRole('heading', { level: 2, name: /^Needs attention( \d+)?$/ }).locator('xpath=ancestor::section[1]')
         // At least one proof is waiting (ours; the review queue may hold others, only the first 3 show).
-        await expect(adminPage.getByRole('heading', { level: 3, name: /^Needs attention [1-9]\d*$/ })).toBeVisible()
+        await expect(adminPage.getByRole('heading', { level: 2, name: /^Needs attention [1-9]\d*$/ })).toBeVisible()
         await expect(needs.locator('.attention-count')).toHaveText(/^[1-9]\d*$/)
         const card = needs.locator('li.attention-item').filter({ hasText: 'Proof to review' }).first()
         await expect(card).toBeVisible()
@@ -62,6 +62,19 @@ test.describe.serial('needs attention cards and clickable timeline blocks', () =
         const ownCard = needs.locator('li.attention-item').filter({ has: adminPage.locator('.attention-detail', { hasText: GUEST }) })
         await expect(ownCard.locator('.attention-sent')).toHaveText(/\bproof sent (just now|\d+ min ago)$/)
         await expect(ownCard.locator('.attention-sent')).toContainText('GCash proof sent')
+
+        // T44.2: Needs attention is a level-2 heading and the levels in main never skip (h1 → h2 → h3, no h1 → h3).
+        const levels = await adminPage.evaluate<{ level: number; text: string }[]>(
+          `(() => Array.from(globalThis.document.querySelectorAll('main h1, main h2, main h3, main h4, main h5, main h6')).map((h) => ({ level: Number(h.tagName.slice(1)), text: (h.textContent ?? '').trim() })))()`,
+        )
+        expect(levels.length).toBeGreaterThan(1)
+        expect(levels[0].level).toBe(1)
+        levels.forEach((h, i) => {
+          if (i > 0) expect(h.level, `"${h.text}" (h${h.level}) follows "${levels[i - 1].text}" (h${levels[i - 1].level})`).toBeLessThanOrEqual(levels[i - 1].level + 1)
+        })
+        const afterH1 = levels.slice(1).filter((h) => h.text !== 'Set up your venue')[0]
+        expect(afterH1.level).toBe(2)
+        expect(afterH1.text).toMatch(/^Needs attention( \d+)?$/)
 
         expect(await axeBothSchemes(adminPage)).toEqual([])
         const overflow = await adminPage.evaluate<number>('document.documentElement.scrollWidth - document.documentElement.clientWidth')

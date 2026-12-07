@@ -48,7 +48,7 @@ export function NeedsAttention({ bookings, now, timeZone, currency, today, quiet
   const due = ready && (total ?? 0) > 0
   return (
     <section className={`card needs-attention stack${due ? ' needs-attention-due' : ''}`} aria-labelledby={headingId}>
-      <h3 id={headingId}>Needs attention{due && <> <span className="attention-count">{total}</span></>}</h3>
+      <h2 id={headingId}>Needs attention{due && <> <span className="attention-count">{total}</span></>}</h2>
       {failed.length ? (
         <BlockError error={failed[0].error} onRetry={retry} quiet={quiet} />
       ) : !ready ? (

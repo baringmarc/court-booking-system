@@ -49,7 +49,7 @@ test('an admin cancels a paid booking, settles the refund, and the player sees i
 
     // The dashboard's Needs attention counts it and links to the filtered list (T40.4: the Refunds owed card is gone).
     await adminPage.goto('/admin')
-    const needsAttention = adminPage.getByRole('heading', { name: /^Needs attention( \d+)?$/, level: 3 }).locator('xpath=ancestor::section[1]')
+    const needsAttention = adminPage.getByRole('heading', { name: /^Needs attention( \d+)?$/, level: 2 }).locator('xpath=ancestor::section[1]')
     // T40.4b: a card per refund owed (up to 3, then "+N more refunds owed") and a count badge in the heading.
     await expect(needsAttention.locator('.attention-count')).toHaveText(/^[1-9]\d*$/)
     const link = needsAttention.getByRole('link', { name: /^Settle .*'s refund$|^See all refunds owed$/ }).first()

@@ -60,7 +60,7 @@ describe('DashboardPage refunds owed in Needs attention (T30.6, T40.4)', () => {
     // 3 owed: three Refund owed cards (no "more" card), and the count badge.
     expect(n.getAllByText('Refund owed ₱100', { selector: '.attention-title' })).toHaveLength(3)
     expect(n.getByRole('link', { name: "Settle Rae 1's refund" })).toHaveAttribute('href', '/admin/bookings?status=all&date=2030-01-07&booking=r1')
-    expect(screen.getByRole('heading', { level: 3, name: 'Needs attention 3' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Needs attention 3' })).toBeInTheDocument()
     expect(n.queryByText(/more refunds? owed/)).not.toBeInTheDocument()
   })
 
@@ -71,7 +71,7 @@ describe('DashboardPage refunds owed in Needs attention (T30.6, T40.4)', () => {
     expect(n.getAllByText(/^Refund owed/, { selector: '.attention-title' })).toHaveLength(3)
     expect(n.getByText('+2 more refunds owed')).toBeInTheDocument()
     expect(n.getByRole('link', { name: 'See all refunds owed' })).toHaveAttribute('href', '/admin/bookings?status=all&refund=owed')
-    expect(screen.getByRole('heading', { level: 3, name: 'Needs attention 5' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Needs attention 5' })).toBeInTheDocument()
   })
 
   it('says so in the singular for one', async () => {

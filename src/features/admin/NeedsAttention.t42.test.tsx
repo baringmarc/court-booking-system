@@ -56,9 +56,10 @@ describe('NeedsAttention all clear (T42.1)', () => {
 })
 
 describe('NeedsAttention with items due (T42.1)', () => {
-  it('keeps the level-3 heading with its count, and the section gets needs-attention-due', () => {
+  it('has a level-2 heading with its count (T44.2), never level 3, and the section gets needs-attention-due', () => {
     renderIt([1, 2, 3].map((n) => proofBooking(`p${n}`, [])), 3)
-    expect(screen.getByRole('heading', { level: 3, name: 'Needs attention 3' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Needs attention 3' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 3, name: /^Needs attention/ })).not.toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Needs attention 3' })).toHaveClass('needs-attention-due')
     expect(screen.queryByText(/All clear/)).not.toBeInTheDocument()
   })
@@ -76,7 +77,8 @@ describe('NeedsAttention loading and error keep the heading (T42.1)', () => {
     h.proofRows = ok({ bookings: [], truncated: false })
     h.refundRows = ok({ bookings: [], truncated: false })
     render(<MemoryRouter><NeedsAttention bookings={[]} now={NOW} timeZone="Asia/Manila" currency="PHP" today="2030-01-07" /></MemoryRouter>)
-    expect(screen.getByRole('heading', { level: 3, name: 'Needs attention' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Needs attention' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 3, name: /^Needs attention/ })).not.toBeInTheDocument()
     expect(screen.queryByText(/All clear/)).not.toBeInTheDocument()
   })
 
@@ -87,7 +89,8 @@ describe('NeedsAttention loading and error keep the heading (T42.1)', () => {
     h.refundRows = ok({ bookings: [], truncated: false })
     render(<MemoryRouter><NeedsAttention bookings={[]} now={NOW} timeZone="Asia/Manila" currency="PHP" today="2030-01-07" /></MemoryRouter>)
     expect(await screen.findByRole('alert')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 3, name: 'Needs attention' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Needs attention' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 3, name: /^Needs attention/ })).not.toBeInTheDocument()
   })
 })
 

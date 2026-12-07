@@ -126,7 +126,7 @@ describe('DashboardPage live cards (T40.3)', () => {
     expect(s.getByText('Refund owed ₱200', { selector: '.attention-title' })).toBeInTheDocument()
     expect(s.getByText('Unpaid and playing now', { selector: '.attention-title' })).toBeInTheDocument()
     expect(s.getByRole('link', { name: "Open Debtor Dan's booking" })).toHaveAttribute('href', '/admin/bookings?status=all&date=2030-01-07&booking=1')
-    expect(s.getByRole('heading', { level: 3, name: 'Needs attention 4' })).toBeInTheDocument()
+    expect(s.getByRole('heading', { level: 2, name: 'Needs attention 4' })).toBeInTheDocument()
   })
 
   it('open play and closed slots show on their court cards', async () => {
