@@ -66,7 +66,7 @@ export function CourtsRanked({ courts, money }: Props) {
                   <th scope="col">Booked</th>
                   <th scope="col">Open play</th>
                   <th scope="col" className="toggletip-host">
-                    Court revenue
+                    Court revenue by play date
                     <Toggletip label="About court revenue">
                       {REVENUE_NOTE}
                     </Toggletip>
@@ -80,7 +80,7 @@ export function CourtsRanked({ courts, money }: Props) {
                     <OccupancyCell share={c.occupancy} />
                     <td data-label="Booked">{formatHours(c.soldHours)}</td>
                     <td data-label="Open play">{formatHours(c.openPlayHours)}</td>
-                    <td data-label="Court revenue">{money(c.revenue)}</td>
+                    <td data-label="Court revenue by play date">{money(c.revenue)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -90,11 +90,13 @@ export function CourtsRanked({ courts, money }: Props) {
                   <OccupancyCell share={occupancy(total)} />
                   <td data-label="Booked">{formatHours(total.soldHours)}</td>
                   <td data-label="Open play">{formatHours(total.openPlayHours)}</td>
-                  <td data-label="Court revenue">{money(revenue)}</td>
+                  <td data-label="Court revenue by play date">{money(revenue)}</td>
                 </tr>
               </tfoot>
             </table>
           </div>
+          {/* T44.4 (F9): why this column and the receipt's Your earnings differ, in plain sight. */}
+          <p className="muted small">Court revenue counts bookings by the day they are played; Your earnings above counts money received in the period.</p>
           <p className="muted small">Sorted by occupancy, then court revenue</p>
         </>
       )}

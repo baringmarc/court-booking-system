@@ -65,6 +65,29 @@ export function collectedBetween(payments: { amount: number; received_at: string
   return Math.round(total * 100) / 100
 }
 
+/**
+ * T44.4 (F8): which bookings the money received in [startIso, endIso) is for: the distinct bookings of its accepted
+ * payments, and how many of them don't play today (not in `todayRefs`). Null when no money came in.
+ */
+export function paymentsForText(
+  payments: { booking_reference: string; received_at: string | null; review_status: string }[],
+  startIso: string, endIso: string, todayRefs: ReadonlySet<string>,
+): string | null {
+  const start = Date.parse(startIso)
+  const end = Date.parse(endIso)
+  const refs = new Set(payments
+    .filter((p) => p.review_status === 'approved' && p.received_at !== null)
+    .filter((p) => { const t = Date.parse(p.received_at!); return t >= start && t < end })
+    .map((p) => p.booking_reference))
+  const n = refs.size
+  if (n === 0) return null
+  const other = [...refs].filter((r) => !todayRefs.has(r)).length
+  const bookings = `${n} ${n === 1 ? 'booking' : 'bookings'}`
+  if (other === 0) return `For ${bookings} today`
+  if (other === n) return `For ${bookings} on other days`
+  return `For ${bookings}, ${other} on other days`
+}
+
 /** This month from the 1st to today, and the same days of last month (clamped to its last day). */
 export function monthToDate(today: string): { current: DateRange; previous: DateRange } {
   const [y, m, d] = today.split('-').map(Number)

@@ -232,6 +232,10 @@ async function checkEarnings(page: Page, before: number, reference: string) {
   await revenueTip.click()
   await expect(revenueTip).toHaveAttribute('aria-expanded', 'true')
   await expect((isPhone ? rankHead : monthRanking).getByText("Court revenue is the court price of the period's confirmed bookings by play date, not money collected.")).toBeVisible()
+  // T44.4 (F9): the revenue column says it counts by play date, and a caption says how it differs from Your earnings.
+  await expect(earnings.getByText('Court revenue counts bookings by the day they are played; Your earnings above counts money received in the period.', { exact: true })).toBeVisible()
+  if (isPhone) await expect(monthRanking.locator('tbody tr').first().locator('[data-label="Court revenue by play date"]')).toHaveCount(1)
+  else await expect(monthRanking.getByRole('columnheader', { name: /^Court revenue by play date/ })).toBeVisible()
   await expect(earnings.getByText('Sorted by occupancy, then court revenue')).toBeVisible()
   await expect(earnings.getByText('Empty squares had no bookings.')).toBeVisible()
   // T42.7: at 360px the table stacks, so its region does not scroll sideways and the name and revenue show.

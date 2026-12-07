@@ -6,12 +6,12 @@ import { formatMoney } from '../../lib/format'
 import type { DisplayStatus } from '../booking/status'
 import { DEFAULT_FILTERS, filtersToParams } from './bookingFilters'
 import { formatHours, occupancy, type Earnings, type HourTotals } from './earnings'
-import { bookingsPerDay, clockLabel, collectedBetween, compareValues, playedAndToCome, stillToCollect } from './headline'
+import { bookingsPerDay, clockLabel, collectedBetween, compareValues, paymentsForText, playedAndToCome, stillToCollect } from './headline'
 import { ChangeLine } from './ChangeLine'
 import { useGlanceReads } from './useGlanceReads'
 
 /** What the headline numbers read of today's active bookings (the operating day's, as Today's courts shows them). */
-export type HeadlineBooking = { status: DisplayStatus; slot_end: string; amount_due: number }
+export type HeadlineBooking = { status: DisplayStatus; slot_end: string; amount_due: number; reference_code: string }
 
 type Props = {
   today: string
@@ -71,10 +71,13 @@ export function HeadlineNumbers({ today, now, timeZone, currency, todays, todays
             if (!payments.data) return <PageLoader />
             const sofar = collectedBetween(payments.data, windows.todayStart, windows.todayCut)
             const before = collectedBetween(payments.data, windows.yesterdayStart, windows.yesterdayCut)
+            // T44.4 (F8): which bookings today's money is for, so it reads right beside Bookings today.
+            const forText = todays && paymentsForText(payments.data, windows.todayStart, windows.todayCut, new Set(todays.map((b) => b.reference_code)))
             return (
               <>
                 <p className="big-number">{money(sofar)}</p>
                 <ChangeLine c={compareValues(sofar, before)} format={money} against={`yesterday by ${at}`} shown="yesterday" />
+                {forText && <p className="small muted">{forText}</p>}
                 {todays && (
                   <p className="small muted">{money(stillToCollect(todays))} still to collect · {unpaid.length} {unpaid.length === 1 ? 'booking' : 'bookings'}</p>
                 )}

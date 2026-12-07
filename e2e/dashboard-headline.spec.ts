@@ -37,6 +37,12 @@ test('T42.4 Today at a glance renders three figures and its links, axe clean', a
   await expect(page.getByRole('img', { name: /per day|last 14 days/ })).toHaveCount(0)
   await expect(glance).toContainText(/\d+%|—/)
 
+  // T44.4 (F8): the payments figure may say which bookings the money is for (nothing when none was received today).
+  const paymentsFigure = glance.getByRole('heading', { level: 3, name: 'Payments received today', exact: true }).locator('xpath=..')
+  for (const text of await paymentsFigure.locator('p').allTextContents()) {
+    if (text.startsWith('For ')) expect(text).toMatch(/^For \d+ bookings?( today|, \d+ on other days| on other days)$/)
+  }
+
   const bookingsLine = glance.locator('.change-line')
   await expect(bookingsLine.first()).toBeVisible()
   await expect(glance.locator('.change-line[data-direction]').first()).toHaveAttribute('data-direction', /^(up|down|same|none)$/)

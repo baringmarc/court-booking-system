@@ -110,7 +110,7 @@ describe('CourtsRanked (T40.6)', () => {
     render(<CourtsRanked courts={ranked} money={money} />)
     // The court name is the row header (th); the other four are td. All five carry the label.
     for (const r of rows().slice(0, 3)) {
-      expect(Array.from(r.children).map((c) => c.getAttribute('data-label'))).toEqual(['Court', 'Occupancy', 'Booked', 'Open play', 'Court revenue'])
+      expect(Array.from(r.children).map((c) => c.getAttribute('data-label'))).toEqual(['Court', 'Occupancy', 'Booked', 'Open play', 'Court revenue by play date'])
     }
     const first = Array.from(rows()[0].children)
     expect(first[0]).toHaveTextContent('Tennis Court')
@@ -122,5 +122,21 @@ describe('CourtsRanked (T40.6)', () => {
     expect(screen.getByRole('heading', { name: 'Courts ranked', level: 3 })).toBeInTheDocument()
     expect(screen.getByText('No active courts.')).toBeInTheDocument()
     expect(screen.queryByRole('table')).toBeNull()
+  })
+
+  it('T44.4 (F9): the revenue column is "Court revenue by play date" with a caption saying how it differs from Your earnings', () => {
+    render(<CourtsRanked courts={ranked} money={money} />)
+    const header = within(table()).getByRole('columnheader', { name: /^Court revenue by play date/ })
+    expect(header.textContent).toContain('Court revenue by play date')
+    expect(within(header).getByRole('button', { name: 'About court revenue' })).toBeInTheDocument()
+    const caption = screen.getByText('Court revenue counts bookings by the day they are played; Your earnings above counts money received in the period.')
+    expect(caption).toHaveClass('muted', 'small')
+    const sorted = screen.getByText('Sorted by occupancy, then court revenue')
+    expect(caption.compareDocumentPosition(sorted) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('T44.4 (F9): no caption when there are no courts', () => {
+    render(<CourtsRanked courts={[]} money={money} />)
+    expect(screen.queryByText(/Court revenue counts bookings by the day they are played/)).not.toBeInTheDocument()
   })
 })

@@ -1074,6 +1074,8 @@ details[open]::details-content { block-size: auto; }
   .rank-table thead { display: none; }
   .rank-table tr { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px 4px; gap: 6px 16px; }
   .rank-table tr > td { flex-direction: column; justify-content: flex-start; gap: 2px; }
+  /* T44.4: "Court revenue by play date" is wider than half a phone row, so the cell labels wrap (cells are nowrap). */
+  .rank-table tr > td::before { white-space: normal; }
   .rank-table tr > td[data-label='Occupancy'] { grid-column: auto; }
   .rank-table .rank-occupancy { justify-content: flex-start; }
   .rank-table .rank-bar { width: 48px; }

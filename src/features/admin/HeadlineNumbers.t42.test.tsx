@@ -48,7 +48,7 @@ function earn(courts: HourTotals[]): Earnings {
     courts: courts.map((c, i) => ({ courtId: `c${i}`, name: `Court ${i}`, sport: 'tennis' as const, ...c })),
   }
 }
-const booking = (status: HeadlineBooking['status'], slot_end: string, amount_due = 0): HeadlineBooking => ({ status, slot_end, amount_due })
+const booking = (status: HeadlineBooking['status'], slot_end: string, amount_due = 0, reference_code = 'REF0000'): HeadlineBooking => ({ status, slot_end, amount_due, reference_code })
 const rb = (slot_start: string, status = 'confirmed') => ({ court_id: 'c1', slot_start, slot_end: slot_start, status, total_amount: 100 })
 
 // Today (Manila): 2 completed, pending_payment owing 200 until 6 PM, payment_submitted owing 100.5 until 8 PM.
