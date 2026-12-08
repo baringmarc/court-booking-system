@@ -36,7 +36,8 @@
     "screenshots": "node scripts/screenshots.mjs",
     "tour:shots": "node scripts/admin-tour.mjs",
     "tour:video": "node scripts/admin-demo-video.mjs",
-    "check:drift": "node scripts/check-drift.mjs"
+    "check:drift": "node scripts/check-drift.mjs",
+    "check:e2e-collisions": "node scripts/e2e-collisions.mjs"
   },
   "dependencies": {
     "@daypicker/react": "10.0.2",

@@ -33,6 +33,7 @@ npm run test:db   # pgTAP tests in supabase/tests against the LOCAL db (auto-sta
 npm run test:db:check -- <file…>   # is a pgTAP file broken (no plan, plan mismatch, SQL error) or only red? exit 1 only when broken (LOCAL db, read-only)
 npm run verify    # typecheck + lint + test + test:db + build: the gate for "done"
 npm run test:e2e  # Playwright flows against the LOCAL stack (needs `npx supabase start`); not in verify; the full gate runs it when UI files changed
+npm run check:e2e-collisions [-- <ref>]   # loose e2e selectors that the copy/elements added under src/ could now also match (a list, exits 0; /implement step 6)
 npm run smoke:proof  # Edge Function smoke test against the local stack
 npm run preflight:release -- --project-ref <ref>   # before a production release: fails if a migration or Edge Function at HEAD is missing on <ref> (read-only)
 npm run db:start / db:stop / db:reset:local   # local Supabase Postgres (Docker Desktop must be running)
