@@ -46,7 +46,7 @@ test('an admin adds a payment account with a QR code, and a guest sees it while 
   await pay.getByLabel('Email').fill(`e2e-qr-${Date.now()}@example.com`)
   await pay.getByLabel('Mobile number', { exact: true }).fill('0917 000 2222')
   await pay.getByRole('button', { name: 'Reserve and continue to payment' }).click()
-  const section = pay.getByRole('region', { name: /Pay within/ })
+  const section = pay.getByRole('region', { name: 'Your courts are held' })
   const account = section.getByRole('article', { name: LABEL })
   // T27.4: the venue has no other account (the local seed has none), so this one is chosen from the start. With 2+
   // accounts the details would wait for "Pay with <label>".

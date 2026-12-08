@@ -132,7 +132,7 @@ describe('BookingSummary: one payment path for the group', () => {
 
   it('shows the countdown of the booking, and the group’s total with the lead’s reference as the payment note', () => {
     renderBooking({}, NOW, slots)
-    const pay = screen.getByRole('region', { name: /Pay within/ })
+    const pay = screen.getByRole('region', { name: 'Your courts are held' })
     expect(within(pay).getByRole('timer')).toHaveTextContent('30:00')
     expect(pay).toHaveTextContent(/Pay ₱1,060 .* with CB-LEAD01 as the payment note/)
     expect(pay).not.toHaveTextContent('₱360')
@@ -140,7 +140,7 @@ describe('BookingSummary: one payment path for the group', () => {
 
   it('names the lead as the payment note even when another court’s page is open', () => {
     renderBooking(opened2, NOW, slots)
-    expect(screen.getByRole('region', { name: /Pay within/ })).toHaveTextContent(/Pay ₱1,060 .* with CB-LEAD01 as the payment note/)
+    expect(screen.getByRole('region', { name: 'Your courts are held' })).toHaveTextContent(/Pay ₱1,060 .* with CB-LEAD01 as the payment note/)
   })
 
   it('renders the pay online button, the payment accounts and the proof form once each', () => {

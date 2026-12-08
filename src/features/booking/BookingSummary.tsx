@@ -229,7 +229,8 @@ export function BookingSummary({ booking, paymentInstructions, timeZone, currenc
 
       {awaitingPayment && booking.expires_at && (
         <section className="card stack" aria-labelledby="pay-heading">
-          <h2 id="pay-heading" ref={payHeading} tabIndex={-1} className="card-head rose">Pay within <span className="countdown" role="timer">{formatRemaining(Date.parse(booking.expires_at) - now.getTime())}</span></h2>
+          <h2 id="pay-heading" ref={payHeading} tabIndex={-1} className="card-head rose">Your courts are held</h2>
+          <HoldTimer remainingMs={Date.parse(booking.expires_at) - now.getTime()} />
           <p className="muted small">
             We hold these times until the timer runs out. Pay {formatMoney(amounts.amount_due, currency)} using one of the
             options below, with <strong>{paymentReference}</strong> as the payment note.
@@ -304,5 +305,19 @@ export function BookingSummary({ booking, paymentInstructions, timeZone, currenc
         </section>
       )}
     </div>
+  )
+}
+
+/** Under this much time left, the hold timer turns urgent (colour plus text, T46.4). */
+const URGENT_MS = 3 * 60 * 1000
+
+/** The sticky "Pay within" pill: stays in view while the player scrolls the pay card. */
+function HoldTimer({ remainingMs }: { remainingMs: number }) {
+  const urgent = remainingMs < URGENT_MS
+  return (
+    <p className={urgent ? 'hold-timer is-urgent' : 'hold-timer'}>
+      Pay within <span className="countdown" role="timer">{formatRemaining(remainingMs)}</span>
+      {urgent && <span className="hold-timer-note">Under 3 minutes left</span>}
+    </p>
   )
 }

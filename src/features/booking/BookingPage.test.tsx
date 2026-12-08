@@ -218,7 +218,7 @@ describe('BookingPage: where to play', () => {
       { id: 'a1', label: 'GCash', account_name: 'Claudex Courts', account_number: '0917 000 0000', qr_path: null, position: 0 },
     ])
     renderPage(`/booking/${REF}#token=${TOKEN}`)
-    const pay = await screen.findByRole('region', { name: /Pay within/ })
+    const pay = await screen.findByRole('region', { name: 'Your courts are held' })
     const accounts = await within(pay).findByRole('list', { name: 'Payment accounts' })
     expect(within(accounts).getByText('0917 000 0000')).toBeInTheDocument()
     expect(accounts.nextElementSibling).toHaveClass('instructions')

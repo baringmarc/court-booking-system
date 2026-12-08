@@ -702,6 +702,16 @@ a.tl-block:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px
   border: 1px solid var(--border-strong); background: var(--field); color: var(--text);
 }
 .countdown { font-variant-numeric: tabular-nums; color: var(--accent); }
+/* T46.4: the hold timer is a pill that stays in view while the pay card scrolls; urgent under 3 minutes (colour plus text). */
+.hold-timer {
+  position: sticky; top: 8px; z-index: 2; align-self: flex-start; display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px;
+  margin: 0; padding: 6px 14px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border-strong);
+  font-weight: 600; box-shadow: 0 2px 6px rgb(0 0 0 / 0.08);
+}
+.hold-timer .countdown { font-size: 1.05rem; }
+.hold-timer.is-urgent { background: var(--danger); border-color: var(--danger); color: var(--danger-contrast); }
+.hold-timer.is-urgent .countdown { color: inherit; }
+.hold-timer-note { font-weight: 500; }
 .instructions { border-left: 3px solid var(--accent); padding-left: 12px; }
 .instructions p { margin-bottom: 8px; }
 .badge.status-pending_payment, .badge.status-payment_submitted { background: var(--pending-bg); color: var(--text); }

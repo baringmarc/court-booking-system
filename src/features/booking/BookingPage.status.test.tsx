@@ -115,7 +115,7 @@ describe('BookingPage: pending payment comes first', () => {
   it.each([['not just booked', null], ['just booked', { justBooked: true }]])(
     'orders the stepper, the save-link bar, the booking facts, then the pay section (%s)', async (_label, state) => {
       renderPage(booking(), state)
-      const pay = await screen.findByRole('heading', { name: /Pay within/ })
+      const pay = await screen.findByRole('heading', { name: 'Your courts are held' })
       const save = await screen.findByRole('heading', { name: 'Save this link' })
       const total = screen.getByText('Total', { selector: 'dt' })
       expect(before(steps()!, save)).toBe(true)
@@ -210,7 +210,7 @@ describe('BookingPage: payment submitted sits under the stepper', () => {
     const scroll = vi.fn()
     Element.prototype.scrollIntoView = scroll
     const client = renderPage(booking())
-    await screen.findByRole('heading', { name: /Pay within/ })
+    await screen.findByRole('heading', { name: 'Your courts are held' })
     vi.mocked(fetchGuestBooking).mockResolvedValue(submittedBooking())
     await act(async () => { await client.invalidateQueries() })
     await screen.findByText(/Proof received/)
