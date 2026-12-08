@@ -16,6 +16,7 @@ import { ExtrasSection } from './ExtrasSection'
 import { useAvailability, useCreateBooking, usePlatformFee, usePublicExtras } from './hooks'
 import { GroupCheckout } from './GroupCheckout'
 import { promoLabelsOf } from './selection'
+import { paymentMethodsPhrase } from './paymentMethods'
 
 export function CheckoutPage() {
   const [params] = useSearchParams()
@@ -136,7 +137,7 @@ function Checkout({ choice, settings, court, hours }: { choice: CheckoutParams; 
           <div><dt>Total</dt><dd>{formatMoney(courtPrice + extrasTotal + fee, settings.currency)}</dd></div>
         </dl>
         <p className="muted small">
-          After you reserve, we hold these times for {settings.payment_hold_minutes} minutes while you pay by GCash, Maya or bank transfer.
+          {`After you reserve, we hold these times for ${settings.payment_hold_minutes} minutes while you pay ${paymentMethodsPhrase(settings.online_payments_enabled === true)}.`}
         </p>
         <Link to={gridLink} className="small">Change time</Link>
       </section>
