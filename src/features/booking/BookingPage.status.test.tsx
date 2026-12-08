@@ -1,8 +1,9 @@
 // T27.3: the booking page's status steps, payment-first order and per-status copy. Same rendering setup as
 // BookingPage.test.tsx: api.ts reads, venue settings and payment accounts are mocked; the rest is real.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { authState } from '../../test/authState'
 import { AuthContext } from '../auth/AuthContext'
@@ -58,6 +59,7 @@ function renderPage(b: BookingDetail, state: object | null = null) {
       </AuthContext.Provider>
     </QueryClientProvider>,
   )
+  return client
 }
 
 /** True when `a` comes before `b` in the document. */
@@ -111,16 +113,45 @@ describe('BookingPage: status steps', () => {
 
 describe('BookingPage: pending payment comes first', () => {
   it.each([['not just booked', null], ['just booked', { justBooked: true }]])(
-    'orders the booking facts, the pay section, then the save-link notice (%s)', async (_label, state) => {
+    'orders the stepper, the save-link bar, the booking facts, then the pay section (%s)', async (_label, state) => {
       renderPage(booking(), state)
       const pay = await screen.findByRole('heading', { name: /Pay within/ })
       const save = await screen.findByRole('heading', { name: 'Save this link' })
       const total = screen.getByText('Total', { selector: 'dt' })
+      expect(before(steps()!, save)).toBe(true)
+      expect(before(save, total)).toBe(true)
       expect(before(total, pay)).toBe(true)
-      expect(before(pay, save)).toBe(true)
-      // Still reachable by its field, and the total sits before the payment section too.
       expect((screen.getByLabelText('Private booking link') as HTMLInputElement).value).toContain('#token=')
     })
+
+  it('renders the save link as a compact bar, not a card', async () => {
+    renderPage(booking())
+    const save = await screen.findByRole('heading', { name: 'Save this link' })
+    const bar = save.closest('.save-link-bar')
+    expect(bar).not.toBeNull()
+    expect(bar).not.toHaveClass('card')
+    expect(save.closest('section.card')).toBeNull()
+    expect(save.closest('.card')).toBeNull()
+  })
+
+  it('still copies the link and shows Copied; a clipboard failure keeps Copy link', async () => {
+    const user = userEvent.setup()
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    renderPage(booking())
+    await user.click(await screen.findByRole('button', { name: 'Copy link' }))
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('#token='))
+    expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument()
+  })
+
+  it('keeps Copy link when the clipboard write fails', async () => {
+    const user = userEvent.setup()
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn().mockRejectedValue(new Error('no')) }, configurable: true })
+    renderPage(booking())
+    await user.click(await screen.findByRole('button', { name: 'Copy link' }))
+    expect(screen.getByRole('button', { name: 'Copy link' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Copied' })).not.toBeInTheDocument()
+  })
 
   it('does not push the save-link card to the top when just booked', async () => {
     renderPage(booking(), { justBooked: true })
@@ -136,6 +167,7 @@ describe('BookingPage: payment submitted', () => {
   it("replaces the old 'checking your payment' text with the proof's received time in the venue timezone", async () => {
     renderPage(submitted([proof()]))
     expect(await screen.findByText(/The venue checks payments by hand\. We'll email you when it's confirmed\./)).toBeInTheDocument()
+    expect(screen.getAllByText(/Proof received/)).toHaveLength(1)
     expect(screen.queryByText(/Thanks! We're checking your payment/)).not.toBeInTheDocument()
     const label = screen.getByText(/Proof received/)
     const received = formatDateTimeInZone('2030-01-06T23:30:00.000Z', TZ)
@@ -156,6 +188,42 @@ describe('BookingPage: payment submitted', () => {
     // No promised review duration in the status message.
     const message = screen.getByText(/The venue checks payments by hand/).closest('div, section')!
     expect(message).not.toHaveTextContent(/minutes?|hours?|days?/i)
+  })
+})
+
+describe('BookingPage: payment submitted sits under the stepper', () => {
+  const submittedBooking = () => booking({ status: 'payment_submitted', expires_at: null, payments: [proof()] })
+  const alertEl = () => screen.getByText(/Proof received/).closest('[role="status"]') as HTMLElement
+
+  it('orders the stepper, then the save link and status alert, both before the booking facts', async () => {
+    renderPage(submittedBooking())
+    await screen.findByText(/Proof received/)
+    const total = screen.getByText('Total', { selector: 'dt' })
+    const save = screen.getByRole('heading', { name: 'Save this link' })
+    expect(alertEl()).toHaveClass('alert')
+    expect(before(steps()!, alertEl())).toBe(true)
+    expect(before(alertEl(), total)).toBe(true)
+    expect(before(save, total)).toBe(true)
+  })
+
+  it('moves focus to the status alert when the booking becomes payment_submitted during the session', async () => {
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    const client = renderPage(booking())
+    await screen.findByRole('heading', { name: /Pay within/ })
+    vi.mocked(fetchGuestBooking).mockResolvedValue(submittedBooking())
+    await act(async () => { await client.invalidateQueries() })
+    await screen.findByText(/Proof received/)
+    await waitFor(() => expect(document.activeElement).toBe(alertEl()))
+    expect(alertEl()).toHaveAttribute('tabindex', '-1')
+  })
+
+  it('does not take focus when the page first loads already in payment_submitted', async () => {
+    renderPage(submittedBooking())
+    await screen.findByText(/Proof received/)
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)) })
+    expect(document.activeElement).not.toBe(alertEl())
+    expect(document.body.contains(document.activeElement) && document.activeElement !== alertEl()).toBe(true)
   })
 })
 

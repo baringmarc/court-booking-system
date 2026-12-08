@@ -32,7 +32,7 @@ type Props = {
   paymentNotice?: ReactNode
   /** The cancel card (the page owns the cancel mutation); it renders nothing once the booking is inactive. */
   cancelSection?: ReactNode
-  /** A guest's "Save this link" notice, shown after the payment section (T27.3). */
+  /** A guest's "Save this link" bar, shown right under the steps line (T46.2). */
   saveLink?: ReactNode
   /** The venue's address (VenueLocation), shown before the payment history (T27.3). */
   venueLocation?: ReactNode
@@ -143,10 +143,28 @@ export function BookingSummary({ booking, paymentInstructions, timeZone, currenc
     payHeading.current?.scrollIntoView?.({ block: 'start' })
     payHeading.current?.focus({ preventScroll: true })
   }, [needsNewProof])
+  // A proof just sent (the status turns to payment_submitted while the page is open): bring the receipt into view.
+  // Arriving on a page that is already under review keeps focus where it is.
+  const submittedAlert = useRef<HTMLDivElement>(null)
+  const previousStatus = useRef(status)
+  useEffect(() => {
+    const was = previousStatus.current
+    previousStatus.current = status
+    if (status !== 'payment_submitted' || was === status) return
+    submittedAlert.current?.scrollIntoView?.({ block: 'start' })
+    submittedAlert.current?.focus({ preventScroll: true })
+  }, [status])
 
   return (
     <div className="stack">
       <BookingSteps status={status} />
+      {saveLink}
+      {status === 'payment_submitted' && (
+        <div className="alert alert-info" role="status" tabIndex={-1} ref={submittedAlert}>
+          {latestProof && <p>Proof received {formatDateTimeInZone(latestProof.submitted_at, timeZone)}.</p>}
+          <p>The venue checks payments by hand. We'll email you when it's confirmed.</p>
+        </div>
+      )}
       {group ? (
         <section className="card">
           <div className="page-head card-head">
@@ -226,14 +244,6 @@ export function BookingSummary({ booking, paymentInstructions, timeZone, currenc
         </section>
       )}
 
-      {saveLink}
-
-      {status === 'payment_submitted' && (
-        <div className="alert alert-info" role="status">
-          {latestProof && <p>Proof received {formatDateTimeInZone(latestProof.submitted_at, timeZone)}.</p>}
-          <p>The venue checks payments by hand. We'll email you when it's confirmed.</p>
-        </div>
-      )}
       {status === 'rejected' && (
         <div className="alert alert-error" role="status">
           <p>We couldn't verify your payment{lastRejection?.review_note ? ` (${lastRejection.review_note})` : ''}, so this booking was cancelled and the times were released.</p>

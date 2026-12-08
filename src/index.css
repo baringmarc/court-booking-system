@@ -688,7 +688,13 @@ a.tl-block:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px
 .booking-steps li + li::before { content: '→' / ''; color: var(--muted); }
 .booking-steps li.done { color: var(--text); }
 .booking-steps li.current { color: var(--text); font-weight: 700; text-decoration: underline; text-underline-offset: 0.25em; }
-.save-link { gap: 0.5rem; }
+/* T46.2: the guest's private link, a compact bar under the stepper rather than a card below the payment section. */
+.save-link-bar {
+  display: grid; gap: 0.375rem; padding: 0.625rem 0.75rem; border-radius: 10px;
+  border: 1px solid var(--border-strong); background: var(--pending-bg);
+}
+.save-link-bar p { margin: 0; }
+.save-link-title { margin: 0; font-size: 0.95rem; }
 
 .copy-row { display: flex; gap: 8px; }
 .copy-row input {
