@@ -185,12 +185,26 @@ describe('CheckoutPage with several runs: the list and the totals', () => {
   it('keeps the hold text, the Change time link, the details form and the waiver', async () => {
     vi.mocked(fetchVenueSettings).mockResolvedValue({ ...settings, waiver_text: 'You play at your own risk.' } as VenueSettings)
     renderCheckout(toRunsSearch(TWO_COURTS))
-    expect(await screen.findByText('After you reserve, we hold these times for 30 minutes while you pay by GCash, Maya or bank transfer.')).toBeInTheDocument()
+    expect(await screen.findByText('After you reserve, we hold these times for 30 minutes while you pay with GCash, Maya or a bank transfer.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Change time' }).getAttribute('href')).toContain('date=2030-01-07')
     expect(screen.getByRole('heading', { name: 'Your details' })).toBeInTheDocument()
     expect(screen.getByLabelText('Name')).toBeInTheDocument()
     expect(screen.getByText('You play at your own risk.')).toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: 'I have read and accept the waiver' })).toBeInTheDocument()
+  })
+})
+
+describe('CheckoutPage with several runs: the payment-methods line (T46.6)', () => {
+  it('online payments off: the hold line says "with GCash, Maya or a bank transfer"', async () => {
+    vi.mocked(fetchVenueSettings).mockResolvedValue({ ...settings, online_payments_enabled: false } as VenueSettings)
+    renderCheckout(toRunsSearch(TWO_COURTS))
+    expect(await screen.findByText('After you reserve, we hold these times for 30 minutes while you pay with GCash, Maya or a bank transfer.')).toBeInTheDocument()
+  })
+
+  it('online payments on: the hold line says "online with a card, GCash or Maya, or by bank transfer"', async () => {
+    vi.mocked(fetchVenueSettings).mockResolvedValue({ ...settings, online_payments_enabled: true } as VenueSettings)
+    renderCheckout(toRunsSearch(TWO_COURTS))
+    expect(await screen.findByText('After you reserve, we hold these times for 30 minutes while you pay online with a card, GCash or Maya, or by bank transfer.')).toBeInTheDocument()
   })
 })
 

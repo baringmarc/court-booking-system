@@ -1,4 +1,4 @@
-// T11.30: opened on a booking that waits for a new proof, the page scrolls the "Pay within" heading into view and focuses it.
+// T11.30 (heading renamed in T46.4): opened on a booking that waits for a new proof, the page scrolls the "Your courts are held" heading into view and focuses it.
 import { render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BookingDetail, PaymentAttempt } from './api'
@@ -33,10 +33,12 @@ const show = (overrides: Partial<BookingDetail>) =>
       now={new Date('2030-01-07T02:30:00.000Z')} />,
   )
 
+const HEADING = 'Your courts are held'
+
 describe('BookingSummary focus on a rejected proof (T11.30)', () => {
-  it('focuses the Pay within heading and scrolls it into view when a proof was rejected', () => {
+  it('focuses the pay heading and scrolls it into view when a proof was rejected', () => {
     show({ payments: [rejected('gcash')] })
-    const heading = screen.getByRole('heading', { name: /Pay within/ })
+    const heading = screen.getByRole('heading', { name: HEADING })
     expect(heading).toHaveAttribute('id', 'pay-heading')
     expect(heading).toHaveAttribute('tabindex', '-1')
     expect(heading).toHaveFocus()
@@ -45,18 +47,18 @@ describe('BookingSummary focus on a rejected proof (T11.30)', () => {
 
   it('does not steal focus on a fresh booking with no rejected proof', () => {
     show({ payments: [] })
-    expect(screen.getByRole('heading', { name: /Pay within/ })).not.toHaveFocus()
+    expect(screen.getByRole('heading', { name: HEADING })).not.toHaveFocus()
     expect(scrollIntoView).not.toHaveBeenCalled()
   })
 
   it('does not focus for a rejected PayMongo payment', () => {
     show({ payments: [rejected('paymongo')] })
-    expect(screen.getByRole('heading', { name: /Pay within/ })).not.toHaveFocus()
+    expect(screen.getByRole('heading', { name: HEADING })).not.toHaveFocus()
   })
 
   it('does not focus once the booking is no longer awaiting payment', () => {
     show({ status: 'payment_submitted', payments: [rejected('gcash')] })
-    expect(screen.queryByRole('heading', { name: /Pay within/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: HEADING })).not.toBeInTheDocument()
     expect(scrollIntoView).not.toHaveBeenCalled()
   })
 })

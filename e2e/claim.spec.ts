@@ -30,7 +30,7 @@ test('a guest booking shows up in My bookings after signing up with the same ema
 
   // As the owner now, the booking opens without the guest token.
   await expect(page).toHaveURL(new RegExp(`/booking/${reference}$`))
-  await expect(page.getByRole('definition').filter({ hasText: reference })).toBeVisible()
+  await expect(page.getByRole('definition').filter({ hasText: new RegExp(`^${reference}$`) })).toBeVisible()
 })
 
 // H14: keep last, after this file's own cleanup hooks.

@@ -133,7 +133,8 @@ describe('BookingSummary', () => {
     expect(screen.getByRole('heading', { name: 'Pay online' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Or pay manually' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Pay online with PayMongo' })).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('Online payment was cancelled.')
+    // T46.5: the pay card's copy chips have their own status regions, so find the notice by its text.
+    expect(screen.getByText('Online payment was cancelled.')).toHaveAttribute('role', 'status')
   })
 
   it('never shows a PayMongo payment as a failed proof', () => {

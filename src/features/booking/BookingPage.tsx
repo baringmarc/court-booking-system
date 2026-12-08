@@ -194,14 +194,14 @@ function SaveLinkCard({ url }: { url: string }) {
   }
 
   return (
-    <section className="card stack save-link">
-      <h2 className="card-head">Save this link</h2>
-      <p className="small">It's the only way to view and pay for this booking without an account. Bookmark it or copy it somewhere safe.</p>
+    <section className="save-link-bar" aria-labelledby="save-link-heading">
+      <h2 id="save-link-heading" className="save-link-title">Save this link</h2>
+      <p className="small">It's the only way back to this booking without an account. Bookmark it or copy it somewhere safe.</p>
       <div className="copy-row">
         <input readOnly value={url} aria-label="Private booking link" onFocus={(e) => e.target.select()} />
         <button type="button" className="btn btn-small" onClick={copy}>{copied ? 'Copied' : 'Copy link'}</button>
       </div>
-      <p className="small muted">Lost it later? Sign up with the email you booked with to find this booking in My bookings.</p>
+      <p className="small muted">Lost it? Sign up with the email you booked with to find it in My bookings.</p>
     </section>
   )
 }

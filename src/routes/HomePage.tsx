@@ -9,6 +9,7 @@ import { HomeBanner } from '../features/catalog/HomeBanner'
 import { summarizeSchedule } from '../features/catalog/hours'
 import { formatMoney } from '../lib/format'
 import { AmenityChips, InfoSections, QuickFacts, VenueAddress } from '../features/venue/VenueInfo'
+import { paymentMethodsPhrase } from '../features/booking/paymentMethods'
 
 export function HomePage() {
   const settings = useVenueSettings()
@@ -30,9 +31,7 @@ export function HomePage() {
         {settings.data && <VenueAddress address={settings.data.address} mapsUrl={settings.data.maps_url} />}
         <QuickFacts courtCount={courts.isSuccess ? courts.data.length : undefined} slotMinutes={settings.data?.slot_minutes} />
         <p className="lead">
-          {settings.data?.online_payments_enabled
-            ? 'Pick a court and a time, then pay online with a card, GCash or Maya, or by bank transfer.'
-            : 'Pick a court and a time, then pay with GCash, Maya or a bank transfer.'}
+          {`Pick a court and a time, then pay ${paymentMethodsPhrase(settings.data?.online_payments_enabled === true)}.`}
         </p>
         {/* The summary needs the court names too; a courts error shows under "Our courts". */}
         {(hours.isPending || (hours.isSuccess && hours.data.length > 0 && courts.isPending)) && <p className="muted">Loading court hours…</p>}

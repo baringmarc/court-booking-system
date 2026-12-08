@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { formatDateTimeInZone } from '../../lib/time'
 import type { PlayerCancel } from './cancellation'
 import { bookingErrorMessage } from './errors'
@@ -19,6 +19,11 @@ type Props = {
 export function CancelBooking({ check, timeZone, paid, pending, error, onCancel, courts = 1 }: Props) {
   const [confirming, setConfirming] = useState(false)
   const [reason, setReason] = useState('')
+  const reasonField = useRef<HTMLTextAreaElement>(null)
+  // Opening the confirmation puts the player in the reason field.
+  useEffect(() => {
+    if (confirming) reasonField.current?.focus()
+  }, [confirming])
 
   const all = courts > 1
   if (check.kind === 'not_active') return null
@@ -51,7 +56,7 @@ export function CancelBooking({ check, timeZone, paid, pending, error, onCancel,
           </p>
           <div className="field">
             <label htmlFor="cancel-reason">Reason (optional)</label>
-            <textarea id="cancel-reason" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+            <textarea id="cancel-reason" ref={reasonField} rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
           </div>
           <div className="form-actions">
             <button type="submit" className="btn btn-danger" disabled={pending}>

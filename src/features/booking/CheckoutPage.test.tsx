@@ -143,3 +143,17 @@ describe('CheckoutPage: promo row (T19.3)', () => {
   })
 })
 
+
+describe('CheckoutPage: the payment-methods line (T46.6)', () => {
+  it('online payments off: the hold line says "with GCash, Maya or a bank transfer"', async () => {
+    vi.mocked(fetchVenueSettings).mockResolvedValue({ ...settings, online_payments_enabled: false } as VenueSettings)
+    renderCheckout(MORNING[0].slot_start, 2)
+    expect(await screen.findByText('After you reserve, we hold these times for 30 minutes while you pay with GCash, Maya or a bank transfer.')).toBeInTheDocument()
+  })
+
+  it('online payments on: the hold line says "online with a card, GCash or Maya, or by bank transfer"', async () => {
+    vi.mocked(fetchVenueSettings).mockResolvedValue({ ...settings, online_payments_enabled: true } as VenueSettings)
+    renderCheckout(NIGHT[0].slot_start, 2)
+    expect(await screen.findByText('After you reserve, we hold these times for 30 minutes while you pay online with a card, GCash or Maya, or by bank transfer.')).toBeInTheDocument()
+  })
+})

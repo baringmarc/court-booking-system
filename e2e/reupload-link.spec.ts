@@ -49,7 +49,7 @@ test('a guest re-uploads a proof through the link in the rejection email', async
   await guest.goto(relative(link!))
   await expect(guest.getByText(reference).first()).toBeVisible()
   await expect(guest.getByRole('alert')).toContainText('Your last proof was not accepted: Screenshot is cut off')
-  await expect(guest.getByRole('heading', { name: /Pay within/ })).toBeFocused()
+  await expect(guest.getByRole('heading', { name: 'Your courts are held' })).toBeFocused()
   expect(await guest.evaluate<boolean>('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true)
   expect(await axeBothSchemes(guest)).toEqual([])
 

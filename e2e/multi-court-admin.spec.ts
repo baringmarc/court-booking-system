@@ -104,7 +104,7 @@ test.describe.serial('a guest pays a two-court checkout and staff review and can
     leadReference = new URL(bookingUrl).pathname.split('/').pop()!
 
     // The booking page: the whole checkout, one total, one payment path.
-    await expect(page.getByRole('heading', { name: 'Your courts', level: 2 })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Your courts', level: 2, exact: true })).toBeVisible()
     const courts = page.getByRole('list', { name: 'Courts in this booking' }).getByRole('listitem')
     await expect(courts).toHaveCount(2)
     await expect(courts.filter({ hasText: 'Badminton 1' })).toHaveCount(1)
@@ -176,7 +176,7 @@ test.describe.serial('a guest pays a two-court checkout and staff review and can
 
     // The guest's page: Confirmed, both courts.
     await openGuestLink(page, bookingUrl)
-    await expect(page.getByRole('heading', { name: 'Your courts', level: 2 })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Your courts', level: 2, exact: true })).toBeVisible()
     await expect(page.locator('.badge.status-confirmed')).toHaveCount(1)
     await expect(page.getByRole('list', { name: 'Courts in this booking' }).getByRole('listitem')).toHaveCount(2)
     await expect(page.getByRole('form', { name: 'Upload proof of payment' })).toHaveCount(0)
@@ -252,7 +252,7 @@ test('a signed-in player books two courts and My bookings lists one entry for th
     await expect(page.getByRole('heading', { name: 'Booking reserved' })).toBeVisible()
     const reference = new URL(page.url()).pathname.split('/').pop()!
     // The owner path (no token) shows the whole checkout too.
-    await expect(page.getByRole('heading', { name: 'Your courts', level: 2 })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Your courts', level: 2, exact: true })).toBeVisible()
     await expect(page.getByRole('list', { name: 'Courts in this booking' }).getByRole('listitem')).toHaveCount(2)
     await expect(fact(page, 'Total')).toHaveText(peso(courtTotal + FEE))
     const { bookings } = await groupOf(reference)
@@ -271,7 +271,7 @@ test('a signed-in player books two courts and My bookings lists one entry for th
     // The entry opens the lead's page: the whole checkout again.
     await entries.click()
     await expect(page).toHaveURL(/\/booking\/CB-[A-Z0-9]{6}$/)
-    await expect(page.getByRole('heading', { name: 'Your courts', level: 2 })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Your courts', level: 2, exact: true })).toBeVisible()
   } finally {
     await serviceClient().from('platform_pricing').update({ booking_fee: 0 }).eq('id', true).throwOnError()
   }

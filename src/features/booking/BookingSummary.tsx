@@ -15,6 +15,7 @@ import { nextSameTimeStart } from './rebook'
 import { RefundNotice } from './RefundNotice'
 import { groupDisplayStatus } from './group'
 import { BookedExtras } from './BookedExtras'
+import { CopyChip } from './CopyChip'
 
 type Props = {
   booking: BookingDetail
@@ -32,7 +33,7 @@ type Props = {
   paymentNotice?: ReactNode
   /** The cancel card (the page owns the cancel mutation); it renders nothing once the booking is inactive. */
   cancelSection?: ReactNode
-  /** A guest's "Save this link" notice, shown after the payment section (T27.3). */
+  /** A guest's "Save this link" bar, shown right under the steps line (T46.2). */
   saveLink?: ReactNode
   /** The venue's address (VenueLocation), shown before the payment history (T27.3). */
   venueLocation?: ReactNode
@@ -143,10 +144,38 @@ export function BookingSummary({ booking, paymentInstructions, timeZone, currenc
     payHeading.current?.scrollIntoView?.({ block: 'start' })
     payHeading.current?.focus({ preventScroll: true })
   }, [needsNewProof])
+  // A proof just sent (the status turns to payment_submitted while the page is open): bring the receipt into view.
+  // Arriving on a page that is already under review keeps focus where it is.
+  const submittedAlert = useRef<HTMLDivElement>(null)
+  const previousStatus = useRef(status)
+  useEffect(() => {
+    const was = previousStatus.current
+    previousStatus.current = status
+    if (status !== 'payment_submitted' || was === status) return
+    submittedAlert.current?.scrollIntoView?.({ block: 'start' })
+    submittedAlert.current?.focus({ preventScroll: true })
+  }, [status])
+  // A cancel that lands while the page is open (the player's own, or the venue's): bring the alert into view.
+  const cancelledAlert = useRef<HTMLDivElement>(null)
+  const statusBeforeCancel = useRef(status)
+  useEffect(() => {
+    const was = statusBeforeCancel.current
+    statusBeforeCancel.current = status
+    if (status !== 'cancelled' || was === status) return
+    cancelledAlert.current?.scrollIntoView?.({ block: 'start' })
+    cancelledAlert.current?.focus({ preventScroll: true })
+  }, [status])
 
   return (
     <div className="stack">
       <BookingSteps status={status} />
+      {saveLink}
+      {status === 'payment_submitted' && (
+        <div className="alert alert-info" role="status" tabIndex={-1} ref={submittedAlert}>
+          {latestProof && <p>Proof received {formatDateTimeInZone(latestProof.submitted_at, timeZone)}.</p>}
+          <p>The venue checks payments by hand. We'll email you when it's confirmed.</p>
+        </div>
+      )}
       {group ? (
         <section className="card">
           <div className="page-head card-head">
@@ -201,11 +230,16 @@ export function BookingSummary({ booking, paymentInstructions, timeZone, currenc
 
       {awaitingPayment && booking.expires_at && (
         <section className="card stack" aria-labelledby="pay-heading">
-          <h2 id="pay-heading" ref={payHeading} tabIndex={-1} className="card-head rose">Pay within <span className="countdown" role="timer">{formatRemaining(Date.parse(booking.expires_at) - now.getTime())}</span></h2>
+          <h2 id="pay-heading" ref={payHeading} tabIndex={-1} className="card-head rose">Your courts are held</h2>
+          <HoldTimer remainingMs={Date.parse(booking.expires_at) - now.getTime()} />
           <p className="muted small">
             We hold these times until the timer runs out. Pay {formatMoney(amounts.amount_due, currency)} using one of the
             options below, with <strong>{paymentReference}</strong> as the payment note.
           </p>
+          <dl className="pay-copy">
+            <div><dt>Amount due</dt><dd><CopyChip label="amount" value={Number(amounts.amount_due).toFixed(2)} text={formatMoney(amounts.amount_due, currency)} /></dd></div>
+            <div><dt>Payment note</dt><dd><CopyChip label="reference" value={paymentReference} text={paymentReference} /></dd></div>
+          </dl>
           {lastRejection && (
             <div className="alert alert-error" role="alert">
               <p>Your last proof was not accepted{lastRejection.review_note ? `: ${lastRejection.review_note}` : '.'}</p>
@@ -226,14 +260,6 @@ export function BookingSummary({ booking, paymentInstructions, timeZone, currenc
         </section>
       )}
 
-      {saveLink}
-
-      {status === 'payment_submitted' && (
-        <div className="alert alert-info" role="status">
-          {latestProof && <p>Proof received {formatDateTimeInZone(latestProof.submitted_at, timeZone)}.</p>}
-          <p>The venue checks payments by hand. We'll email you when it's confirmed.</p>
-        </div>
-      )}
       {status === 'rejected' && (
         <div className="alert alert-error" role="status">
           <p>We couldn't verify your payment{lastRejection?.review_note ? ` (${lastRejection.review_note})` : ''}, so this booking was cancelled and the times were released.</p>
@@ -248,7 +274,8 @@ export function BookingSummary({ booking, paymentInstructions, timeZone, currenc
         </div>
       )}
       {status === 'cancelled' && (
-        <div className="alert alert-error" role="status">
+        // The player's own cancel is calm news (info); the venue's keeps the error style.
+        <div className={`alert ${booking.cancelled_by_venue ? 'alert-error' : 'alert-info'}`} role="status" tabIndex={-1} ref={cancelledAlert}>
           {booking.cancelled_by_venue ? (
             <p>The venue cancelled this booking{booking.cancel_reason ? `: ${booking.cancel_reason}` : '.'}</p>
           ) : (
@@ -274,7 +301,8 @@ export function BookingSummary({ booking, paymentInstructions, timeZone, currenc
       {venueLocation}
       <MoveHistory booking={booking} timeZone={timeZone} />
       {cancelSection}
-      <PaymentHistory payments={booking.payments} timeZone={timeZone} currency={currency} />
+      <PaymentHistory payments={booking.payments} timeZone={timeZone} currency={currency}
+        group={group ? { amount_due: group.amount_due, courts: group.bookings.length } : undefined} />
       {booking.waiver_text && (
         <section className="card stack" aria-labelledby="waiver-heading">
           <h2 id="waiver-heading">Waiver you accepted</h2>
@@ -282,5 +310,19 @@ export function BookingSummary({ booking, paymentInstructions, timeZone, currenc
         </section>
       )}
     </div>
+  )
+}
+
+/** Under this much time left, the hold timer turns urgent (colour plus text, T46.4). */
+const URGENT_MS = 3 * 60 * 1000
+
+/** The sticky "Pay within" pill: stays in view while the player scrolls the pay card. */
+function HoldTimer({ remainingMs }: { remainingMs: number }) {
+  const urgent = remainingMs < URGENT_MS
+  return (
+    <p className={urgent ? 'hold-timer is-urgent' : 'hold-timer'}>
+      Pay within <span className="countdown" role="timer">{formatRemaining(remainingMs)}</span>
+      {urgent && <span className="hold-timer-note">Under 3 minutes left</span>}
+    </p>
   )
 }

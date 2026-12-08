@@ -688,7 +688,13 @@ a.tl-block:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px
 .booking-steps li + li::before { content: '→' / ''; color: var(--muted); }
 .booking-steps li.done { color: var(--text); }
 .booking-steps li.current { color: var(--text); font-weight: 700; text-decoration: underline; text-underline-offset: 0.25em; }
-.save-link { gap: 0.5rem; }
+/* T46.2: the guest's private link, a compact bar under the stepper rather than a card below the payment section. */
+.save-link-bar {
+  display: grid; gap: 0.375rem; padding: 0.625rem 0.75rem; border-radius: 10px;
+  border: 1px solid var(--border-strong); background: var(--pending-bg);
+}
+.save-link-bar p { margin: 0; }
+.save-link-title { margin: 0; font-size: 0.95rem; }
 
 .copy-row { display: flex; gap: 8px; }
 .copy-row input {
@@ -696,6 +702,22 @@ a.tl-block:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px
   border: 1px solid var(--border-strong); background: var(--field); color: var(--text);
 }
 .countdown { font-variant-numeric: tabular-nums; color: var(--accent); }
+/* T46.5: reference and amount with a one-tap copy in the pay card. */
+.copy-chip { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.copy-chip-text { font-weight: 600; font-variant-numeric: tabular-nums; }
+.pay-copy { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
+.pay-copy dt { font-size: 0.8rem; color: var(--muted); }
+.pay-copy dd { margin: 0; }
+/* T46.4: the hold timer is a pill that stays in view while the pay card scrolls; urgent under 3 minutes (colour plus text). */
+.hold-timer {
+  position: sticky; top: 8px; z-index: 2; align-self: flex-start; display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px;
+  margin: 0; padding: 6px 14px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border-strong);
+  font-weight: 600; box-shadow: 0 2px 6px rgb(0 0 0 / 0.08);
+}
+.hold-timer .countdown { font-size: 1.05rem; }
+.hold-timer.is-urgent { background: var(--danger); border-color: var(--danger); color: var(--danger-contrast); }
+.hold-timer.is-urgent .countdown { color: inherit; }
+.hold-timer-note { font-weight: 500; }
 .instructions { border-left: 3px solid var(--accent); padding-left: 12px; }
 .instructions p { margin-bottom: 8px; }
 .badge.status-pending_payment, .badge.status-payment_submitted { background: var(--pending-bg); color: var(--text); }
