@@ -14,7 +14,7 @@ export function Layout() {
   const { mainRef, skipToMain } = useMainFocus();
 
   return (
-    <div className="app">
+    <div className="app player">
       <a href="#main" className="skip-link" onClick={skipToMain}>
         Skip to main content
       </a>

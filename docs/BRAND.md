@@ -61,7 +61,7 @@ Flat geometric shapes (quarter circles, rings, arches, leaf and star cut-outs) i
 - **Light = the primary logo on cream; dark = the secondary logo on warm brown** (`prefers-color-scheme`). Dark: `--bg` brown, `--surface #45372f`, `--bg-alt #342924`, `--field #2f2521`, `--text` cream, `--line` soft brown.
 - **Highlights:** terracotta in light, dusty rose in dark (terracotta fails on brown). Links use `--highlight`.
 - **Status:** `--ok #4c6b3c` (sage in dark), `--err #a3361f` (`#f2b4a3` in dark), each with a soft background.
-- **Buttons:** pill (radius 30px), DM Sans bold 15px. Primary is sage with warm-brown text, hover `--sage-dark`. Ghost has a 1.5px `--text` outline. "Dark" button is `--text` on `--bg`.
+- **Buttons:** pill (radius 30px), DM Sans bold 15px. Primary is sage with warm-brown text, hover `--sage-dark`; the exception is the booking app's player side in light mode, where the primary is the ink green `#4c6b3c` with warm-white text so it stands apart from chips and tabs (T47.1, SPEC §10 2026-12-08). Ghost has a 1.5px `--text` outline. "Dark" button is `--text` on `--bg`.
 - **Inputs:** focus ring is `border-color: --text-soft` plus a 3px `rgba(183,196,168,.55)` sage glow. (Check this against the 3:1 non-text contrast rule in T11.1 before copying: the glow alone is too light on cream.)
 - **Type:** headings Fraunces 600, h1/h2 700; body DM Sans 500, buttons 700. Google Fonts link `DM Sans 500;700` and `Fraunces opsz 9..144, 600;700`. We plan to self-host instead (T11.1).
 - **Wordmark is live text:** lowercase Fraunces 700, 23px, beside a 38px tile, taking the theme text color. An optional `<b>` suffix uses `--highlight`.

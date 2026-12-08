@@ -132,7 +132,7 @@ function CopyNumber({ label, number }: { label: string; number: string }) {
   return (
     <p className="account-number">
       <span className="account-number-value">{number}</span>
-      <button type="button" className="btn btn-small tap-44" aria-label={`Copy the ${label} number`} onClick={copy}>
+      <button type="button" className="btn btn-small btn-outline tap-44" aria-label={`Copy the ${label} number`} onClick={copy}>
         {state === 'copied' ? 'Copied' : 'Copy'}
       </button>
       <span className="sr-only" role="status">

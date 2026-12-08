@@ -199,7 +199,7 @@ function SaveLinkCard({ url }: { url: string }) {
       <p className="small">It's the only way back to this booking without an account. Bookmark it or copy it somewhere safe.</p>
       <div className="copy-row">
         <input readOnly value={url} aria-label="Private booking link" onFocus={(e) => e.target.select()} />
-        <button type="button" className="btn btn-small" onClick={copy}>{copied ? 'Copied' : 'Copy link'}</button>
+        <button type="button" className="btn btn-small btn-outline" onClick={copy}>{copied ? 'Copied' : 'Copy link'}</button>
       </div>
       <p className="small muted">Lost it? Sign up with the email you booked with to find it in My bookings.</p>
     </section>
