@@ -154,6 +154,16 @@ export function BookingSummary({ booking, paymentInstructions, timeZone, currenc
     submittedAlert.current?.scrollIntoView?.({ block: 'start' })
     submittedAlert.current?.focus({ preventScroll: true })
   }, [status])
+  // A cancel that lands while the page is open (the player's own, or the venue's): bring the alert into view.
+  const cancelledAlert = useRef<HTMLDivElement>(null)
+  const statusBeforeCancel = useRef(status)
+  useEffect(() => {
+    const was = statusBeforeCancel.current
+    statusBeforeCancel.current = status
+    if (status !== 'cancelled' || was === status) return
+    cancelledAlert.current?.scrollIntoView?.({ block: 'start' })
+    cancelledAlert.current?.focus({ preventScroll: true })
+  }, [status])
 
   return (
     <div className="stack">
@@ -258,7 +268,8 @@ export function BookingSummary({ booking, paymentInstructions, timeZone, currenc
         </div>
       )}
       {status === 'cancelled' && (
-        <div className="alert alert-error" role="status">
+        // The player's own cancel is calm news (info); the venue's keeps the error style.
+        <div className={`alert ${booking.cancelled_by_venue ? 'alert-error' : 'alert-info'}`} role="status" tabIndex={-1} ref={cancelledAlert}>
           {booking.cancelled_by_venue ? (
             <p>The venue cancelled this booking{booking.cancel_reason ? `: ${booking.cancel_reason}` : '.'}</p>
           ) : (
