@@ -274,7 +274,8 @@ export function BookingSummary({ booking, paymentInstructions, timeZone, currenc
       {venueLocation}
       <MoveHistory booking={booking} timeZone={timeZone} />
       {cancelSection}
-      <PaymentHistory payments={booking.payments} timeZone={timeZone} currency={currency} />
+      <PaymentHistory payments={booking.payments} timeZone={timeZone} currency={currency}
+        group={group ? { amount_due: group.amount_due, courts: group.bookings.length } : undefined} />
       {booking.waiver_text && (
         <section className="card stack" aria-labelledby="waiver-heading">
           <h2 id="waiver-heading">Waiver you accepted</h2>

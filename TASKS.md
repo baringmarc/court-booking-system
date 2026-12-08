@@ -4,6 +4,7 @@ The working plan. [SPEC.md](SPEC.md) says **what** the product does; this file s
 
 ## Handoff
 
+- **M46 Booking page trust at the payment step recorded 2026-12-08** (`/implement`, breakdown approved by the user as drafted; branch `user-side-design-improvements`; UI only, no plan gate; T46.1 F3, T46.2 F10 + F24, T46.3 F36 + F11 + F35, T46.4 F22, T46.5 F19, T46.6 F21, T46.7 close-out; critique snapshot `.impeccable/critique/2026-12-08T04-10-06Z__localhost.md`, 25/40). **T46.1 done 2026-12-08** (a group's payment shows the checkout total; reviewer PASS, no findings). **Next task: T46.2** (status and save-link under the stepper; the user's call 2026-12-08: task by task, report after each and wait for the go-ahead).
 - **T45.1 done 2026-12-07** (the user's ask, outside `/implement`; UI only; reviewer PASS, full gate passed on run 4): Needs attention shows one card per multi-court checkout instead of one per court. Not committed (the user hasn't asked). Two flakes seen on the way (`scripts/lib/local-stack.test.ts` lock read race, `e2e/owner-invite-email.spec.ts:284` Edge Function 546); see T45.1's Notes.
 - **Merged `master` into this branch 2026-12-07** (PR #66, M43 Staff see operations only, `668e234`): staff see Today only (no Insights tab and no tab list, and `?view=insights` shows Today), and the setup checklist is for owners, as SPEC §10 2026-12-05 asks ("the Insights tab if M40 lands first"). Today at a glance is owner-only too (the user's call 2026-12-07; staff run none of its reads; SPEC §10 2026-12-07). CLAUDE.md keeps this branch's L8; master's interim L8 (check other worktrees until H21) was pruned as it asked, since H21 is done here. Master's H28 (`admin-settings` Saved locator) is folded into this branch's H28 (2).
 - **H28 done 2026-12-07** (reviewer PASS; `E2E_PORT`/`E2E_SITE_PORT` per worktree, defaults 5179/5180, and the exact "Saved" status waits; e2e and docs only).
@@ -4150,6 +4151,52 @@ Recorded 2026-12-07 (the user's ask, built outside `/implement`): a multi-court 
   - SPEC §7's Needs attention text and a §10 line.
 - **Acceptance:** unit tests for the grouping (one item per group, lead choice, the limit and "+N more" by checkout, the badge counting a checkout once, singles unchanged); component test: a two-court checkout's proof shows one card with "2 courts" and the summed amount, its Review link opens the lead; the existing `dashboard.live.test.ts` and Needs attention tests still pass; the full gate passes and the reviewer signs off.
 - **Notes:** done 2026-12-07, reviewer PASS (two minors: `dashboard.live.test.ts` still called `attentionTotal(items, counts)`, fixed to `attentionTotal(items)`; no e2e for a group checkout on the dashboard, not blocking, component tests cover it). Tests: `dashboard.attentionGroups.test.ts` and `NeedsAttention.groups.test.tsx` (new). Targeted e2e (`needs-attention`, `refunds`) 6/6 on both projects. Full gate: runs 1 and 2 each failed one unrelated flake (`scripts/lib/local-stack.test.ts` lock-file read race; `e2e/owner-invite-email.spec.ts:284` desktop, a local Edge Function 546), each passing alone; run 3 stopped for the review fixes; run 4 passed. SPEC §7 and a §10 row (with the known limit beyond the 200-row list); the owner manual got one sentence.
+
+## Milestone 46: Booking page trust at the payment step
+
+Recorded 2026-12-08 (`/implement`, the user's calls: nine findings of the 2026-12-08 interactive `/impeccable critique` of the player side, 25/40, snapshot `.impeccable/critique/2026-12-08T04-10-06Z__localhost.md`, local and gitignored; breakdown approved as drafted) on branch `user-side-design-improvements`. Findings F3, F10, F11, F19, F21, F22, F24, F35, F36. UI only: no migration, no Edge Function, no plan gate. The other findings (F1, F2 staging config, F4–F9, F12–F18, F20, F23, F25–F34, F37–F42) stay open and are not in this milestone. Tasks run in order (T46.2–T46.4 all edit `BookingSummary.tsx`).
+
+### [x] T46.1 A group's payment shows the checkout total (F3, P1)
+- **Depends:** none
+- **Files:** `src/features/booking/PaymentHistory.tsx`, `src/features/booking/BookingSummary.tsx` (the call), its tests, `e2e/` specs that read the Payments card (L8 grep first).
+- **Do:** on a booking that belongs to a checkout (`booking.group`), the Payments card shows the checkout's amount, not the viewed booking's share: "₱1,060 · covers 2 courts" (one proof or one PayMongo payment pays every court, SPEC §4; stored as one row per court). A single booking's row is unchanged. SPEC §7 and a §10 line.
+- **Acceptance:** component test: a two-court checkout whose payment row holds the lead's ₱660 of ₱1,060 shows ₱1,060 and "covers 2 courts"; a single booking and the replaced/rejected/online labels are unchanged; the full gate passes and the reviewer signs off.
+- **Notes:** done 2026-12-08, reviewer PASS, no findings. `PaymentHistory` takes `group` (`amount_due`, courts); with 2+ courts each row reads "<method> · <group Total> · covers N courts". Tests: `src/features/booking/PaymentHistory.group.test.tsx`, `src/features/booking/BookingSummary.groupPayment.test.tsx` (new, test-writer; 3 red before the build, 3 guards). No e2e reads the Payments card (grepped `e2e/`). Full gate passed before review. SPEC §7 and a §10 row.
+
+### [ ] T46.2 Status and save-link sit under the stepper (F10, F24)
+- **Depends:** T46.1
+- **Files:** `src/features/booking/BookingSummary.tsx`, `src/features/booking/BookingPage.tsx` (`SaveLinkCard`), `src/index.css`, its tests, `e2e/a11y.spec.ts`, `e2e/guest-and-review.spec.ts`, `e2e/player.spec.ts`.
+- **Do:** the "Proof received" status alert renders directly under the stepper and takes focus (scrolling into view) after a proof is sent; the guest "Save this link" becomes a compact bar under the stepper (copy button kept) instead of a card below the payment section. The `Save this link` heading's accessible name stays unless L8's grep shows a need to change it.
+- **Acceptance:** component tests for the order (stepper, status/save-link, then the payment card) and the focus after upload; e2e on both projects still pass; the full gate passes and the reviewer signs off.
+
+### [ ] T46.3 A cancelled booking reads calm and visible (F36, F11, F35)
+- **Depends:** T46.2
+- **Files:** `src/features/booking/BookingSummary.tsx`, `src/features/booking/CancelBooking.tsx`, `src/features/booking/BookingPage.tsx`, `src/index.css`, its tests, `e2e/` cancel specs.
+- **Do:** a booking the player cancelled shows an info-style alert (not `alert-error`) with the times-released and refund line and the venue contact where one exists; a venue cancellation keeps its error style. After a cancel succeeds the status alert is scrolled into view and focused. Opening the cancel confirmation moves focus to the reason field.
+- **Acceptance:** component tests (info vs error, focus on open, focus/scroll after cancel); e2e cancel flow on both projects; the full gate passes and the reviewer signs off.
+
+### [ ] T46.4 Reserved header and timer (F22)
+- **Depends:** T46.3
+- **Files:** `src/features/booking/BookingSummary.tsx`, `src/index.css`, its tests.
+- **Do:** the pay card's heading reassures ("Your courts are held"), keeping the timer as `role="timer"`; the timer is a sticky pill that doesn't scroll away and turns to the danger style under 3 minutes (colour plus text, not colour alone). `BookingSummary.focus.test.tsx` still finds its heading.
+- **Acceptance:** component tests (heading, timer role, danger class under 3 minutes and not above); the full gate passes and the reviewer signs off.
+
+### [ ] T46.5 Copyable reference and amount (F19)
+- **Depends:** T46.4
+- **Files:** `src/features/booking/BookingSummary.tsx`, a small copy-chip component, `src/index.css`, its tests.
+- **Do:** the payment note (reference) and the amount due in the pay card each get a copy button with a "Copied" status, with the clipboard failure handled as `SaveLinkCard` does.
+- **Acceptance:** component tests (copies the reference and the amount, shows Copied, failure shows nothing broken); axe clean; the full gate passes and the reviewer signs off.
+
+### [ ] T46.6 Checkout copy names the payment methods the venue offers (F21)
+- **Depends:** T46.5
+- **Files:** `src/features/booking/CheckoutPage.tsx`, `src/features/booking/GroupCheckout.tsx`, `src/routes/HomePage.tsx`, one shared helper, its tests, `e2e/` specs that read the old line (L2 grep).
+- **Do:** one helper returns the payment-methods line from `online_payments_enabled`; checkout, group checkout and the home lead use it (card or online when on, GCash, Maya or bank transfer when off). SPEC copy grep.
+- **Acceptance:** unit test for both settings; component tests for both checkouts; the full gate passes and the reviewer signs off.
+
+### [ ] T46.7 Close out M46
+- **Depends:** T46.1–T46.6
+- **Do:** re-run `/impeccable critique` on the player side and record the score against 25/40 in the Notes; SPEC §9 item 46 ✅ (after the reviewer's PASS), §10 close-out row; Handoff. Release is the user's merge.
+- **Acceptance:** the full gate passes, the milestone reviewer signs off, the retro runs (`/implement milestone` mode) or is offered.
 
 ## Harness backlog
 - [x] H1 Vitest + `npm run verify` (typecheck, lint, test, build)
