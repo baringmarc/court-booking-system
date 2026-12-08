@@ -36,7 +36,7 @@ test('a signed-in player books with prefilled details and sees it without a toke
   const reference = new URL(page.url()).pathname.split('/').pop()!
   await page.reload()
   // The reference sits in the booking facts (a <dd>) and again in the payment note; check the facts.
-  await expect(page.getByRole('definition').filter({ hasText: reference })).toBeVisible()
+  await expect(page.getByRole('definition').filter({ hasText: new RegExp(`^${reference}$`) })).toBeVisible()
   await expect(page.getByRole('definition').filter({ hasText: `${E2E_PREFIX} Player` })).toBeVisible()
   await expect(page.getByText('Waiting for payment')).toBeVisible()
 })

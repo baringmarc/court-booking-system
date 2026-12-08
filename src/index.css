@@ -702,6 +702,12 @@ a.tl-block:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px
   border: 1px solid var(--border-strong); background: var(--field); color: var(--text);
 }
 .countdown { font-variant-numeric: tabular-nums; color: var(--accent); }
+/* T46.5: reference and amount with a one-tap copy in the pay card. */
+.copy-chip { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.copy-chip-text { font-weight: 600; font-variant-numeric: tabular-nums; }
+.pay-copy { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
+.pay-copy dt { font-size: 0.8rem; color: var(--muted); }
+.pay-copy dd { margin: 0; }
 /* T46.4: the hold timer is a pill that stays in view while the pay card scrolls; urgent under 3 minutes (colour plus text). */
 .hold-timer {
   position: sticky; top: 8px; z-index: 2; align-self: flex-start; display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px;

@@ -15,6 +15,7 @@ import { nextSameTimeStart } from './rebook'
 import { RefundNotice } from './RefundNotice'
 import { groupDisplayStatus } from './group'
 import { BookedExtras } from './BookedExtras'
+import { CopyChip } from './CopyChip'
 
 type Props = {
   booking: BookingDetail
@@ -235,6 +236,10 @@ export function BookingSummary({ booking, paymentInstructions, timeZone, currenc
             We hold these times until the timer runs out. Pay {formatMoney(amounts.amount_due, currency)} using one of the
             options below, with <strong>{paymentReference}</strong> as the payment note.
           </p>
+          <dl className="pay-copy">
+            <div><dt>Amount due</dt><dd><CopyChip label="amount" value={Number(amounts.amount_due).toFixed(2)} text={formatMoney(amounts.amount_due, currency)} /></dd></div>
+            <div><dt>Payment note</dt><dd><CopyChip label="reference" value={paymentReference} text={paymentReference} /></dd></div>
+          </dl>
           {lastRejection && (
             <div className="alert alert-error" role="alert">
               <p>Your last proof was not accepted{lastRejection.review_note ? `: ${lastRejection.review_note}` : '.'}</p>
