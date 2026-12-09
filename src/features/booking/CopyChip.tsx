@@ -17,7 +17,7 @@ export function CopyChip({ label, value, text }: { label: string; value: string;
   return (
     <span className="copy-chip">
       <span className="copy-chip-text">{text}</span>
-      <button type="button" className="btn btn-small" onClick={copy}>{copied ? 'Copied' : `Copy ${label}`}</button>
+      <button type="button" className="btn btn-small btn-outline" onClick={copy}>{copied ? 'Copied' : `Copy ${label}`}</button>
       <span role="status" className="sr-only">{copied ? 'Copied' : ''}</span>
     </span>
   )

@@ -116,3 +116,19 @@ describe('Layout focus', () => {
     expect(screen.getByText('hash:#token=secret')).toBeInTheDocument()
   })
 })
+
+describe('Layout player scope (T47.1)', () => {
+  it('the public layout root carries app and player, so player-only button colours apply', () => {
+    renderLayout()
+    const root = screen.getByRole('main').closest('.app')
+    expect(root).toHaveClass('app', 'player')
+  })
+
+  it('the header Log in link stays a primary button when signed out', () => {
+    renderLayout()
+    const login = screen.getByRole('link', { name: 'Log in' })
+    expect(login).toHaveClass('btn')
+    expect(login).not.toHaveClass('btn-outline')
+    expect(login).not.toHaveClass('btn-ghost')
+  })
+})

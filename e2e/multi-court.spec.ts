@@ -93,7 +93,13 @@ test.describe('multi-court checkout', () => {
     const bar = page.getByRole('region', { name: 'Your selection' })
     await expect(bar).toContainText('2 times · 2 courts')
     await expect(bar).toContainText(`Court ${peso(courtTotal)} + booking fee ${peso(FEE)} = ${peso(courtTotal + FEE)}`)
+    // T47.3: the times are collapsed behind a toggle until opened.
+    await expect(bar.getByRole('list', { name: 'Selected times' })).toHaveCount(0)
+    await bar.getByRole('button', { name: 'Show times', exact: true }).click()
+    await expect(bar.getByRole('button', { name: 'Hide times', exact: true })).toHaveAttribute('aria-expanded', 'true')
     await expect(bar.getByRole('list', { name: 'Selected times' }).getByRole('listitem')).toHaveCount(2)
+    await bar.getByRole('button', { name: 'Hide times', exact: true }).click()
+    await expect(bar.getByRole('list', { name: 'Selected times' })).toHaveCount(0)
     await expectCleanAndFits(page, '/book with two runs')
 
     await bar.getByRole('button', { name: 'Continue' }).click()

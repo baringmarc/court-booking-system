@@ -113,6 +113,14 @@
   }
 }
 
+/* T47.1 (F2): on the player side (Layout's `app player`) the Plotline default's primary is a saturated accent fill with
+   light text, so it no longer looks like the copy chips or the nav. Admin keeps the sage --btn. The presets already
+   fill their buttons with their accent, and Plotline dark keeps its sage fill (the restore below). */
+:root:not([data-theme]) .player { --btn: var(--accent); --btn-hover: #3d5730; --btn-text: var(--warm-white); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .player { --btn: var(--sage); --btn-hover: #c9d4bc; --btn-text: var(--brown); }
+}
+
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); }
 h1, h2, h3 { font-family: var(--serif); font-weight: 600; line-height: 1.2; margin: 0 0 0.5rem; }
@@ -146,6 +154,8 @@ img, svg { display: block; }
 .nav a:hover { color: var(--text); }
 /* The current page's tab is filled like a primary button (sage, brown text), with the ink edge so it reads as a shape. */
 .nav a.active { color: var(--btn-text); background: var(--btn); box-shadow: inset 0 0 0 1.5px var(--accent); font-weight: 700; }
+/* T47.1 (F2): the player's current page is underlined, not a filled pill that reads as a button. */
+.player .nav a.active { color: var(--text); background: transparent; box-shadow: inset 0 -2px 0 var(--accent); border-radius: 0; }
 .venue-name { font-family: var(--serif); font-size: 1.15rem; letter-spacing: -0.01em; }
 .auth-area { margin-left: auto; display: flex; align-items: center; gap: 8px; min-width: 0; }
 .user-name { color: var(--muted); font-size: 0.875rem; max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -504,6 +514,18 @@ button.day:focus-visible, .slot:focus-visible { outline: 2px solid var(--accent)
 .slot-grid tbody th { height: 44px; }
 .slot-span .slot { height: 100%; }
 .slot-range { display: block; font-size: 0.75rem; font-weight: 400; }
+/* T47.4: when courts overflow to the right, the region's right edge fades and a short cue sits above it, until the
+   region is scrolled to its end (SlotGrid measures). The fade never takes clicks. */
+.slot-grid-wrap { position: relative; }
+.slot-grid-fade::after { content: ''; position: absolute; top: 1px; right: 1px; bottom: 1px; width: 32px; pointer-events: none; border-radius: 0 7px 7px 0; background: linear-gradient(to right, transparent, var(--surface)); z-index: 2; }
+.slot-grid-cue { margin: 0 0 6px; text-align: right; font-size: 0.8rem; color: var(--muted); }
+.slot-grid-cue::after { content: ' \2192'; }
+/* On phones the time column takes less room, so more of the courts show: the end time drops to a smaller second line. */
+.slot-grid .slot-time { white-space: nowrap; }
+@media (max-width: 480px) {
+  .slot-grid tbody th { padding: 0 4px; font-size: 0.75rem; line-height: 1.2; }
+  .slot-grid .slot-time-end { display: block; font-size: 0.7rem; }
+}
 .slot {
   width: 100%; min-width: 64px; min-height: 44px; font: inherit; font-weight: 700;
   border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer;
@@ -665,6 +687,8 @@ a.tl-block:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px
 /* T33.3: several times in one checkout. The bar lists each with its own Remove and scrolls inside itself on a short
    phone screen, so the grid above stays reachable. */
 .selection-bar:has(.selection-runs) { max-height: 50vh; overflow-y: auto; }
+/* T47.3: the toggle sits under the summary; the opened list scrolls inside the bar. */
+.selection-toggle { align-self: flex-start; margin-top: 2px; }
 .selection-runs { list-style: none; margin: 4px 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .selection-runs li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 .selection-runs li span { min-width: 0; overflow-wrap: anywhere; }
@@ -688,10 +712,11 @@ a.tl-block:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px
 .booking-steps li + li::before { content: '→' / ''; color: var(--muted); }
 .booking-steps li.done { color: var(--text); }
 .booking-steps li.current { color: var(--text); font-weight: 700; text-decoration: underline; text-underline-offset: 0.25em; }
-/* T46.2: the guest's private link, a compact bar under the stepper rather than a card below the payment section. */
+/* T46.2: the guest's private link, a compact bar under the stepper rather than a card below the payment section.
+   T47.2: a neutral tint, not the rose status tint, so it doesn't read as an alert. */
 .save-link-bar {
   display: grid; gap: 0.375rem; padding: 0.625rem 0.75rem; border-radius: 10px;
-  border: 1px solid var(--border-strong); background: var(--pending-bg);
+  border: 1px solid var(--border); background: color-mix(in srgb, var(--text) 4%, var(--surface));
 }
 .save-link-bar p { margin: 0; }
 .save-link-title { margin: 0; font-size: 0.95rem; }
@@ -986,6 +1011,9 @@ a.venue-address:focus-visible { outline: 2px solid var(--accent); outline-offset
     color var(--dur-fast) ease-out, box-shadow var(--dur-fast) ease-out, transform var(--dur-fast) ease-out;
 }
 .btn:active:not(:disabled) { transform: scale(0.97); }
+/* T47.1: a selected slot snaps to its fill. Fading brown text to light over the darker fill passes through a mix
+   below 4.5:1 (axe caught it mid-fade). */
+.slot.slot-selected { transition: none; }
 /* A <details> grows to its height instead of jumping open (::details-content with interpolate-size; browsers
    without them open at once). Its own rule: an unknown pseudo-element would void a whole selector list. */
 details::details-content {
