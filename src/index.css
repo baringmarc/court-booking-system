@@ -514,6 +514,18 @@ button.day:focus-visible, .slot:focus-visible { outline: 2px solid var(--accent)
 .slot-grid tbody th { height: 44px; }
 .slot-span .slot { height: 100%; }
 .slot-range { display: block; font-size: 0.75rem; font-weight: 400; }
+/* T47.4: when courts overflow to the right, the region's right edge fades and a short cue sits above it, until the
+   region is scrolled to its end (SlotGrid measures). The fade never takes clicks. */
+.slot-grid-wrap { position: relative; }
+.slot-grid-fade::after { content: ''; position: absolute; top: 1px; right: 1px; bottom: 1px; width: 32px; pointer-events: none; border-radius: 0 7px 7px 0; background: linear-gradient(to right, transparent, var(--surface)); z-index: 2; }
+.slot-grid-cue { margin: 0 0 6px; text-align: right; font-size: 0.8rem; color: var(--muted); }
+.slot-grid-cue::after { content: ' \2192'; }
+/* On phones the time column takes less room, so more of the courts show: the end time drops to a smaller second line. */
+.slot-grid .slot-time { white-space: nowrap; }
+@media (max-width: 480px) {
+  .slot-grid tbody th { padding: 0 4px; font-size: 0.75rem; line-height: 1.2; }
+  .slot-grid .slot-time-end { display: block; font-size: 0.7rem; }
+}
 .slot {
   width: 100%; min-width: 64px; min-height: 44px; font: inherit; font-weight: 700;
   border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer;
