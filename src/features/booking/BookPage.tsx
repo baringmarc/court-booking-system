@@ -186,6 +186,8 @@ function BookingBoard({ settings, courts, hours }: { settings: VenueSettings; co
 
       {summary && !availability.isError && (
         <SelectionBar
+          // T47.3: a new multi-run bar starts collapsed again after the selection drops to one run.
+          key={summary.runs.length > 1 ? 'multi' : 'single'}
           summary={summary}
           courtName={courtName}
           date={todayInZone(tz, new Date(summary.runs[0].start))}

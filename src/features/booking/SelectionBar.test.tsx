@@ -110,9 +110,12 @@ const multi = (runs: RunSummary[], courtCount: number): SelectionSummary => ({
   runs, courtCount, total: runs.reduce((sum, r) => sum + r.total, 0), promoLabels: [...new Set(runs.flatMap((r) => r.promoLabels))],
 })
 
+const openTimes = (region: HTMLElement) => userEvent.click(within(region).getByRole('button', { name: 'Show times' }))
+
 describe('SelectionBar with several runs (T33.3)', () => {
-  it('two runs on two courts: "2 times · 2 courts", the date with the total hours, and one item per run', () => {
+  it('two runs on two courts: "2 times · 2 courts", the date with the total hours, and one item per run', async () => {
     const region = renderBar(multi([r1, r2], 2))
+    await openTimes(region)
     expect(region.querySelector('strong')).toHaveTextContent(/^2 times · 2 courts$/)
     expect(region).toHaveTextContent(`${formatDateLabel('2030-01-07', 'Asia/Manila')} · 3 hours`)
     const items = within(within(region).getByRole('list', { name: 'Selected times' })).getAllByRole('listitem')
@@ -123,16 +126,18 @@ describe('SelectionBar with several runs (T33.3)', () => {
     expect(within(region).getByRole('button', { name: 'Remove Badminton 2, 5 PM–7 PM' })).toBeInTheDocument()
   })
 
-  it('two runs on one court: "2 times · 1 court" (singular)', () => {
+  it('two runs on one court: "2 times · 1 court" (singular)', async () => {
     const region = renderBar(multi([r1, r3], 1))
+    await openTimes(region)
     expect(region.querySelector('strong')).toHaveTextContent(/^2 times · 1 court$/)
     const items = within(region).getAllByRole('listitem')
     expect(items[0]).toHaveTextContent('Badminton 1, 3 PM–4 PM')
     expect(items[1]).toHaveTextContent('Badminton 1, 8 PM–9 PM')
   })
 
-  it('three runs on two courts: "3 times · 2 courts", 4 hours', () => {
+  it('three runs on two courts: "3 times · 2 courts", 4 hours', async () => {
     const region = renderBar(multi([r1, r2, r3], 2))
+    await openTimes(region)
     expect(region.querySelector('strong')).toHaveTextContent(/^3 times · 2 courts$/)
     expect(region).toHaveTextContent('· 4 hours')
     expect(within(region).getAllByRole('listitem')).toHaveLength(3)
@@ -141,6 +146,7 @@ describe('SelectionBar with several runs (T33.3)', () => {
   it('the Remove button of a run calls onRemoveRun with that run only', async () => {
     const onRemoveRun = vi.fn()
     const region = renderBar(multi([r1, r2], 2), 0, { onRemoveRun })
+    await openTimes(region)
     await userEvent.click(within(region).getByRole('button', { name: 'Remove Badminton 2, 5 PM–7 PM' }))
     expect(onRemoveRun).toHaveBeenCalledTimes(1)
     expect(onRemoveRun).toHaveBeenCalledWith(r2)
@@ -183,5 +189,69 @@ describe('SelectionBar with several runs (T33.3)', () => {
     await userEvent.click(within(region).getByRole('button', { name: 'Continue' }))
     expect(onClear).toHaveBeenCalledTimes(1)
     expect(onContinue).toHaveBeenCalledTimes(1)
+  })
+})
+
+// T47.3: with two or more runs the list of times is collapsed behind one toggle; one run has no toggle.
+describe('SelectionBar collapse (T47.3)', () => {
+  it('collapsed by default: no list, no Remove buttons, the toggle says "Show times" with aria-expanded false', () => {
+    const region = renderBar(multi([r1, r2], 2), 10)
+    expect(within(region).queryByRole('list', { name: 'Selected times' })).not.toBeInTheDocument()
+    expect(within(region).queryByRole('button', { name: /^Remove/ })).not.toBeInTheDocument()
+    const toggle = within(region).getByRole('button', { name: 'Show times' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('collapsed still shows the summary line, date and hours, total, breakdown, Clear and Continue', () => {
+    const region = renderBar(multi([r1, r2], 2), 10)
+    expect(region.querySelector('strong')).toHaveTextContent(/^2 times · 2 courts$/)
+    expect(region).toHaveTextContent(`${formatDateLabel('2030-01-07', 'Asia/Manila')} · 3 hours`)
+    expect(region).toHaveTextContent('Court ₱1,150 + booking fee ₱10 = ₱1,160')
+    expect(region.querySelector('.selection-total strong')).toHaveTextContent(/^₱1,160$/)
+    expect(within(region).getByRole('button', { name: 'Clear' })).toBeInTheDocument()
+    expect(within(region).getByRole('button', { name: 'Continue' })).toBeInTheDocument()
+  })
+
+  it('the toggle opens the list: "Hide times", aria-expanded true, aria-controls is the list id, one item per run', async () => {
+    const region = renderBar(multi([r1, r2], 2))
+    await openTimes(region)
+    const toggle = within(region).getByRole('button', { name: 'Hide times' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(within(region).queryByRole('button', { name: 'Show times' })).not.toBeInTheDocument()
+    const list = within(region).getByRole('list', { name: 'Selected times' })
+    expect(list.id).not.toBe('')
+    expect(toggle).toHaveAttribute('aria-controls', list.id)
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2)
+    expect(within(list).getByRole('button', { name: 'Remove Badminton 1, 3 PM–4 PM' })).toBeInTheDocument()
+  })
+
+  it('Remove works after opening and calls onRemoveRun with that run', async () => {
+    const onRemoveRun = vi.fn()
+    const region = renderBar(multi([r1, r2], 2), 0, { onRemoveRun })
+    await openTimes(region)
+    await userEvent.click(within(region).getByRole('button', { name: 'Remove Badminton 1, 3 PM–4 PM' }))
+    expect(onRemoveRun).toHaveBeenCalledWith(r1)
+  })
+
+  it('the toggle closes the list again', async () => {
+    const region = renderBar(multi([r1, r2], 2))
+    await openTimes(region)
+    await userEvent.click(within(region).getByRole('button', { name: 'Hide times' }))
+    expect(within(region).queryByRole('list', { name: 'Selected times' })).not.toBeInTheDocument()
+    expect(within(region).queryByRole('button', { name: /^Remove/ })).not.toBeInTheDocument()
+    expect(within(region).getByRole('button', { name: 'Show times' })).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('Continue works while collapsed', async () => {
+    const onContinue = vi.fn()
+    const region = renderBar(multi([r1, r2], 2), 0, { onContinue })
+    await userEvent.click(within(region).getByRole('button', { name: 'Continue' }))
+    expect(onContinue).toHaveBeenCalledTimes(1)
+  })
+
+  it('a single run has no toggle and no list', () => {
+    const region = renderBar(base)
+    expect(within(region).queryByRole('button', { name: /times$/ })).not.toBeInTheDocument()
+    expect(within(region).queryByRole('list', { name: 'Selected times' })).not.toBeInTheDocument()
   })
 })
