@@ -19,6 +19,7 @@ import { paymongoReturnState, readPaidParam, readReturnState, recallCheckoutStar
 import { ProofForm } from './ProofForm'
 import { ACCOUNT_PREFIX } from './proofInput'
 import { useNow } from './useNow'
+import { displayStatus } from './status'
 import { errorMessage } from '../../lib/errors'
 
 export function BookingPage() {
@@ -108,7 +109,8 @@ export function BookingPage() {
               <ProofUpload key={booking.data.payments.length} booking={booking.data} token={token} currency={settings.data.currency}
                 method={paidWith} onMethodChange={setPaidWith} />
             }
-            saveLink={token !== null ? <SaveLinkCard url={window.location.origin + location.pathname + location.hash} /> : undefined}
+            // Not on a cancelled booking or an expired hold: nothing is left to come back to (T47.2).
+            saveLink={token !== null && !['cancelled', 'expired'].includes(displayStatus(booking.data, now)) ? <SaveLinkCard url={window.location.origin + location.pathname + location.hash} /> : undefined}
             venueLocation={<VenueLocation address={settings.data.address} mapsUrl={settings.data.maps_url} />}
             cancelSection={
               <CancelSection booking={booking.data} token={token} timeZone={settings.data.timezone}
