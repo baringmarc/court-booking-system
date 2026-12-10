@@ -28,7 +28,7 @@ vi.mock('../../lib/supabase', () => {
 import { accountKeys } from '../account/hooks'
 import { fetchMyBookings } from '../account/api'
 import {
-  adminKeys, fetchActiveMovedParts, fetchAdminBookings, fetchBookingsForExport, fetchEarnings, fetchPaymentsForExport,
+  adminKeys, fetchActiveMovedParts, fetchAdminBookings, fetchBookingsForExport, fetchDailyBookings, fetchEarnings, fetchPaymentsForExport,
   fetchProofQueueCount,
 } from './api'
 import { DEFAULT_FILTERS } from './bookingFilters'
@@ -58,6 +58,12 @@ describe('admin reads filter on the current venue (T13.4)', () => {
   it('fetchBookingsForExport', async () => {
     await fetchBookingsForExport('2030-01-01T00:00:00Z', '2030-02-01T00:00:00Z')
     expect(reads('bookings')[0].eqs).toContainEqual(['venue_id', VENUE_ID])
+  })
+
+  it('fetchDailyBookings (T48.1)', async () => {
+    await fetchDailyBookings('2030-01-01T00:00:00Z', '2030-01-02T00:00:00Z')
+    expect(reads('bookings')[0].eqs).toContainEqual(['venue_id', VENUE_ID])
+    expect(reads('bookings')[0].eqs).toContainEqual(['status', 'confirmed'])
   })
 
   it('fetchPaymentsForExport', async () => {

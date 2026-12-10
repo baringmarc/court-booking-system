@@ -3,7 +3,7 @@
 // Building an Intl.DateTimeFormat is far slower than using one, and these helpers run once per rendered slot,
 // so formatters are cached by locale, zone and options (H12).
 const formatters = new Map<string, Intl.DateTimeFormat>()
-function formatter(locale: string, options: Intl.DateTimeFormatOptions) {
+export function formatter(locale: string, options: Intl.DateTimeFormatOptions) {
   const key = `${locale}|${JSON.stringify(options)}`
   let f = formatters.get(key)
   if (!f) {

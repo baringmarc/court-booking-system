@@ -87,7 +87,7 @@ async function main() {
     await shoot(page, 'courts-desktop.png')
 
     await page.goto(`${BASE}/admin/reports`)
-    await page.getByRole('heading', { name: 'Statement' }).waitFor()
+    await page.getByRole('heading', { name: 'Reports', level: 1 }).waitFor()
     await shoot(page, 'reports-desktop.png')
 
     await page.goto(`${BASE}/admin/settings`)

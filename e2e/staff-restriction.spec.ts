@@ -35,7 +35,7 @@ test('staff see operations links but not Earnings, Reports or Settings, and the 
     await page.goto(path)
     await expect(page.getByRole('heading', { name: 'Owners only', level: 1 })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Venue settings' })).toHaveCount(0)
-    await expect(page.getByRole('heading', { name: 'Statement' })).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: 'Reports', level: 1 })).toHaveCount(0)
   }
 
   await page.goto('/admin/settings')
@@ -68,7 +68,7 @@ test('an owner still sees Earnings, Reports, Settings and the Settings page', as
   await expect(page.getByRole('heading', { name: 'Venue settings' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Owners only' })).toHaveCount(0)
   await page.goto('/admin/reports')
-  await expect(page.getByRole('heading', { name: 'Statement' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Reports', level: 1 })).toBeVisible()
 })
 
 // H14: keep last, after this file's own cleanup hooks.

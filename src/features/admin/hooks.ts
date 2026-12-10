@@ -10,6 +10,7 @@ import {
   type VenueExtraInput,
   createWalkIn,
   fetchActiveMovedParts,
+  fetchDailyBookings,
   fetchAdminBookings,
   fetchAdminGroup,
   fetchBookingsForExport,
@@ -207,6 +208,11 @@ export function usePaymentsInRange(startIso: string, endIso: string, enabled = t
     enabled,
     placeholderData: keepPreviousData,
   })
+}
+
+/** T48.1: the confirmed bookings played on one venue day, for Reports > Daily bookings. */
+export function useDailyBookings(startIso: string, endIso: string) {
+  return useQuery({ queryKey: adminKeys.dailyBookings(startIso, endIso), queryFn: () => fetchDailyBookings(startIso, endIso), staleTime: 30_000 })
 }
 
 /** T40.4: the light bookings read in a range (the headline numbers' bookings trend). */
