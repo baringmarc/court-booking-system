@@ -11,7 +11,7 @@
 -- Fixture: venue A and venue B (both active), each with staff, courts, bookings, payments, charges and an invoice.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(85);
+select plan(86);
 
 -- ---------------------------------------------------------------- helpers
 create function pg_temp.as_user(p_user uuid) returns void language sql as $$
@@ -471,6 +471,10 @@ select is(pg_temp.hint_of($$ select * from public.review_payment('b1000000-0000-
   'review_payment: staff A cannot reject a payment of venue B');
 select is(pg_temp.hint_of($$ select * from fx, public.create_walk_in('c0000000-0000-0000-0000-0000000000b2', fx.t16, 1, 'E2E Iso Walk') $$), 'forbidden',
   'create_walk_in: staff A cannot record a walk-in on a court of venue B');
+select is(pg_temp.hint_of($$ select * from fx, public.create_walk_in_group(jsonb_build_array(
+    jsonb_build_object('court_id', 'c0000000-0000-0000-0000-0000000000b1', 'start', fx.t16, 'slots', 1),
+    jsonb_build_object('court_id', 'c0000000-0000-0000-0000-0000000000b2', 'start', fx.t16, 'slots', 1)), 'E2E Iso Walk') $$), 'forbidden',
+  'create_walk_in_group: staff A cannot record a walk-in group on courts of venue B');
 select is(pg_temp.hint_of($$ select public.reschedule_booking('b1000000-0000-0000-0000-0000000000b1', fx.t10,
     'c0000000-0000-0000-0000-0000000000b2', fx.t16, 'E2E move') from fx $$), 'forbidden',
   'reschedule_booking: staff A cannot move a booking of venue B (to another court of B)');
@@ -543,7 +547,7 @@ select is_empty(
        and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))
        and p.proname <> all (array[
          -- probed above with a cross-venue call
-         'cancel_booking', 'review_payment', 'create_walk_in', 'reschedule_booking', 'delete_court', 'reorder_court_photos',
+         'cancel_booking', 'review_payment', 'create_walk_in', 'create_walk_in_group', 'reschedule_booking', 'delete_court', 'reorder_court_photos',
          'reorder_courts', 'reorder_info_sections', 'reorder_payment_accounts', 'set_operating_hours', 'get_earnings',
          'create_open_play', 'update_open_play', 'delete_open_play', 'save_court_promo', 'delete_court_promo', 'update_refund',
          -- public by design: they take a court or a slug and only ever act on that venue's own published data
