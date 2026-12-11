@@ -33,6 +33,8 @@ type Props = {
   /** The operating date shown; slots on the next calendar day (after midnight) are marked (T9.10). */
   date?: string
   currency: string
+  /** Marks a free slot as the hour in progress (the walk-in grid, T49.2): its label ends ", now". */
+  isNow?: (slot: Slot) => boolean
 }
 
 /**
@@ -40,7 +42,7 @@ type Props = {
  * disabled. The hours of one booking, open play session or blackout are one cell (T10.5), spanning neighbouring
  * courts when they share it exactly; free slots stay one per hour.
  */
-export function SlotGrid({ courts, times, slotsByCourt, selection, onToggle, onOpenPlay, timeZone, currency, date }: Props) {
+export function SlotGrid({ courts, times, slotsByCourt, selection, onToggle, onOpenPlay, timeZone, currency, date, isNow }: Props) {
   const slotAt = (row: number, col: number) => slotsByCourt.get(courts[col].id)?.find((s) => s.slot_start === times[row])
   const grid = groupBlocks(times.length, courts.length, (row, col) => slotAt(row, col)?.block_key ?? null)
   const hour = (iso: string) => formatHour(hourInZone(iso, timeZone))
@@ -150,8 +152,9 @@ export function SlotGrid({ courts, times, slotsByCourt, selection, onToggle, onO
                       // Booked slots name the booker by first name only (T9.8; the server never sends more).
                       const booker = slot.status === 'booked' ? slot.booker_first_name : null
                       const promo = free ? slot.promo_label || null : null
+                      const nowSlot = free && !!isNow?.(slot)
                       const label = free
-                        ? `${formatMoney(slot.price, currency)}${promo ? `, promo: ${promo}` : ''}`
+                        ? `${formatMoney(slot.price, currency)}${promo ? `, promo: ${promo}` : ''}${nowSlot ? ', now' : ''}`
                         : booker ? `Booked by ${booker}` : SLOT_LOOK_LABEL[slot.status]
                       return (
                         <td key={court.id} rowSpan={cell.rowSpan > 1 ? cell.rowSpan : undefined}
@@ -170,6 +173,8 @@ export function SlotGrid({ courts, times, slotsByCourt, selection, onToggle, onO
                               <>Booked<span className="slot-name">{booker}</span></>
                             ) : promo ? (
                               <>{formatMoney(slot.price, currency)}<span className="slot-promo">{promo}</span></>
+                            ) : nowSlot ? (
+                              <>{formatMoney(slot.price, currency)}<span className="slot-name">now</span></>
                             ) : (
                               VISIBLE_LABEL[look] ?? label
                             )}

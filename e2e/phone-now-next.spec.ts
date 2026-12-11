@@ -6,7 +6,7 @@
 // the venue is closed or the current hour isn't bookable on that court (as timeline-window.spec.ts does).
 import { expect, test } from '@playwright/test'
 import { guardLeaks } from './support/leaks.ts'
-import { axeBothSchemes, createAdmin, E2E_PREFIX, logInAdmin, serviceClient, venueId } from './support/helpers.ts'
+import { axeBothSchemes, createAdmin, E2E_PREFIX, logInAdmin, serviceClient, venueId, walkInNowSlot } from './support/helpers.ts'
 
 const WALK_IN = `${E2E_PREFIX} NowNext Walk-in`
 
@@ -49,10 +49,9 @@ test.describe.serial('phone Now & next', () => {
       const closed = page.getByText('The venue is closed today.')
       await expect(form.or(closed)).toBeVisible()
       test.skip(await closed.isVisible(), 'The venue is closed today, so no walk-in can be recorded.')
-      await form.getByLabel('Court').selectOption({ label: 'Badminton 2' })
-      const nowOption = form.getByLabel('Start').locator('option', { hasText: '(now)' })
-      test.skip((await nowOption.count()) === 0, 'The current hour is not bookable on Badminton 2 (closed or already taken).')
-      await form.getByLabel('Start').selectOption({ label: ((await nowOption.textContent()) ?? '').trim() })
+      const nowSlot = walkInNowSlot(form, 'Badminton 2') // the grid button for the hour in progress (T49.2)
+      test.skip((await nowSlot.count()) === 0, 'The current hour is not bookable on Badminton 2 (closed or already taken).')
+      await nowSlot.click()
       await form.getByLabel('Customer name').fill(WALK_IN)
       await form.getByRole('button', { name: 'Record walk-in' }).click()
       await expect(page.getByRole('status').filter({ hasText: /Walk-in CB-[A-Z0-9]{6} recorded and confirmed/ })).toBeVisible()

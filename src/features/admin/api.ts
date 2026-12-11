@@ -19,6 +19,7 @@ import { PAYMENT_QR_BUCKET } from '../venue/api'
 import { clearStoredMedia, replaceStoredMedia } from './mediaReplace'
 import { setupStatusKey } from './setupKeys'
 import { toBookingExtras, type BookingExtra } from '../booking/api'
+import type { DailyBookingRow } from './dailyBookingRows'
 
 export type AdminPayment = {
   id: string
@@ -115,6 +116,8 @@ export const adminKeys = {
   paymentsRange: (start: string, end: string) => [currentVenueId(), 'admin-earnings', 'payments-range', start, end] as const,
   /** T40.4: the light bookings read for the trend lines, under allBookings so every booking mutation refreshes it. */
   bookingsRange: (start: string, end: string) => [currentVenueId(), 'admin-bookings', 'range', start, end] as const,
+  /** T48.1: the confirmed bookings played on one day (Reports), under allBookings so every booking mutation refreshes it. */
+  dailyBookings: (start: string, end: string) => [currentVenueId(), 'admin-bookings', 'daily', start, end] as const,
   allMovedParts: () => [currentVenueId(), 'admin-moved-parts'] as const,
   movedParts: (bookingId: string) => [currentVenueId(), 'admin-moved-parts', bookingId] as const,
   setup: setupStatusKey,
@@ -408,6 +411,45 @@ export async function fetchBookingsForExport(startIso: string, endIso: string): 
     .filter((b) => Date.parse(b.slot_start) >= start && Date.parse(b.slot_start) < end)
 }
 
+/**
+ * T48.1: the confirmed bookings of the current venue whose slot STARTS in [startIso, endIso) (the venue day they are
+ * played on, never when they were booked), with the court, payments and refunds. Not paged for the screen: totals are
+ * summed from every row of the day.
+ */
+export async function fetchDailyBookings(startIso: string, endIso: string): Promise<DailyBookingRow[]> {
+  const rows = await allPages((from, to) => supabase
+    .from('bookings')
+    .select('id, reference_code, booking_group_id, parent_booking_id, during, source, guest_name, booking_fee, courts(name), payments(method, paid_with, amount, review_status), refunds(amount, status)')
+    .eq('venue_id', currentVenueId())
+    .eq('status', 'confirmed')
+    .overlaps('during', `[${startIso},${endIso})`)
+    .order('during')
+    .order('id')
+    .range(from, to))
+  const start = Date.parse(startIso)
+  const end = Date.parse(endIso)
+  return rows
+    .map((row) => {
+      const { start: slot_start, end: slot_end } = parseTstzRange(row.during)
+      return {
+        id: row.id,
+        reference_code: row.reference_code,
+        booking_group_id: row.booking_group_id,
+        parent_booking_id: row.parent_booking_id,
+        source: row.source,
+        slot_start,
+        slot_end,
+        court_name: row.courts?.name ?? null,
+        guest_name: row.guest_name,
+        booking_fee: Number(row.booking_fee),
+        payments: (row.payments ?? []).map((p) => ({ method: p.method, paid_with: p.paid_with, amount: Number(p.amount), review_status: p.review_status })),
+        refunds: (row.refunds ?? []).map((r) => ({ amount: Number(r.amount), status: r.status })),
+      }
+    })
+    // Overlapping isn't enough: a booking belongs to the day it starts on.
+    .filter((b) => Date.parse(b.slot_start) >= start && Date.parse(b.slot_start) < end)
+}
+
 /** T40.4: what the dashboard's trend lines read of a booking (no contact details). */
 export type RangeBooking = {
   court_id: string
@@ -513,7 +555,29 @@ export async function createWalkIn(input: WalkInInput) {
   )
   const row = rows[0]
   if (!row) throw new Error('The walk-in could not be recorded.')
-  return { id: row.id, referenceCode: row.reference_code }
+  return { id: row.id, referenceCode: row.reference_code, courts: 1 }
+}
+
+/** A walk-in on several courts or separate times (T49.2): one booking per run, one amount split by the server. */
+export type WalkInGroupInput = Omit<WalkInInput, 'courtId' | 'start' | 'slots'> & {
+  items: { courtId: string; start: string; slots: number }[]
+}
+
+/** create_walk_in_group (T49.1): all or nothing. Returns the lead booking (the first row) and the number of courts. */
+export async function createWalkInGroup(input: WalkInGroupInput) {
+  const rows = unwrap(
+    await supabase.rpc('create_walk_in_group', {
+      p_items: input.items.map((i) => ({ court_id: i.courtId, start: i.start, slots: i.slots })),
+      p_name: input.name,
+      p_phone: input.phone || undefined,
+      p_method: input.method,
+      p_amount: input.amount,
+      p_reference_number: input.referenceNumber || undefined,
+    }),
+  )
+  const lead = rows[0]
+  if (!lead) throw new Error('The walk-in could not be recorded.')
+  return { id: lead.id, referenceCode: lead.reference_code, courts: new Set(rows.map((r) => r.court_id)).size }
 }
 
 // --- venue media (public `venue-media` bucket; admin-only writes via storage policies) ---------------

@@ -2134,6 +2134,22 @@ export type Database = {
           reference_code: string
         }[]
       }
+      create_walk_in_group: {
+        Args: {
+          p_amount?: number
+          p_items: Json
+          p_method?: Database["public"]["Enums"]["payment_method"]
+          p_name: string
+          p_phone?: string
+          p_reference_number?: string
+        }
+        Returns: {
+          booking_group_id: string
+          court_id: string
+          id: string
+          reference_code: string
+        }[]
+      }
       delete_court: { Args: { p_court_id: string }; Returns: undefined }
       delete_court_promo: { Args: { p_id: string }; Returns: undefined }
       delete_lead: { Args: { p_lead_id: string }; Returns: undefined }

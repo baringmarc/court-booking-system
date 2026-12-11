@@ -70,7 +70,7 @@ test('the statement separates what is due from what is accruing, pages its charg
     await page.getByRole('button', { name: 'Log in' }).click()
     await expect(page.getByRole('button', { name: 'Account', exact: true })).toBeVisible()
     await page.goto(`${venue.url}/admin/reports`)
-    await expect(page.getByRole('heading', { level: 1, name: 'Statement' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Reports', exact: true })).toBeVisible()
 
     // Amount due: the sent invoice only, flagged overdue; the draft and paid ones are not in it.
     const due = page.getByRole('region', { name: /amount due/i })

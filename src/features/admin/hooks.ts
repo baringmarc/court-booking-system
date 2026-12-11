@@ -9,7 +9,9 @@ import {
   type VenueExtra,
   type VenueExtraInput,
   createWalkIn,
+  createWalkInGroup,
   fetchActiveMovedParts,
+  fetchDailyBookings,
   fetchAdminBookings,
   fetchAdminGroup,
   fetchBookingsForExport,
@@ -59,6 +61,7 @@ import {
   type Reschedule,
   type BannerInput,
   type LogoInput,
+  type WalkInGroupInput,
   type WalkInInput,
   STATEMENT_PAGE_SIZE,
   createVenueLiveStack,
@@ -209,6 +212,11 @@ export function usePaymentsInRange(startIso: string, endIso: string, enabled = t
   })
 }
 
+/** T48.1: the confirmed bookings played on one venue day, for Reports > Daily bookings. */
+export function useDailyBookings(startIso: string, endIso: string) {
+  return useQuery({ queryKey: adminKeys.dailyBookings(startIso, endIso), queryFn: () => fetchDailyBookings(startIso, endIso), staleTime: 30_000 })
+}
+
 /** T40.4: the light bookings read in a range (the headline numbers' bookings trend). */
 export function useBookingsInRange(startIso: string, endIso: string, enabled = true) {
   return useQuery({
@@ -228,7 +236,8 @@ export function useEarnings(from: string, to: string, enabled = true) {
 export function useCreateWalkIn() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (input: WalkInInput) => createWalkIn(input),
+    // One run is a plain walk-in; several are one walk-in group (T49.2).
+    mutationFn: (input: WalkInInput | WalkInGroupInput) => ('items' in input ? createWalkInGroup(input) : createWalkIn(input)),
     onSettled: () => Promise.all([
       qc.invalidateQueries({ queryKey: adminKeys.allBookings() }),
       qc.invalidateQueries({ queryKey: adminKeys.allEarnings() }),

@@ -9,6 +9,9 @@ import { METHOD_LABELS } from '../booking/proofInput'
 import { useVenueSettings } from '../catalog/hooks'
 import { STATEMENT_PAGE_SIZE, type StatementCharge, type StatementInvoice, type StatementSummary } from './api'
 import { useDownloadInvoicePdf, useLocateStatementInvoice, useStatementCharges, useStatementInvoices, useStatementSummary } from './hooks'
+import { DailyBookings } from './DailyBookings'
+import { ReportsTabList } from './ReportsTabs'
+import { REPORTS_TABS, reportsPanelId, reportsTabId, useReportsTab } from './reportsTabState'
 
 /** How many months back the month picker offers, counting the current one. */
 const MONTHS_OFFERED = 12
@@ -35,6 +38,9 @@ function recentMonths(timeZone: string, count: number): string[] {
 }
 
 /**
+ * Reports (T48.1): two tabs, Statement (the default, so `/admin/statement` and `?invoice=` open it) and Daily bookings
+ * (`?tab=daily`). Both panels stay in the page, the closed one `hidden`; only the open one renders its content.
+ *
  * The venue admin's statement (SAAS-PLAN §5, T17.22): what is due now (sent invoices), this month's fees so far, one
  * month's totals and paged charges, and the invoice history. View state lives in the URL: `month`, `q` (booking
  * reference), `page` (charges) and `ipage` (invoices); page 1 and blank values stay out of it. `invoice` (the emailed
@@ -42,16 +48,25 @@ function recentMonths(timeZone: string, count: number): string[] {
  */
 export function StatementPage() {
   const settings = useVenueSettings()
+  const [tab, setTab] = useReportsTab()
   return (
     <section className="page statement">
-      <h1>Statement</h1>
-      {settings.isPending ? (
-        <PageLoader />
-      ) : settings.isError ? (
-        <ErrorMessage error={settings.error} onRetry={() => settings.refetch()} />
-      ) : (
-        <Statement currency={settings.data.currency} timeZone={settings.data.timezone} />
-      )}
+      <h1>Reports</h1>
+      <ReportsTabList tab={tab} onTab={setTab} />
+      {REPORTS_TABS.map((t) => (
+        <div key={t.id} id={reportsPanelId(t.id)} role="tabpanel" aria-labelledby={reportsTabId(t.id)} hidden={t.id !== tab}
+          className="reports-panel">
+          {t.id !== tab ? null : settings.isPending ? (
+            <PageLoader />
+          ) : settings.isError ? (
+            <ErrorMessage error={settings.error} onRetry={() => settings.refetch()} />
+          ) : t.id === 'statement' ? (
+            <Statement currency={settings.data.currency} timeZone={settings.data.timezone} />
+          ) : (
+            <DailyBookings currency={settings.data.currency} timeZone={settings.data.timezone} />
+          )}
+        </div>
+      ))}
     </section>
   )
 }

@@ -1,14 +1,14 @@
-import { useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import { formatHour, formatMoney } from '../../lib/format'
 import { normalizePhMobile, PHONE_ERROR } from '../../lib/phone'
 import { hourInZone } from '../../lib/time'
-import { isAfterMidnight } from '../catalog/hours'
 import { bookingErrorMessage } from '../booking/errors'
 import { METHOD_LABELS } from '../booking/proofInput'
-import type { Slot } from '../booking/selection'
+import { reconcileSelection, removeRun, selectionRuns, summarizeSelection, toggleSlot, TOO_MANY_RUNS_MESSAGE, type RunSummary, type Selection, type Slot } from '../booking/selection'
+import { SlotGrid } from '../booking/SlotGrid'
 import type { Court } from '../catalog/api'
-import type { WalkInInput } from './api'
-import { isWalkInStartable, maxWalkInSlots } from './dashboard'
+import type { WalkInGroupInput, WalkInInput } from './api'
+import { isWalkInStartable } from './dashboard'
 
 const METHODS = ['cash', 'gcash', 'maya', 'bank_transfer'] as const
 
@@ -18,19 +18,21 @@ type Props = {
   slotsByCourt: Map<string, Slot[]>
   now: Date
   timeZone: string
-  /** The operating date the form books on; after-midnight start times are marked (T9.10). */
+  /** The operating date the form books on; after-midnight times are marked (T9.10). */
   date?: string
   currency: string
   pending: boolean
   error: unknown
-  onSubmit: (input: WalkInInput) => void
+  /** One run is a plain walk-in; two or more are one walk-in group (T49.2). */
+  onSubmit: (input: WalkInInput | WalkInGroupInput) => void
 }
 
-/** Counter walk-ins for today (SPEC §5.8). The server re-checks every rule and computes the booking total. */
+/**
+ * Counter walk-ins for today (SPEC §5.8), picked on the /book tap grid over any courts and times (T49.2). The hour in
+ * progress is pickable and marked "now". The server re-checks every rule and computes the booking total.
+ */
 export function WalkInForm({ courts, slotsByCourt, now, timeZone, currency, pending, error, onSubmit, date }: Props) {
-  const [courtId, setCourtId] = useState(courts[0]?.id ?? '')
-  const [start, setStart] = useState('')
-  const [slots, setSlots] = useState(1)
+  const [selection, setSelection] = useState<Selection>([])
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [method, setMethod] = useState<(typeof METHODS)[number]>('cash')
@@ -38,61 +40,74 @@ export function WalkInForm({ courts, slotsByCourt, now, timeZone, currency, pend
   const [reference, setReference] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
 
-  const courtSlots = slotsByCourt.get(courtId) ?? []
-  const startable = courtSlots.filter((s) => isWalkInStartable(s, now))
-  const startIndex = courtSlots.findIndex((s) => s.slot_start === start)
-  const maxSlots = startIndex >= 0 ? maxWalkInSlots(courtSlots, startIndex, now) : 0
-  const chosen = startIndex >= 0 ? courtSlots.slice(startIndex, startIndex + Math.min(slots, maxSlots)) : []
-  const computed = chosen.reduce((sum, s) => sum + s.price, 0)
-  // The amount follows the computed price until the admin types their own (e.g. a discount).
-  const amount = amountOverride ?? (chosen.length ? String(computed) : '')
+  // The grid only lets free slots be tapped: the hour in progress (status 'past' until it ends) is offered as free.
+  const gridSlots = useMemo(() => {
+    const map = new Map<string, Slot[]>()
+    for (const [courtId, slots] of slotsByCourt) {
+      map.set(courtId, slots.map((s) => (s.status === 'past' && isWalkInStartable(s, now) ? { ...s, status: 'free' as const } : s)))
+    }
+    return map
+  }, [slotsByCourt, now])
+  const times = useMemo(
+    () => [...new Set(courts.flatMap((c) => (gridSlots.get(c.id) ?? []).map((s) => s.slot_start)))].sort(),
+    [courts, gridSlots],
+  )
+  const isNow = (s: Slot) => Date.parse(s.slot_start) <= now.getTime() && now.getTime() < Date.parse(s.slot_end)
 
-  function resetSelection() {
-    setSlots(1)
-    setAmountOverride(null)
+  // A refetch (or the clock) can take a picked slot away: derive the live selection instead of syncing state.
+  const active = reconcileSelection(selection, gridSlots).selection
+  const summary = summarizeSelection(active, gridSlots)
+  const runs = summary?.runs ?? []
+  const total = summary?.total ?? 0
+  // The amount follows the total until the admin types their own (e.g. a discount).
+  const amount = amountOverride ?? (runs.length ? String(total) : '')
+  const courtName = (id: string) => courts.find((c) => c.id === id)?.name ?? ''
+  const hour = (iso: string) => formatHour(hourInZone(iso, timeZone))
+  const runText = (run: RunSummary) => `${courtName(run.courtId)} · ${hour(run.start)}–${hour(run.end)}`
+
+  function toggle(slot: Slot) {
+    const result = toggleSlot(active, slot, gridSlots)
+    if (result.refused) return setFormError(TOO_MANY_RUNS_MESSAGE)
+    setFormError(null)
+    setSelection(result.selection)
+  }
+
+  function remove(index: number) {
+    setFormError(null)
+    setSelection(removeRun(active, selectionRuns(active, gridSlots)[index]))
   }
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault()
     const value = Number(amount)
-    // chosen is empty if the picked slot ended while the form was open.
-    if (!courtId || startIndex < 0 || chosen.length === 0) return setFormError('Choose a court and a start time.')
+    if (runs.length === 0) return setFormError('Choose a court and a start time.')
     if (!name.trim()) return setFormError('Enter the customer’s name.')
     const mobile = normalizePhMobile(phone)
     if (mobile === 'invalid') return setFormError(PHONE_ERROR)
     if (!amount.trim() || !Number.isFinite(value) || value < 0) return setFormError('Enter the amount received.')
     setFormError(null)
-    onSubmit({ courtId, start, slots: chosen.length, name: name.trim(), phone: mobile ?? '', method, amount: value, referenceNumber: reference.trim() })
+    const details = { name: name.trim(), phone: mobile ?? '', method, amount: value, referenceNumber: reference.trim() }
+    const items = runs.map((r) => ({ courtId: r.courtId, start: r.start, slots: r.slots }))
+    onSubmit(items.length === 1 ? { ...items[0], ...details } : { items, ...details })
   }
 
   return (
     <form className="stack" onSubmit={handleSubmit} noValidate aria-label="Walk-in booking">
-      <div className="form-grid">
-        <div className="field">
-          <label htmlFor="walkin-court">Court</label>
-          <select id="walkin-court" value={courtId} onChange={(e) => { setCourtId(e.target.value); setStart(''); resetSelection() }}>
-            {courts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-        </div>
-        <div className="field">
-          <label htmlFor="walkin-start">Start</label>
-          <select id="walkin-start" value={start} onChange={(e) => { setStart(e.target.value); resetSelection() }}>
-            <option value="">{startable.length ? 'Choose…' : 'No free times today'}</option>
-            {startable.map((s) => (
-              <option key={s.slot_start} value={s.slot_start}>
-                {formatHour(hourInZone(s.slot_start, timeZone))}{date && isAfterMidnight(s.slot_start, date, timeZone) ? ' (next day)' : ''}{s.status === 'past' ? ' (now)' : ''}
-              </option>
+      <SlotGrid courts={courts} times={times} slotsByCourt={gridSlots} selection={active} onToggle={toggle}
+        timeZone={timeZone} currency={currency} date={date} isNow={isNow} />
+      {runs.length > 0 && (
+        <div className="walkin-runs">
+          <ul className="walkin-run-list" aria-label="Walk-in times">
+            {runs.map((run, index) => (
+              <li key={`${run.courtId}|${run.start}`}>
+                <span>{runText(run)}</span>
+                <button type="button" className="btn btn-small btn-outline" aria-label={`Remove ${runText(run)}`} onClick={() => remove(index)}>Remove</button>
+              </li>
             ))}
-          </select>
+          </ul>
+          <p><strong>{`Total: ${formatMoney(total, currency)}`}</strong></p>
         </div>
-        <div className="field">
-          <label htmlFor="walkin-slots">Hours</label>
-          <select id="walkin-slots" value={Math.min(slots, Math.max(maxSlots, 1))} disabled={maxSlots === 0}
-            onChange={(e) => { setSlots(Number(e.target.value)); setAmountOverride(null) }}>
-            {Array.from({ length: Math.max(maxSlots, 1) }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
-          </select>
-        </div>
-      </div>
+      )}
       <div className="form-grid">
         <div className="field">
           <label htmlFor="walkin-name">Customer name</label>
@@ -114,7 +129,6 @@ export function WalkInForm({ courts, slotsByCourt, now, timeZone, currency, pend
           <label htmlFor="walkin-amount">Amount received</label>
           <input id="walkin-amount" type="number" inputMode="decimal" min={0} step="0.01" value={amount}
             onChange={(e) => setAmountOverride(e.target.value)} />
-          {chosen.length > 0 && <span className="muted small">Price: {formatMoney(computed, currency)}</span>}
         </div>
         <div className="field">
           <label htmlFor="walkin-reference">Reference (optional)</label>

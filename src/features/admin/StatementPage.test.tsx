@@ -90,7 +90,7 @@ describe('StatementPage', () => {
     vi.mocked(fetchStatementCharges).mockReturnValue(new Promise(() => {}))
     vi.mocked(fetchStatementInvoices).mockReturnValue(new Promise(() => {}))
     renderPage()
-    expect(screen.getByRole('heading', { level: 1, name: 'Statement' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Reports' })).toBeInTheDocument()
     expect(screen.getAllByRole('status').length).toBeGreaterThan(0)
     expect(screen.getAllByRole('status')[0]).toHaveTextContent('Loading')
   })

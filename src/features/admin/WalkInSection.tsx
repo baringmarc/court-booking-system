@@ -19,7 +19,8 @@ type Props = {
  * (DashboardPage, T18.4). It stays mounted, so the last walk-in's confirmation line outlives closing the form.
  */
 export function WalkInSection({ open, onClose, today, courts, now, timeZone, currency, periods }: Props) {
-  const [lastWalkIn, setLastWalkIn] = useState<string | null>(null)
+  // The last walk-in's lead reference and its court count (T49.2: "…: 2 courts.").
+  const [lastWalkIn, setLastWalkIn] = useState<{ referenceCode: string; courts: number } | null>(null)
   const headingId = useId()
   if (!open && !lastWalkIn) return null
   return (
@@ -28,10 +29,10 @@ export function WalkInSection({ open, onClose, today, courts, now, timeZone, cur
         <h2 id={headingId}>Walk-in</h2>
         {open && <button type="button" className="btn btn-small btn-outline" onClick={onClose}>Close</button>}
       </div>
-      {lastWalkIn && <div className="alert alert-info" role="status"><p>Walk-in {lastWalkIn} recorded and confirmed.</p></div>}
+      {lastWalkIn && <div className="alert alert-info" role="status"><p>{`Walk-in ${lastWalkIn.referenceCode} recorded and confirmed${lastWalkIn.courts > 1 ? `: ${lastWalkIn.courts} courts` : ''}.`}</p></div>}
       {open && (
         <WalkInPanel today={today} courts={courts} now={now} timeZone={timeZone} currency={currency} periods={periods}
-          onRecorded={(ref) => { setLastWalkIn(ref); onClose() }} />
+          onRecorded={(recorded) => { setLastWalkIn(recorded); onClose() }} />
       )}
     </section>
   )
@@ -44,7 +45,7 @@ type WalkInPanelProps = {
   timeZone: string
   currency: string
   periods: StaffSchedulePeriod[]
-  onRecorded: (referenceCode: string) => void
+  onRecorded: (recorded: { referenceCode: string; courts: number }) => void
 }
 
 function WalkInPanel({ today, courts, now, timeZone, currency, periods, onRecorded }: WalkInPanelProps) {
@@ -65,6 +66,6 @@ function WalkInPanel({ today, courts, now, timeZone, currency, periods, onRecord
   return (
     <WalkInForm courts={courts} slotsByCourt={slotsByCourt} now={now} timeZone={timeZone} currency={currency} date={today}
       pending={create.isPending} error={create.isError ? create.error : null}
-      onSubmit={(input) => create.mutate(input, { onSuccess: (r) => onRecorded(r.referenceCode) })} />
+      onSubmit={(input) => create.mutate(input, { onSuccess: (r) => onRecorded({ referenceCode: r.referenceCode, courts: r.courts ?? 1 }) })} />
   )
 }

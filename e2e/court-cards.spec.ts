@@ -7,7 +7,7 @@ import { expect, test } from '@playwright/test'
 import { guardLeaks } from './support/leaks.ts'
 import { execFileSync } from 'node:child_process'
 import type { Database } from '../src/lib/database.types.ts'
-import { createAdmin, E2E_PREFIX, logInAdmin, serviceClient, setColorScheme, venueId } from './support/helpers.ts'
+import { createAdmin, E2E_PREFIX, logInAdmin, serviceClient, setColorScheme, venueId, walkInNowSlot } from './support/helpers.ts'
 
 const psql = (input: string) => execFileSync('sh', ['scripts/with-docker.sh', 'docker', 'exec', '-i', 'supabase_db_court-booking-system', 'psql', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1'], { input })
 
@@ -76,11 +76,10 @@ test.describe.serial('live court cards', () => {
     const form = page.getByRole('form', { name: 'Walk-in booking' })
     await expect(form).toBeVisible()
 
-    await form.getByLabel('Court').selectOption({ label: 'Badminton 4' })
-    // The slot in progress is labelled "(now)" (WalkInForm); Badminton 4 is open all day for this file, so it is there.
-    const nowOption = form.getByLabel('Start').locator('option', { hasText: '(now)' })
-    await expect(nowOption).toHaveCount(1)
-    await form.getByLabel('Start').selectOption({ label: ((await nowOption.textContent()) ?? '').trim() })
+    // The slot in progress is the grid button named "..., now" (T49.2); Badminton 4 is open all day for this file, so it is there.
+    const nowSlot = walkInNowSlot(form, 'Badminton 4')
+    await expect(nowSlot).toHaveCount(1)
+    await nowSlot.click()
     await form.getByLabel('Customer name').fill(`${E2E_PREFIX} Live Card`)
     await form.getByRole('button', { name: 'Record walk-in' }).click()
     await expect(page.getByRole('status').filter({ hasText: /Walk-in CB-[A-Z0-9]{6} recorded and confirmed/ })).toBeVisible()
