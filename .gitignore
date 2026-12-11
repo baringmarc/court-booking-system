@@ -34,3 +34,6 @@ dist-ssr
 /playwright-report/
 /blob-report/
 .wrangler/
+
+# H26: kept e2e failure diagnostics
+/e2e-diagnostics/
