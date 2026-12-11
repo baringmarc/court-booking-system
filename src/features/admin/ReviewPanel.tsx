@@ -7,8 +7,11 @@ import { displayStatus, STATUS_LABELS } from '../booking/status'
 import { pendingPayment, type AdminBooking } from './api'
 import { onlinePayments, paymentFlags, sourceLabel } from './paymentFlags'
 import { BookedExtras } from '../booking/BookedExtras'
+import { ProofHistory } from './ProofHistory'
+import { ProofPreview, type ProofLink } from './ProofPreview'
+import { hasManualProof, reviewedProofs } from './reviewedProofs'
 
-export type ProofLink = { state: 'none' } | { state: 'loading' } | { state: 'error' } | { state: 'ready'; url: string }
+export type { ProofLink }
 
 type Props = {
   booking: AdminBooking
@@ -116,9 +119,10 @@ export function ReviewPanel({ booking, timeZone, currency, proof, pending, error
           )}
           <ProofPreview path={payment.storage_path} proof={proof} />
         </div>
-      ) : (
+      ) : !hasManualProof([booking]) && (
         <p className="muted small">No proof is waiting for review.</p>
       )}
+      <ProofHistory proofs={reviewedProofs([booking])} timeZone={timeZone} currency={currency} />
 
       {error != null && <div className="alert alert-error" role="alert"><p>{bookingErrorMessage(error)}</p></div>}
 
@@ -137,21 +141,5 @@ export function ReviewPanel({ booking, timeZone, currency, proof, pending, error
         </div>
       )}
     </section>
-  )
-}
-
-export function ProofPreview({ path, proof }: { path: string | null; proof: ProofLink }) {
-  if (!path) return <p className="muted small">No file attached (recorded without a proof).</p>
-  if (proof.state === 'loading' || proof.state === 'none') return <p className="muted small">Loading proof…</p>
-  if (proof.state === 'error') return <p className="form-error">The proof file could not be loaded.</p>
-  return path.toLowerCase().endsWith('.pdf') ? (
-    <div className="stack">
-      <object className="proof-frame" data={proof.url} type="application/pdf" aria-label="Proof of payment (PDF)" />
-      <a href={proof.url} target="_blank" rel="noreferrer">Open PDF in a new tab</a>
-    </div>
-  ) : (
-    <a href={proof.url} target="_blank" rel="noreferrer">
-      <img className="proof-preview" src={proof.url} alt="Proof of payment" />
-    </a>
   )
 }

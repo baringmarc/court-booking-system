@@ -170,6 +170,24 @@ test.describe.serial('a guest pays a two-court checkout and staff review and can
       const after = await groupOf(leadReference)
       expect(after.bookings.map((b) => b.status)).toEqual(['confirmed', 'confirmed'])
       expect(after.bookings.flatMap((b) => b.payments).map((p) => p.review_status)).toEqual(['approved', 'approved'])
+
+      // T50.1: the approved proof stays viewable. Reopen the checkout from the unfiltered list (it left the review queue):
+      // one "Payment proofs" entry (not one per court), and the file is only fetched when "View proof" is tapped.
+      await adminPage.goto(`/admin/bookings?status=all&q=${leadReference}`)
+      const reopened = adminPage.getByRole('region', { name: `Checkout ${leadReference}` })
+      const proofs = reopened.getByRole('heading', { name: 'Payment proofs' })
+      await expect(proofs).toBeVisible()
+      await expect(reopened.getByRole('heading', { name: 'Proof waiting for review' })).toHaveCount(0)
+      await expect(reopened.getByRole('img', { name: 'Proof of payment' })).toHaveCount(0)
+      const history = reopened.locator('ul.list').filter({ has: adminPage.getByRole('button', { name: 'View proof' }) })
+      await expect(history.getByRole('listitem')).toHaveCount(1)
+      await expect(history).toContainText('Approved')
+      await expect(history).toContainText(peso(courtTotal + FEE))
+      await reopened.getByRole('button', { name: 'View proof' }).click()
+      await expect(reopened.getByRole('img', { name: 'Proof of payment' })).toBeVisible()
+      // Axe clean (every impact) with the proofs list and the opened preview on screen; the phone project is 360px.
+      const results = await new AxeBuilder({ page: adminPage }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
+      expect(results.violations).toEqual([])
     } finally {
       await adminContext.close()
     }
