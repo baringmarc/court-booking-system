@@ -79,7 +79,9 @@ describe('ReviewPanel', () => {
     renderPanel({ status: 'confirmed', payments: [{ ...pendingProof, review_status: 'approved' }] }, { state: 'none' },
       new ApiError('This booking has no payment waiting for review.', 'P0001', 'invalid_state'))
     expect(screen.queryByRole('button', { name: 'Approve and confirm' })).not.toBeInTheDocument()
-    expect(screen.getByText('No proof is waiting for review.')).toBeInTheDocument()
+    // T50.1: the reviewed proof is listed under "Payment proofs", which stands in for "No proof is waiting for review."
+    expect(screen.getByRole('heading', { name: 'Payment proofs' })).toBeInTheDocument()
+    expect(screen.queryByText('No proof is waiting for review.')).not.toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent('no payment waiting for review')
   })
 

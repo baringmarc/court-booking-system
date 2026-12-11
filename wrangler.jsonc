@@ -13,14 +13,14 @@
     "directory": "./dist/",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/", "/book", "/manifest.webmanifest"],
+    "run_worker_first": ["/", "/book", "/manifest.webmanifest"]
   },
   // Production's Supabase project (jmichyttnqygwdcksbpg). Both values are public: the publishable key already ships in
   // the frontend bundle, and anon only reads active venues. Never put a secret or service-role key here.
   // Local check against another project: npm run cf:dev -- --var SUPABASE_URL:<url> --var SUPABASE_PUBLISHABLE_KEY:<key>
   "vars": {
     "SUPABASE_URL": "https://jmichyttnqygwdcksbpg.supabase.co",
-    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_DT4E7hUuKDTeMiTLCu2kgg_BQAbJn3q",
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_DT4E7hUuKDTeMiTLCu2kgg_BQAbJn3q"
   },
   // Serves every venue subdomain (and app.) from one deployment. The apex and www belong to plotline-site.
   "routes": [{ "pattern": "*.plotline.fit/*", "zone_name": "plotline.fit" }],
@@ -29,7 +29,7 @@
   "previews": {
     "vars": {
       "SUPABASE_URL": "https://avhxinkecylhptysgbjx.supabase.co",
-      "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_TDOyKOMrSoi1SLhmCsV78A_RKC8NqYI",
-    },
-  },
+      "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_TDOyKOMrSoi1SLhmCsV78A_RKC8NqYI"
+    }
+  }
 }

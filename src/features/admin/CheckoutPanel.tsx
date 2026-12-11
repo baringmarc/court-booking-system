@@ -11,7 +11,9 @@ import { displayStatus, STATUS_LABELS } from '../booking/status'
 import type { AdminBooking, AdminGroup } from './api'
 import { checkoutOnlinePayments, groupPayment } from './groups'
 import { paymentFlags, sourceLabel } from './paymentFlags'
-import { ProofPreview, type ProofLink } from './ReviewPanel'
+import { ProofHistory } from './ProofHistory'
+import { ProofPreview, type ProofLink } from './ProofPreview'
+import { hasManualProof, reviewedProofs } from './reviewedProofs'
 import { BookedExtras } from '../booking/BookedExtras'
 
 type Props = {
@@ -130,9 +132,10 @@ export function CheckoutPanel({ group, openId, onOpen, timeZone, currency, proof
           )}
           <ProofPreview path={payment.storage_path} proof={proof} />
         </div>
-      ) : (
+      ) : !hasManualProof(courts) && (
         <p className="muted small">No proof is waiting for review.</p>
       )}
+      <ProofHistory proofs={reviewedProofs(courts)} timeZone={timeZone} currency={currency} />
 
       {error != null && <div className="alert alert-error" role="alert"><p>{bookingErrorMessage(error)}</p></div>}
 
