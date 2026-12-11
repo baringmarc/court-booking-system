@@ -555,7 +555,29 @@ export async function createWalkIn(input: WalkInInput) {
   )
   const row = rows[0]
   if (!row) throw new Error('The walk-in could not be recorded.')
-  return { id: row.id, referenceCode: row.reference_code }
+  return { id: row.id, referenceCode: row.reference_code, courts: 1 }
+}
+
+/** A walk-in on several courts or separate times (T49.2): one booking per run, one amount split by the server. */
+export type WalkInGroupInput = Omit<WalkInInput, 'courtId' | 'start' | 'slots'> & {
+  items: { courtId: string; start: string; slots: number }[]
+}
+
+/** create_walk_in_group (T49.1): all or nothing. Returns the lead booking (the first row) and the number of courts. */
+export async function createWalkInGroup(input: WalkInGroupInput) {
+  const rows = unwrap(
+    await supabase.rpc('create_walk_in_group', {
+      p_items: input.items.map((i) => ({ court_id: i.courtId, start: i.start, slots: i.slots })),
+      p_name: input.name,
+      p_phone: input.phone || undefined,
+      p_method: input.method,
+      p_amount: input.amount,
+      p_reference_number: input.referenceNumber || undefined,
+    }),
+  )
+  const lead = rows[0]
+  if (!lead) throw new Error('The walk-in could not be recorded.')
+  return { id: lead.id, referenceCode: lead.reference_code, courts: new Set(rows.map((r) => r.court_id)).size }
 }
 
 // --- venue media (public `venue-media` bucket; admin-only writes via storage policies) ---------------

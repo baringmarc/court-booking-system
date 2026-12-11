@@ -693,6 +693,11 @@ a.tl-block:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px
 .slot.slot-promo-free:hover { border-color: var(--promo); background: color-mix(in srgb, var(--promo-fill) 42%, var(--surface)); }
 .selection-promo { display: block; color: var(--accent); font-weight: 700; }
 .slot-name { display: block; max-width: 7em; margin: 0 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; font-weight: 400; }
+/* T49.2: the walk-in card's picked runs under the grid, each with its Remove button. */
+.walkin-run-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.walkin-run-list li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.walkin-runs { display: grid; gap: 0.5rem; }
+.walkin-runs > p { margin: 0; }
 .slot-blackout {
   background: repeating-linear-gradient(135deg, transparent 0 5px, var(--slot-closed-stripe) 5px 9px);
   border-color: var(--slot-closed-stripe); color: var(--text);

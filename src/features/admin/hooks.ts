@@ -9,6 +9,7 @@ import {
   type VenueExtra,
   type VenueExtraInput,
   createWalkIn,
+  createWalkInGroup,
   fetchActiveMovedParts,
   fetchDailyBookings,
   fetchAdminBookings,
@@ -60,6 +61,7 @@ import {
   type Reschedule,
   type BannerInput,
   type LogoInput,
+  type WalkInGroupInput,
   type WalkInInput,
   STATEMENT_PAGE_SIZE,
   createVenueLiveStack,
@@ -234,7 +236,8 @@ export function useEarnings(from: string, to: string, enabled = true) {
 export function useCreateWalkIn() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (input: WalkInInput) => createWalkIn(input),
+    // One run is a plain walk-in; several are one walk-in group (T49.2).
+    mutationFn: (input: WalkInInput | WalkInGroupInput) => ('items' in input ? createWalkInGroup(input) : createWalkIn(input)),
     onSettled: () => Promise.all([
       qc.invalidateQueries({ queryKey: adminKeys.allBookings() }),
       qc.invalidateQueries({ queryKey: adminKeys.allEarnings() }),

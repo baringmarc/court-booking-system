@@ -4,7 +4,7 @@
 // cascade from them), and a count check proves they're gone; global teardown is the backstop for the E2E tag.
 import { expect, test, type Page } from '@playwright/test'
 import { guardLeaks } from './support/leaks.ts'
-import { axeBothSchemes, createAdmin, E2E_PREFIX, logInAdmin, openFullDayTimeline, pickFirstFreeSlot, serviceClient, uploadProof, venueDate, venueId } from './support/helpers.ts'
+import { axeBothSchemes, createAdmin, E2E_PREFIX, logInAdmin, openFullDayTimeline, pickFirstFreeSlot, serviceClient, uploadProof, venueDate, venueId, walkInNowSlot } from './support/helpers.ts'
 
 const GUEST = `${E2E_PREFIX} Attention Guest`
 const WALK_IN = `${E2E_PREFIX} Attention Walk-in`
@@ -104,10 +104,9 @@ test.describe.serial('needs attention cards and clickable timeline blocks', () =
       const closed = page.getByText('The venue is closed today.')
       await expect(form.or(closed)).toBeVisible()
       test.skip(await closed.isVisible(), 'The venue is closed today, so no walk-in can be recorded.')
-      await form.getByLabel('Court').selectOption({ label: 'Badminton 4' })
-      const nowOption = form.getByLabel('Start').locator('option', { hasText: '(now)' })
-      test.skip((await nowOption.count()) === 0, 'The current hour is not bookable on Badminton 4 (closed or already taken).')
-      await form.getByLabel('Start').selectOption({ label: ((await nowOption.textContent()) ?? '').trim() })
+      const nowSlot = walkInNowSlot(form, 'Badminton 4') // the grid button for the hour in progress (T49.2)
+      test.skip((await nowSlot.count()) === 0, 'The current hour is not bookable on Badminton 4 (closed or already taken).')
+      await nowSlot.click()
       await form.getByLabel('Customer name').fill(WALK_IN)
       await form.getByRole('button', { name: 'Record walk-in' }).click()
       const status = page.getByRole('status').filter({ hasText: /Walk-in CB-[A-Z0-9]{6} recorded and confirmed/ })

@@ -270,3 +270,13 @@ export async function openFullDayTimeline(dayView: Locator) {
   if (await open.isVisible()) await open.click()
   await dayView.getByRole('region', { name: 'Courts by hour' }).waitFor()
 }
+
+/**
+ * T49.2: the walk-in card's grid button for the hour in progress on `court` (its name is
+ * "<court>, <start> – <end>, ₱<price>, now"). Count it to skip when that hour isn't bookable; `.click()` picks it.
+ * `form` is the "Walk-in booking" form; the match is anchored to the court name, so "Badminton 4" never hits "Badminton 40".
+ */
+export function walkInNowSlot(form: Locator, court: string) {
+  const escaped = court.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return form.getByRole('region', { name: 'Court times' }).getByRole('button', { name: new RegExp(`^${escaped}, .*, now$`) })
+}
