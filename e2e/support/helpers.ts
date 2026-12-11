@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { createClient } from '@supabase/supabase-js'
 import { AxeBuilder } from '@axe-core/playwright'
-import { expect, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { hourEndWaitMs } from '../../scripts/lib/hour-boundary.ts'
 import { localSupabase } from './local.ts'
 import { E2E_PORT } from './ports.ts'
 
@@ -269,6 +270,20 @@ export async function openFullDayTimeline(dayView: Locator) {
   await dayView.getByRole('region', { name: 'Courts by hour' }).or(open).first().waitFor()
   if (await open.isVisible()) await open.click()
   await dayView.getByRole('region', { name: 'Courts by hour' }).waitFor()
+}
+
+/**
+ * H33: call before opening the walk-in form that picks `walkInNowSlot`. In the hour's last 2 minutes it waits until
+ * the next hour has begun (plus 1 s), extending the test's timeout by the wait, so the walk-in is never submitted
+ * as its hour ends (`slot_started`).
+ */
+export async function waitOutHourEnd(): Promise<void> {
+  const wait = hourEndWaitMs(new Date())
+  if (wait === 0) return
+  const pause = wait + 1_000
+  const info = test.info()
+  info.setTimeout(info.timeout + pause)
+  await new Promise((resolve) => setTimeout(resolve, pause))
 }
 
 /**

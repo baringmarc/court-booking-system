@@ -4,7 +4,7 @@
 // cascade from them), and a count check proves they're gone; global teardown is the backstop for the E2E tag.
 import { expect, test, type Page } from '@playwright/test'
 import { guardLeaks } from './support/leaks.ts'
-import { axeBothSchemes, createAdmin, E2E_PREFIX, logInAdmin, openFullDayTimeline, pickFirstFreeSlot, serviceClient, uploadProof, venueDate, venueId, walkInNowSlot } from './support/helpers.ts'
+import { axeBothSchemes, createAdmin, E2E_PREFIX, logInAdmin, openFullDayTimeline, pickFirstFreeSlot, serviceClient, uploadProof, venueDate, venueId, waitOutHourEnd, walkInNowSlot } from './support/helpers.ts'
 
 const GUEST = `${E2E_PREFIX} Attention Guest`
 const WALK_IN = `${E2E_PREFIX} Attention Walk-in`
@@ -99,6 +99,7 @@ test.describe.serial('needs attention cards and clickable timeline blocks', () =
     try {
       const admin = await createAdmin()
       await logInAdmin(page, admin.email, admin.password)
+      await waitOutHourEnd()
       await page.getByRole('button', { name: '+ Walk-in' }).click()
       const form = page.getByRole('form', { name: 'Walk-in booking' })
       const closed = page.getByText('The venue is closed today.')

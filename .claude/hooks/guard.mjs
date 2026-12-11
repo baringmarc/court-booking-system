@@ -15,6 +15,7 @@
 //   - reviewer is read-only: no edits, and Bash is limited to an allowlist of read/test commands
 // Bash (everyone):
 //   - no force push, git reset --hard, git clean -f, amend, or remote database reset (plain `git push` is allowed)
+//   - no `sed -i` in any form (H27, L7): use the Edit tool or an anchored script
 //   - `git commit` only after a full verify passed on exactly the current changes
 //     (`node .claude/hooks/verify-gate.mjs --full`)
 //   - no shell writes to protected files, applied migrations or locked tests
@@ -48,6 +49,7 @@ import {
   uiFingerprint,
   writeJson,
 } from './lib/harness.mjs'
+import { sedInPlace } from './lib/sed-in-place.mjs'
 
 const input = JSON.parse(readFileSync(0, 'utf8') || '{}')
 const tool = input.tool_name
@@ -376,6 +378,15 @@ function checkBash() {
   }
   if (/\bsupabase\b.*\bdb\s+reset\b/.test(cmd) && /--linked|--db-url/.test(cmd)) {
     deny('remote-db-reset', 'Resetting the linked or a remote database wipes real data. Only `npm run db:reset:local` is allowed.', { command: cmd.slice(0, 200) })
+  }
+
+  if (sedInPlace(cmd)) {
+    deny(
+      'sed-in-place',
+      'Never run `sed -i` (L7): BSD sed on macOS needs a suffix argument, and an unanchored in-place replace can change ' +
+        'text you did not mean to. Use the Edit tool, or a script that asserts each anchor occurs exactly once.',
+      { command: cmd.slice(0, 200) },
+    )
   }
 
   if (/unlock-harness/.test(cmd)) {

@@ -6,7 +6,7 @@
 // the venue is closed or the current hour isn't bookable on that court (as timeline-window.spec.ts does).
 import { expect, test } from '@playwright/test'
 import { guardLeaks } from './support/leaks.ts'
-import { axeBothSchemes, createAdmin, E2E_PREFIX, logInAdmin, serviceClient, venueId, walkInNowSlot } from './support/helpers.ts'
+import { axeBothSchemes, createAdmin, E2E_PREFIX, logInAdmin, serviceClient, venueId, waitOutHourEnd, walkInNowSlot } from './support/helpers.ts'
 
 const WALK_IN = `${E2E_PREFIX} NowNext Walk-in`
 
@@ -44,6 +44,7 @@ test.describe.serial('phone Now & next', () => {
     try {
       const admin = await createAdmin()
       await logInAdmin(page, admin.email, admin.password)
+      await waitOutHourEnd()
       await page.getByRole('button', { name: '+ Walk-in' }).click()
       const form = page.getByRole('form', { name: 'Walk-in booking' })
       const closed = page.getByText('The venue is closed today.')

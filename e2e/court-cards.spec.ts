@@ -7,7 +7,7 @@ import { expect, test } from '@playwright/test'
 import { guardLeaks } from './support/leaks.ts'
 import { execFileSync } from 'node:child_process'
 import type { Database } from '../src/lib/database.types.ts'
-import { createAdmin, E2E_PREFIX, logInAdmin, serviceClient, setColorScheme, venueId, walkInNowSlot } from './support/helpers.ts'
+import { createAdmin, E2E_PREFIX, logInAdmin, serviceClient, setColorScheme, venueId, waitOutHourEnd, walkInNowSlot } from './support/helpers.ts'
 
 const psql = (input: string) => execFileSync('sh', ['scripts/with-docker.sh', 'docker', 'exec', '-i', 'supabase_db_court-booking-system', 'psql', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1'], { input })
 
@@ -72,6 +72,7 @@ test.describe.serial('live court cards', () => {
   test('a court booked right now shows In use with the booker name', async ({ page }) => {
     const admin = await createAdmin()
     await logInAdmin(page, admin.email, admin.password)
+    await waitOutHourEnd()
     await page.getByRole('button', { name: '+ Walk-in' }).click()
     const form = page.getByRole('form', { name: 'Walk-in booking' })
     await expect(form).toBeVisible()
