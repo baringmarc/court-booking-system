@@ -8,6 +8,7 @@ import { ThemeSync } from './features/catalog/ThemeSync'
 import { VenueProvider } from './features/venue/VenueProvider'
 import { VenueTitleSync } from './features/venue/VenueTitleSync'
 import { bootMode } from './bootMode'
+import { isAcceptPath } from './lib/acceptLink'
 import { consumeInviteLink } from './lib/inviteLink'
 import { queryClient } from './lib/queryClient'
 import { supabase } from './lib/supabase'
@@ -26,6 +27,10 @@ if (isConsole) {
   document.title = 'Plotline Admin'
   // The platform console (app. host) is its own lazy chunk: no venue is resolved for it.
   void import('./features/console/mountConsole').then((m) => m.mountConsole(root))
+} else if (isAcceptPath(window.location.pathname)) {
+  // An emailed invite or access link (T53.1): its own small page, before the venue lookup and the router, because a
+  // draft venue is invisible to a signed-out visitor and VenueProvider would show its staff sign-in form instead.
+  void import('./features/admin/mountAccept').then((m) => m.mountAccept(root))
 } else {
   // An invited owner arrives with a session in the URL hash: sign them in before anything reads the session (T14.5c).
   void consumeInviteLink(supabase).then(() =>

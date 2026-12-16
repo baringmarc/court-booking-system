@@ -87,3 +87,65 @@ describe('scrubEvent urls and request', () => {
     expect(scrubEvent(structuredClone(clean))).toEqual(clean)
   })
 })
+
+// T53.1: the /admin/accept link carries the one-time token in `token_hash=`, which `\btoken=` doesn't match.
+describe('scrubEvent token_hash (T53.1)', () => {
+  const LINK = 'https://forty.plotline.fit/admin/accept?token_hash=abc123def&type=invite'
+
+  it('redacts token_hash in a message, in the query and in a hash fragment, and leaves type alone', () => {
+    const out = scrubEvent({
+      message: `opened ${LINK} then x?y=1&token_hash=zzz999&type=magiclink and #token_hash=qqq777&type=invite`,
+    } as Ev) as Ev
+    expect(out.message).toContain('/admin/accept?token_hash=[token]&type=invite')
+    expect(out.message).toContain('y=1&token_hash=[token]&type=magiclink')
+    expect(out.message).toContain('#token_hash=[token]&type=invite')
+    expect(out.message).not.toMatch(/abc123def|zzz999|qqq777/)
+  })
+
+  it('redacts token_hash in request.url and request.query_string, and still drops the url hash', () => {
+    const out = scrubEvent({
+      request: { url: `${LINK}#frag`, query_string: 'token_hash=abc123def&type=invite' },
+    } as Ev) as Ev
+    expect(out.request.url).toBe('https://forty.plotline.fit/admin/accept?token_hash=[token]&type=invite')
+    expect(out.request.query_string).toBe('token_hash=[token]&type=invite')
+  })
+
+  it('redacts token_hash in breadcrumb messages and in the url, from and to of navigation and fetch data', () => {
+    const out = scrubEvent({
+      breadcrumbs: [
+        { category: 'navigation', message: LINK, data: { from: '/admin/accept?token_hash=abc123def&type=invite', to: '/admin' } },
+        { category: 'fetch', data: { url: LINK } },
+        { category: 'navigation', data: { from: '/admin', to: '/admin/accept?type=magiclink&token_hash=abc123def' } },
+      ],
+    } as Ev) as Ev
+    expect(out.breadcrumbs[0].message).toBe('https://forty.plotline.fit/admin/accept?token_hash=[token]&type=invite')
+    expect(out.breadcrumbs[0].data).toEqual({ from: '/admin/accept?token_hash=[token]&type=invite', to: '/admin' })
+    expect(out.breadcrumbs[1].data.url).toBe('https://forty.plotline.fit/admin/accept?token_hash=[token]&type=invite')
+    expect(out.breadcrumbs[2].data).toEqual({ from: '/admin', to: '/admin/accept?type=magiclink&token_hash=[token]' })
+    expect(JSON.stringify(out)).not.toContain('abc123def')
+  })
+
+  it('redacts token_hash in an exception value, extra and tags too', () => {
+    const out = scrubEvent({
+      exception: { values: [{ type: 'Error', value: `bad link ${LINK}` }] },
+      extra: { link: LINK },
+      tags: { page: LINK },
+    } as Ev) as Ev
+    expect(out.exception.values[0].value).toBe('bad link https://forty.plotline.fit/admin/accept?token_hash=[token]&type=invite')
+    expect(out.extra.link).toContain('token_hash=[token]')
+    expect(out.tags.page).toContain('token_hash=[token]')
+    expect(JSON.stringify(out)).not.toContain('abc123def')
+  })
+
+  it('still redacts token=, access_token= and refresh_token= beside it, each keeping its own name', () => {
+    const out = scrubEvent({
+      message: 'a?token=t1&token_hash=h2&x=1 b#access_token=a3&refresh_token=r4&type=invite',
+    } as Ev) as Ev
+    expect(out.message).toBe('a?token=[token]&token_hash=[token]&x=1 b#access_token=[token]&refresh_token=[token]&type=invite')
+  })
+
+  it('leaves a url with a type but no token_hash unchanged', () => {
+    const clean = { message: 'at https://forty.plotline.fit/admin/accept?type=invite', request: { url: 'https://forty.plotline.fit/admin/accept?type=invite' } }
+    expect(scrubEvent(structuredClone(clean))).toEqual(clean)
+  })
+})

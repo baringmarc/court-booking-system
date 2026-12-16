@@ -108,16 +108,20 @@ test('a new account gets the invite email, whose link signs in to the set-passwo
     expect(res.text).not.toMatch(/token|access_token|verify\?/i)
     const mail = await nextMail(email)
     expectCommonContent(mail, venue.name)
-    const link = mail.Text.match(/https?:\/\/\S+\/auth\/v1\/verify\?\S+/)?.[0]
-    expect(link, 'verify link in the invite email').toBeTruthy()
-    const redirect = new URL(link!).searchParams.get('redirect_to')!
-    expect(redirect.endsWith('/admin')).toBe(true)
-    expect(functionsEnv.PUBLIC_SITE_URL.split(',').map((s) => s.trim())).toContain(new URL(redirect).origin)
+    // T53.1: the button opens Plotline's own accept page, never Supabase's verify endpoint (a scanner's GET would use it up).
+    const link = mail.Text.match(/https?:\/\/\S+\/admin\/accept\?\S+/)?.[0]
+    expect(link, 'accept link in the invite email').toBeTruthy()
+    const accept = new URL(link!)
+    expect(accept.pathname).toBe('/admin/accept')
+    expect(accept.searchParams.get('type')).toBe('invite')
+    expect(accept.searchParams.get('token_hash')).toBeTruthy()
+    expect(functionsEnv.PUBLIC_SITE_URL.split(',').map((s) => s.trim())).toContain(accept.origin)
     expect(mail.Text).toContain('This link works once, for 24 hours.')
+    expect(mail.HTML).toContain('/admin/accept?token_hash=')
+    for (const body of [mail.Text, mail.HTML]) expect(body).not.toContain('/auth/v1/verify')
 
-    const url = new URL(link!)
-    url.searchParams.set('redirect_to', `${venue.url}/admin`)
-    await page.goto(url.toString())
+    await page.goto(`${venue.url}${accept.pathname}${accept.search}`)
+    await page.getByRole('button', { name: 'Continue to your venue admin' }).click()
     await expect(page.getByRole('heading', { name: /set your password/i })).toBeVisible()
   } finally {
     await cleanupUser(email)
@@ -136,7 +140,13 @@ test('an invited account without a password gets a fresh access link email', asy
     expect(res.json).toEqual({ ok: true, invited: false, sent: 'link', role: 'owner' })
     const mail = await mailAbout(email, venue.name)
     expectCommonContent(mail, venue.name)
-    expect(mail.Text).toMatch(/https?:\/\/\S+\/auth\/v1\/verify\?\S+/)
+    // T53.1: the fresh access link also opens /admin/accept (type magiclink), never Supabase's verify endpoint.
+    const link = mail.Text.match(/https?:\/\/\S+\/admin\/accept\?\S+/)?.[0]
+    expect(link, 'accept link in the fresh access email').toBeTruthy()
+    expect(new URL(link!).searchParams.get('type')).toBe('magiclink')
+    expect(new URL(link!).searchParams.get('token_hash')).toBeTruthy()
+    expect(mail.HTML).toContain('/admin/accept?token_hash=')
+    for (const body of [mail.Text, mail.HTML]) expect(body).not.toContain('/auth/v1/verify')
   } finally {
     await cleanupUser(email)
     await deleteVenue(venue.id)
@@ -264,15 +274,16 @@ test('a draft venue: the invite email shows the button before the address, which
     expect(res.status).toBe(200)
     const mail = await mailAbout(email, venue.name)
     expectCommonContent(mail, venue.name)
-    const link = mail.Text.match(/https?:\/\/\S+\/auth\/v1\/verify\?\S+/)?.[0]
-    expect(link, 'verify link in the invite email').toBeTruthy()
+    const link = mail.Text.match(/https?:\/\/\S+\/admin\/accept\?\S+/)?.[0]
+    expect(link, 'accept link in the invite email').toBeTruthy()
     expect(mail.Text).toContain('What happens next')
     expect(mail.HTML).toContain('What happens next')
     expect(mail.Text.indexOf(link!)).toBeLessThan(mail.Text.indexOf(venue.slug, mail.Text.indexOf('What happens next')))
     expect(mail.Text).toMatch(/publish/i)
     expect(mail.HTML).toMatch(/publish/i)
     // The button comes first in the html too; the address is not wrapped in a link.
-    expect(mail.HTML.indexOf('/auth/v1/verify')).toBeLessThan(addressAround(mail.HTML.slice(mail.HTML.indexOf('What happens next')), venue.slug) + mail.HTML.indexOf('What happens next'))
+    expect(mail.HTML.indexOf('/admin/accept')).toBeGreaterThan(-1)
+    expect(mail.HTML.indexOf('/admin/accept')).toBeLessThan(addressAround(mail.HTML.slice(mail.HTML.indexOf('What happens next')), venue.slug) + mail.HTML.indexOf('What happens next'))
     expect(mail.HTML).not.toMatch(new RegExp(`<a [^>]*>\\s*${venue.slug}[^<]*</a>`))
     expect(mail.HTML).not.toMatch(new RegExp(`<a [^>]*href="[^"]*${venue.slug}[^"]*"`))
   } finally {

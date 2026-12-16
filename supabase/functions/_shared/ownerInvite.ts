@@ -18,6 +18,26 @@ export function inviteRedirectTo(input: VenueSiteInput): string | null {
   return base ? `${base}/admin` : null
 }
 
+/** The link types the venue's accept page takes (T53.1): an invite, or a fresh access link for an invited account. */
+const ACCEPT_TYPES = ['invite', 'magiclink']
+
+/**
+ * The button link of an invite or fresh access email (T53.1): the venue's own `/admin/accept` page with generateLink's
+ * `hashed_token` and `verification_type`, never Supabase's `action_link`. Any GET on `action_link` uses the one-time
+ * token up (a mail app's in-app browser, a link scanner, a preview); the accept page verifies only when its button is
+ * pressed. `adminUrl` is what `inviteRedirectTo` returns. Null for a blank hash, another type or an unparseable URL.
+ */
+export function acceptLinkUrl(adminUrl: string, tokenHash: string, type: string): string | null {
+  if (!tokenHash.trim() || !ACCEPT_TYPES.includes(type)) return null
+  let url: URL
+  try {
+    url = new URL(adminUrl)
+  } catch {
+    return null
+  }
+  return `${url.origin}${url.pathname.replace(/\/+$/, '')}/accept?token_hash=${encodeURIComponent(tokenHash)}&type=${type}`
+}
+
 /** A venue membership role (`venue_members.role`). Staff have the same admin rights as owners for now (T24.1). */
 export type MemberRole = 'owner' | 'staff'
 

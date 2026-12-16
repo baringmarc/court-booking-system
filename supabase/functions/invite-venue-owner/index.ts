@@ -4,7 +4,9 @@
 //   2. the venue must exist
 //   3. by account state: no account gets an account-setup invitation; an account that was invited but never set a
 //      password gets a fresh access link; any other account gets a welcome email with the venue's sign-in URL and no
-//      password reset. Links come from generateLink and always redirect to the venue's own admin area.
+//      password reset. Links come from generateLink and always lead to the venue's own admin area: the email carries
+//      the venue's /admin/accept page with the hashed token (acceptLinkUrl, T53.1), never Supabase's action_link, so a
+//      mail scanner's or preview's GET can't use the one-time token up; the page's button verifies it.
 //   4. the user becomes a member of the venue with the requested role (venue_members, an idempotent upsert) before
 //      anything is sent, so a retry after a failed send never adds a second row; owner wins, so a staff invite never
 //      demotes an owner and an owner invite promotes staff (mergeMemberRole)
@@ -15,7 +17,7 @@ import { withSupabase } from 'npm:@supabase/server@1'
 import { callerUserId } from '../_shared/payable.ts'
 import { emailTransport, fromFor, sendEmail } from '../_shared/email.ts'
 import {
-  OWNER_SUPPORT_EMAIL, inviteRedirectTo, ownerEmail, ownerLinkAction, parseInviteBody, mergeMemberRole, type MemberRole,
+  OWNER_SUPPORT_EMAIL, acceptLinkUrl, inviteRedirectTo, ownerEmail, ownerLinkAction, parseInviteBody, mergeMemberRole, type MemberRole,
 } from '../_shared/ownerInvite.ts'
 import * as Sentry from 'npm:@sentry/deno@10.76.2'
 import { withSentry } from '../_shared/sentry.ts'
@@ -77,7 +79,8 @@ export default {
           ? { type: 'invite', email: parsed.email, options: { redirectTo } }
           : { type: 'magiclink', email: parsed.email, options: { redirectTo } },
       )
-      link = generated.data?.properties?.action_link
+      const props = generated.data?.properties
+      link = props ? (acceptLinkUrl(redirectTo, props.hashed_token ?? '', props.verification_type ?? '') ?? undefined) : undefined
       if (generated.error || !link || !generated.data.user) {
         console.error('invite-venue-owner: link failed', generated.error?.message)
         return json({ code: 'invite_failed', message: "We couldn't create the sign-in link." }, 502)

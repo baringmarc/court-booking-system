@@ -5,12 +5,12 @@ import { guardLeaks } from './support/leaks.ts'
 import { createPlatformAdmin, createVenue, deleteVenue, emailText, serviceClient } from './support/helpers.ts'
 import { E2E_PORT } from './support/ports.ts'
 
-// Locally the function redirects to the first PUBLIC_SITE_URL (no PUBLIC_ROOT_DOMAIN); on the hosted project it is the
-// venue's own subdomain. Point the link at the venue host, keeping its real token.
-function onVenueHost(link: string, redirectTo: string) {
+// Locally the function builds the /admin/accept link on the first PUBLIC_SITE_URL (no PUBLIC_ROOT_DOMAIN); on the hosted
+// project it is the venue's own subdomain. Point it at the venue host, keeping its path and real token (T53.1: the link
+// is Plotline's own page and has no redirect_to).
+function onVenueHost(link: string, venueUrl: string) {
   const url = new URL(link)
-  url.searchParams.set('redirect_to', redirectTo)
-  return url.toString()
+  return `${venueUrl}${url.pathname}${url.search}`
 }
 
 test('an invite link signs the owner in and asks for a password', async ({ page }) => {
@@ -62,12 +62,15 @@ test('a platform admin re-sends the invite and the owner signs in with the new l
     await expect(card.getByRole('status')).toContainText('fresh access link is on its way')
 
     const text = await emailText(email, /fresh Plotline access link/i)
-    const link = text.match(/https?:\/\/\S+\/auth\/v1\/verify\?\S+/)?.[0]
-    expect(link, 'a verify link in the resent email').toBeTruthy()
+    const link = text.match(/https?:\/\/\S+\/admin\/accept\?\S+/)?.[0]
+    expect(link, 'an accept link in the resent email').toBeTruthy()
+    expect(text).not.toContain('/auth/v1/verify')
+    expect(new URL(link!).searchParams.get('type')).toBe('magiclink')
     const owner = await page.context().browser()!.newContext()
     try {
       const ownerPage = await owner.newPage()
-      await ownerPage.goto(onVenueHost(link!, `${venue.url}/admin`))
+      await ownerPage.goto(onVenueHost(link!, venue.url))
+      await ownerPage.getByRole('button', { name: 'Continue to your venue admin' }).click()
       await expect(ownerPage.getByRole('heading', { name: /set your password/i })).toBeVisible()
     } finally {
       await owner.close()
