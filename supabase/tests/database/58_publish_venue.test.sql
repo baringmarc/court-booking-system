@@ -107,15 +107,15 @@ set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000058a3","r
 select is(public.venue_setup_status('a0000000-0000-0000-0000-0000000058a1') ->> 'ready', 'false', 'a fresh venue is not ready');
 select is(
   (select array_agg(i ->> 'key' order by o) from jsonb_array_elements(public.venue_setup_status('a0000000-0000-0000-0000-0000000058a1') -> 'items') with ordinality t(i, o)),
-  array['courts', 'rates', 'hours', 'payment', 'payment_instructions', 'photos'], 'the items include separate payment and instruction requirements in order');
+  array['courts', 'rates', 'hours', 'payment', 'photos'], 'T51.1: the items are courts, rates, hours, payment and photos, in order, with no instructions item');
 select is(
   (select count(*)::int from jsonb_array_elements(public.venue_setup_status('a0000000-0000-0000-0000-0000000058a1') -> 'items') i
     where jsonb_typeof(i -> 'label') = 'string' and length(i ->> 'label') > 0
       and jsonb_typeof(i -> 'required') = 'boolean' and jsonb_typeof(i -> 'done') = 'boolean'),
-  6, 'every item has a non-empty label and boolean required and done');
+  5, 'every item has a non-empty label and boolean required and done');
 select is(
   (select array_agg(i ->> 'key' order by o) from jsonb_array_elements(public.venue_setup_status('a0000000-0000-0000-0000-0000000058a1') -> 'items') with ordinality t(i, o) where (i ->> 'required')::boolean),
-  array['courts', 'rates', 'hours', 'payment', 'payment_instructions'], 'payment account and instructions are separate required items');
+  array['courts', 'rates', 'hours', 'payment'], 'T51.1: the required items are courts, rates, hours and payment');
 select is(pg_temp.item('a0000000-0000-0000-0000-0000000058a1', 'photos', 'required'), 'false', 'photos are optional');
 select is(pg_temp.item('a0000000-0000-0000-0000-0000000058a1', 'courts', 'done'), 'false', 'no courts: courts is not done');
 select is(pg_temp.item('a0000000-0000-0000-0000-0000000058a1', 'rates', 'done'), 'false', 'no courts: rates is not done');
@@ -126,7 +126,7 @@ select is(pg_temp.item('a0000000-0000-0000-0000-0000000058a1', 'photos', 'done')
 
 -- publish refuses, naming what is missing
 select is(pg_temp.err($$select public.publish_venue('a0000000-0000-0000-0000-0000000058a1')$$),
-  'P0001|setup_incomplete|courts,rates,payment,payment_instructions', 'publishing a fresh venue lists account and instructions as separate missing requirements');
+  'P0001|setup_incomplete|courts,rates,payment', 'T51.1: publishing a fresh venue does not list payment_instructions as missing');
 select is((select status from public.venues where id = 'a0000000-0000-0000-0000-0000000058a1'), 'draft', 'a refused publish leaves the venue a draft');
 
 -- ---------------------------------------------------------------- the items, one at a time (built as the service role)
@@ -184,21 +184,18 @@ insert into public.venue_payment_accounts (venue_id, label, account_name, accoun
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000058a3","role":"authenticated"}';
 select is(pg_temp.item('a0000000-0000-0000-0000-0000000058a1', 'payment', 'done'), 'false', 'an account with an empty number leaves payment not done');
-select is(pg_temp.item('a0000000-0000-0000-0000-0000000058a1', 'payment_instructions', 'done'), 'false', 'blank instructions leave their separate item not done');
+select is(pg_temp.item('a0000000-0000-0000-0000-0000000058a1', 'payment_instructions', 'done'), null, 'T51.1: blank instructions have no checklist item at all');
 select is(pg_temp.err($$select public.publish_venue('a0000000-0000-0000-0000-0000000058a1')$$),
-  'P0001|setup_incomplete|payment,payment_instructions', 'missing account and instructions are listed independently');
+  'P0001|setup_incomplete|payment', 'T51.1: only the missing account is listed; blank instructions are not');
 reset role;
 insert into public.venue_payment_accounts (venue_id, label, account_name, account_number) values
   ('a0000000-0000-0000-0000-0000000058a1', 'GCash', 'E2E', '0917 000 0000');
-reset role;
-update public.venue_settings set payment_instructions = 'Pay using account 0917 000 0000.'
-where venue_id = 'a0000000-0000-0000-0000-0000000058a1';
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000058a3","role":"authenticated"}';
 select is(pg_temp.item('a0000000-0000-0000-0000-0000000058a1', 'payment', 'done'), 'true', 'an account with a number makes payment done');
-select is(pg_temp.item('a0000000-0000-0000-0000-0000000058a1', 'payment_instructions', 'done'), 'true', 'instructions are independently complete');
+select is((select count(*)::int from jsonb_array_elements(public.venue_setup_status('a0000000-0000-0000-0000-0000000058a1') -> 'items') i where i ->> 'key' = 'payment_instructions'), 0, 'T51.1: still no instructions item (the venue instructions are blank)');
 select is(public.venue_setup_status('a0000000-0000-0000-0000-0000000058a1') ->> 'ready', 'true',
-  'ready is true with every required item done, with no photos');
+  'ready is true with every required item done, no photos and blank payment instructions (T51.1)');
 
 -- the other venue admin and the player still cannot publish it; nothing changed
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000058a4","role":"authenticated"}';

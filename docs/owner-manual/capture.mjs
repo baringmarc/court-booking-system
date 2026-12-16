@@ -115,7 +115,7 @@ try {
   const nav = page.getByRole('navigation', { name: 'Admin' })
   await shot('overview', page.locator('body'), { callouts: [
     [nav.getByRole('link', { name: 'Dashboard' }), 1, 'right'],
-    [region('Set up your venue').getByText(/of 5 done/), 2],
+    [region('Set up your venue').getByText(/of 4 done/), 2],
     [page.getByRole('link', { name: 'View public site' }).first(), 3, 'below'],
     [nav.getByRole('link', { name: 'Settings' }), 4, 'right'],
   ] })
@@ -134,7 +134,7 @@ try {
   await button('Create court').click()
   await expect(page.getByRole('heading', { name: 'Garden Court 1' })).toBeVisible()
   await visit('')
-  await expect(region('Set up your venue')).toContainText('3 of 5 done')
+  await expect(region('Set up your venue')).toContainText('3 of 4 done')
   await shot('checklist', region('Set up your venue'), { pad: 4 })
 
   // 4. Schedule
@@ -175,10 +175,7 @@ try {
   await account.getByLabel('Account or mobile number').fill('0917 000 0000')
   await account.getByRole('button', { name: 'Add account' }).click()
   await expect(page.getByRole('button', { name: 'Edit GCash' })).toBeVisible()
-  await button('Use example').click()
   await shot('payment', page.getByRole('main'), { pad: 0 })
-  await button('Save instructions').click()
-  await expect(page.getByRole('form', { name: 'Payment instructions' })).toContainText('Saved')
 
   // 6. Booking rules
   await visit('/settings/booking')
@@ -187,7 +184,7 @@ try {
   // 7. Publish, then look at it as a player on a phone
   await page.setViewportSize({ width: 760, height: 1000 })
   await visit('')
-  await expect(region('Set up your venue')).toContainText('5 of 5 done')
+  await expect(region('Set up your venue')).toContainText('4 of 4 done')
   await button('Publish venue').click()
   await expect(region('Set up your venue')).toHaveCount(0)
   // A signed-out player's view, on a phone.

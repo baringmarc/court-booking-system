@@ -41,17 +41,29 @@ describe('T17.6 payment setup clarity', () => {
     vi.mocked(reorderPaymentAccounts).mockReset().mockResolvedValue(undefined)
   })
 
-  it('lets an admin edit example instructions without saving until Save instructions is pressed', async () => {
+  const DEFAULT_TEXT = 'Send your payment to one of the accounts above, then upload a screenshot of your receipt below.'
+
+  it('T51.1: shows the saved default text, has no Use example button, and saves an edit only on Save instructions', async () => {
     const { client } = setup()
-    render(<QueryClientProvider client={client}><PaymentInstructionsForm initial={INITIAL} /></QueryClientProvider>)
-    const textbox = screen.getByRole('textbox')
-    expect(textbox).toHaveValue('')
-    await userEvent.click(screen.getByRole('button', { name: 'Use example' }))
-    expect(textbox).not.toHaveValue('')
+    render(<QueryClientProvider client={client}><PaymentInstructionsForm initial={{ ...INITIAL, payment_instructions: DEFAULT_TEXT }} /></QueryClientProvider>)
+    const textbox = screen.getByRole('textbox', { name: 'Shown to players under your payment accounts.' })
+    expect(textbox).toHaveValue(DEFAULT_TEXT)
+    expect(screen.queryByRole('button', { name: /use example/i })).not.toBeInTheDocument()
+    expect(screen.getByText("Every venue starts with Plotline's default instructions. Edit them freely.")).toBeInTheDocument()
+    await userEvent.clear(textbox)
+    await userEvent.type(textbox, 'Pay to GCash 0917')
     expect(updateVenueSettings).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: 'Save instructions' }))
-    await waitFor(() => expect(updateVenueSettings).toHaveBeenCalledWith({ payment_instructions: expect.any(String) }))
+    await waitFor(() => expect(updateVenueSettings).toHaveBeenCalledWith({ payment_instructions: 'Pay to GCash 0917' }))
     expect(updateVenueSettings).toHaveBeenCalledTimes(1)
+  })
+
+  it('T51.1: saving blank instructions is still allowed', async () => {
+    const { client } = setup()
+    render(<QueryClientProvider client={client}><PaymentInstructionsForm initial={{ ...INITIAL, payment_instructions: DEFAULT_TEXT }} /></QueryClientProvider>)
+    await userEvent.clear(screen.getByRole('textbox'))
+    await userEvent.click(screen.getByRole('button', { name: 'Save instructions' }))
+    await waitFor(() => expect(updateVenueSettings).toHaveBeenCalledWith({ payment_instructions: '' }))
   })
 
   it('invalidates setup status after payment instructions are saved', async () => {

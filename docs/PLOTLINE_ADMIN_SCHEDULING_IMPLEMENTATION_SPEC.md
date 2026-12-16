@@ -15,7 +15,7 @@ Improve venue-admin usability and multi-venue branding, add flexible per-court w
 
 1. Main venue-admin navigation is a **collapsible left sidebar**; mobile uses a drawer. Seven primary destinations: Dashboard, Bookings, Schedule, Open Play, Courts, Reports, Settings. Retain booking-alert counts and useful site/account actions.
 2. **Settings remains a single sidebar destination.** Its landing page contains five clickable category cards; each leads to a focused settings page: Venue Profile, Payment Setup, Booking Rules, Website Appearance, Policies & Waivers. No permanent second settings sidebar.
-3. **Payment instructions remain mandatory to publish.** Payment method/account and instructions are distinct checklist requirements; provide hint, example, and optional “Use example instructions” action. Required payment account must still have the details required by the current backend (including account number unless explicitly changed through another approved decision).
+3. **Payment instructions remain mandatory to publish.** _(Superseded 2026-12-16 by T51.1: venues start with Plotline's default instructions, and they are no longer a checklist item or publish requirement; SPEC §10.)_ Payment method/account and instructions are distinct checklist requirements; provide hint, example, and optional “Use example instructions” action. Required payment account must still have the details required by the current backend (including account number unless explicitly changed through another approved decision).
 4. **Venue name from Settings** is the browser tab title for each venue, with optional context on subpages. `app.plotline.fit` uses **Plotline Admin**. Before venue resolution show neutral Plotline loading, never Claudex branding.
 5. **Showcase** is a platform-admin-only control, not a venue-admin setting. Only active, approved/featured venues are presented on the marketing site. The platform console gets the editing interface; permission enforced in DB, not just UI.
 6. The schedule has **venue-wide default hours**. Courts inherit those by default, or have independent custom hours. Enabling custom hours **copies the current venue defaults as a snapshot**; custom hours don't track later default edits. Returning to inherited hours discards/archives custom hours only after explicit confirmation.
@@ -84,9 +84,11 @@ Improve venue-admin usability and multi-venue branding, add flexible per-court w
 
 ### Payment instructions (required to publish)
 
+_Superseded 2026-12-16 by T51.1: no longer required; every venue starts with Plotline's default instructions, and Use example is gone (SPEC §10)._
+
 - Keep account and instructions **separate checklist items**: (a) valid payment account, (b) nonempty, trimmed payment instructions.
 - Provide prompt text, e.g. “Scan the QR code or send payment to the account shown above. After payment, upload a screenshot of the receipt for verification.” Avoid hardcoded private phone numbers; account details are already visible in checkout.
-- Offer editable **Use example instructions** text; don't auto-save it and don't imply that placeholder alone fulfills the requirement.
+- Offer editable **Use example instructions** text; don't auto-save it and don't imply that placeholder alone fulfills the requirement. _(Superseded 2026-12-16 by T51.1: no example button; the saved text starts as Plotline's default.)_
 - Retain the existing account-number readiness condition unless separately approved to change it. A QR-only account with no number will still fail that existing rule; explain this clearly instead of silently relaxing it.
 - Extend `venue_setup_status` in a new migration with a separate `payment_instructions` item; ensure `ready` and `publish_venue` enforce it. Guard already-published venues from accidental unpublishing: readiness is a draft-publish gate, not a retroactive shutdown unless explicitly designed.
 - Update `SetupChecklist` `FIX_LINKS`: `hours → /admin/schedule`, `payment → /admin/settings/payments`, `payment_instructions → /admin/settings/payments#instructions`, etc. Add an explanatory reason under unfinished checklist items.
