@@ -234,8 +234,10 @@ secure_password_change = false
 max_frequency = "1s"
 # Number of characters used in the email OTP.
 otp_length = 6
-# Number of seconds before the email OTP expires (defaults to 1 hour).
-otp_expiry = 3600
+# Number of seconds before the email OTP expires (defaults to 1 hour). 24 hours (T52.1): owner invite emails say their
+# link works for 24 hours (OWNER_LINK_HOURS in supabase/functions/_shared/ownerInvite.ts). Each hosted project sets the
+# same value in the dashboard (Authentication → Sign In / Providers → Email → Email OTP Expiration).
+otp_expiry = 86400
 
 # Use a production-ready SMTP server
 # [auth.email.smtp]

@@ -61,20 +61,20 @@ export function ownerLinkAction(user: OwnerAccount | null): OwnerEmailKind {
 export const OWNER_SUPPORT_EMAIL = 'plotline.admin1@gmail.com'
 export const OWNER_FACEBOOK_URL = 'https://www.facebook.com/profile.php?id=61595759948011'
 export const OWNER_MESSENGER_URL = 'https://m.me/61595759948011'
-export const OWNER_GUIDE_FILE = 'venue-owner-manual-v1.2.pdf'
 /** The owner setup walkthrough video (Google Drive, anyone with the link). Linked, not attached: it is about 50 MB. */
 export const OWNER_SETUP_VIDEO_URL = 'https://drive.google.com/file/d/1NfonHrIJLTC32LYJFzpGiPqm6k-BnFlY/view'
+/**
+ * The venue owner manual, edition 1.2, on Google Drive (anyone with the link). Linked, not attached (T52.1): the PDF
+ * made the email heavy. A new edition replaces the Drive file (Manage versions keeps this link) or changes it here.
+ */
+export const OWNER_MANUAL_URL = 'https://drive.google.com/file/d/1MLtcztFnGKF5rvnp6bfBYt7C4t5Lxu67/view'
 
-/** The owner PDF's download link on the venue site (T17.24). */
-export function ownerGuideUrl(siteBase: string): string {
-  return `${siteBase.replace(/\/+$/, '')}/guides/${OWNER_GUIDE_FILE}`
-}
-
-/** Where the function fetches the PDF to attach: OWNER_GUIDE_URL when it is an http(s) URL, else the download link. */
-export function ownerGuideSource(siteBase: string, override?: string | null): string {
-  const configured = override?.trim()
-  return configured && /^https?:\/\/\S+$/.test(configured) ? configured : ownerGuideUrl(siteBase)
-}
+/**
+ * How long an invite or fresh access link works, as the email states it (T52.1). generateLink's links expire after
+ * Supabase Auth's Email OTP Expiration, whatever this says, so keep it equal to that setting on every hosted project
+ * (86400 s, set in the dashboard) and to `otp_expiry` in supabase/config.toml.
+ */
+export const OWNER_LINK_HOURS = 24
 
 /**
  * `venueAddress` is the venue's Plotline address (e.g. `forty.plotline.fit`), named so the owner knows which venue it is.
@@ -86,25 +86,27 @@ type OwnerEmailInput = {
   venueName: string
   venueUrl: string
   link?: string
-  guideUrl: string
   venueAddress?: string
   venueStatus?: string
   /** Who the email is for; defaults to `owner` (T24.1). */
   role?: MemberRole
 }
 
+// The line under an invite or fresh-link button, owner and staff alike (T52.1: it names the link's lifetime).
+const ONE_USE = `Click the button to sign in and choose your password. This link works once, for ${OWNER_LINK_HOURS} hours. If it no longer works, reply to this email and we’ll send you a new one.`
+
 const COPY: Record<OwnerEmailKind, { subject: (venue: string) => string; intro: (venue: string) => string; button: string; does: string }> = {
   invite: {
     subject: (venue) => `Set up your Plotline account for ${venue}`,
     intro: (venue) => `Welcome to Plotline! You've been added as the owner of ${venue}, where you'll manage your venue’s courts, schedule, bookings and payments.`,
     button: 'Set up your account',
-    does: 'Click the button to sign in and choose your password. This link can only be used once and will expire. If it no longer works, reply to this email and we’ll send you a new one.',
+    does: ONE_USE,
   },
   link: {
     subject: (venue) => `Your fresh Plotline access link for ${venue}`,
     intro: (venue) => `Here is a fresh access link to ${venue} on Plotline, where you manage its courts, schedule, bookings and payments.`,
     button: 'Sign in and set your password',
-    does: 'Click the button to sign in and choose your password. This link can only be used once and will expire. If it no longer works, reply to this email and we’ll send you a new one.',
+    does: ONE_USE,
   },
   welcome: {
     subject: (venue) => `Welcome to ${venue} on Plotline`,
@@ -114,9 +116,7 @@ const COPY: Record<OwnerEmailKind, { subject: (venue: string) => string; intro: 
   },
 }
 
-const ONE_USE = 'Click the button to sign in and choose your password. This link can only be used once and will expire. If it no longer works, reply to this email and we’ll send you a new one.'
-
-// Staff emails (T24.1): no setup checklist or publish steps, and the owner manual is linked, not attached.
+// Staff emails (T24.1): no setup checklist, publish steps or setup video.
 const STAFF_COPY: typeof COPY = {
   invite: {
     subject: (venue) => `Set up your Plotline staff account for ${venue}`,
@@ -166,7 +166,7 @@ export function ownerEmail(input: OwnerEmailInput): { subject: string; html: str
         ]
   const siteLink = (label: string) => (live ? a(new URL('/', input.venueUrl).href, label) : escapeHtml(label))
 
-  const guide = `Your venue owner guide is attached to help you get started, from setting up your venue to managing day-to-day operations. You can also download the guide here: ${input.guideUrl}`
+  const guide = `Our venue owner guide helps you get started, from setting up your venue to managing day-to-day operations: ${OWNER_MANUAL_URL}`
   const video = `Prefer to watch? Our owner setup video walks you through it step by step. Play it alongside your venue admin and set up your own venue account as you go: ${OWNER_SETUP_VIDEO_URL}`
   const help = `Need a hand? Reply to this email or contact us at ${OWNER_SUPPORT_EMAIL}. We’re also available on Facebook (${OWNER_FACEBOOK_URL}) and Messenger (${OWNER_MESSENGER_URL}).`
   const walkthrough = 'If you’d prefer a guided walkthrough, let us know and we’ll arrange a call.'
@@ -187,13 +187,14 @@ export function ownerEmail(input: OwnerEmailInput): { subject: string; html: str
     `<p>${escapeHtml(copy.does)}</p>`,
     '<p><strong>What happens next</strong></p>',
     `<ol>${steps(siteLink).map((step) => `<li>${step}</li>`).join('')}</ol>`,
-    `<p>Your <strong>venue owner guide</strong> is attached to help you get started, from setting up your venue to managing day-to-day operations. You can also ${a(input.guideUrl, 'download the guide here')}.</p>`,
+    `<p>Our ${a(OWNER_MANUAL_URL, 'venue owner guide')} helps you get started, from setting up your venue to managing day-to-day operations.</p>`,
     `<p>Prefer to watch? Our ${a(OWNER_SETUP_VIDEO_URL, 'owner setup video')} walks you through it step by step. Play it alongside your venue admin and set up your own venue account as you go.</p>`,
     `<p>Need a hand? Reply to this email or contact us at ${a(`mailto:${OWNER_SUPPORT_EMAIL}`, OWNER_SUPPORT_EMAIL)}. We’re also available on ${a(OWNER_FACEBOOK_URL, 'Facebook')} and ${a(OWNER_MESSENGER_URL, 'Messenger')}.</p>`,
     `<p>${escapeHtml(walkthrough)}</p>`,
     '<p>See you on court,<br><strong>The Plotline team</strong></p>',
   ].join('')
-  return { subject: copy.subject(venue), html, text }
+  const subject = live && input.kind !== 'link' ? `Your ${venue} booking page is ready` : copy.subject(venue)
+  return { subject, html, text }
 }
 
 /** The email a venue's staff member gets for each account state (T24.1). */
@@ -216,7 +217,7 @@ function staffEmail(input: OwnerEmailInput): { subject: string; html: string; te
   ]
   const siteLink = (label: string) => (live ? a(new URL('/', input.venueUrl).href, label) : escapeHtml(label))
 
-  const guide = `The venue owner guide explains how the venue admin works. You can download it here: ${input.guideUrl}`
+  const guide = `The venue owner guide explains how the venue admin works: ${OWNER_MANUAL_URL}`
   const help = `Need a hand? Reply to this email or contact us at ${OWNER_SUPPORT_EMAIL}. We’re also available on Facebook (${OWNER_FACEBOOK_URL}) and Messenger (${OWNER_MESSENGER_URL}).`
   const walkthrough = 'If you’d prefer a guided walkthrough, let us know and we’ll arrange a call.'
   const text = [
@@ -235,7 +236,7 @@ function staffEmail(input: OwnerEmailInput): { subject: string; html: string; te
     `<p>${escapeHtml(copy.does)}</p>`,
     '<p><strong>What happens next</strong></p>',
     `<ol>${steps(siteLink).map((step) => `<li>${step}</li>`).join('')}</ol>`,
-    `<p>The <strong>venue owner guide</strong> explains how the venue admin works. You can ${a(input.guideUrl, 'download the guide here')}.</p>`,
+    `<p>The ${a(OWNER_MANUAL_URL, 'venue owner guide')} explains how the venue admin works.</p>`,
     `<p>Need a hand? Reply to this email or contact us at ${a(`mailto:${OWNER_SUPPORT_EMAIL}`, OWNER_SUPPORT_EMAIL)}. We’re also available on ${a(OWNER_FACEBOOK_URL, 'Facebook')} and ${a(OWNER_MESSENGER_URL, 'Messenger')}.</p>`,
     `<p>${escapeHtml(walkthrough)}</p>`,
     '<p>See you on court,<br><strong>The Plotline team</strong></p>',

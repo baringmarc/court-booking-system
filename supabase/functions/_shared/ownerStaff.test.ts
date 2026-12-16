@@ -41,11 +41,11 @@ describe('mergeMemberRole (T24.1)', () => {
   })
 })
 
-const GUIDE = 'https://plotline.fit/guides/venue-owner-manual-v1.2.pdf'
+const GUIDE = 'https://drive.google.com/file/d/1MLtcztFnGKF5rvnp6bfBYt7C4t5Lxu67/view'
 const SIGN_IN = 'https://forty.plotline.fit/admin'
 const LINK = 'https://x.test/auth/v1/verify?a=1&b="2"'
 const ADDRESS = 'forty.plotline.fit'
-const base = { venueName: 'Forty <Degrees>\nCourts', venueUrl: SIGN_IN, guideUrl: GUIDE }
+const base = { venueName: 'Forty <Degrees>\nCourts', venueUrl: SIGN_IN }
 const mk = (kind: 'invite' | 'link' | 'welcome', extra: { venueAddress?: string; venueStatus?: string } = {}) => ({
   ...base,
   kind,
@@ -82,12 +82,17 @@ describe('ownerEmail role staff (T24.1)', () => {
       expect(mail.subject).not.toMatch(/as the owner/i)
     })
 
-    it('links the guide but does not claim it is attached', () => {
+    it('links the Drive guide with the staff wording, no attachment or download claim, no /guides/ URL (T52.1)', () => {
       expect(mail.html).toContain(GUIDE)
       expect(mail.text).toContain(GUIDE)
-      expect(mail.html).not.toMatch(/attach/i)
-      expect(mail.text).not.toMatch(/attach/i)
-      expect(mail.subject).not.toMatch(/attach/i)
+      expect(mail.text).toContain(`The venue owner guide explains how the venue admin works: ${GUIDE}`)
+      expect(mail.html).toContain(`The <a href="${GUIDE}">venue owner guide</a> explains how the venue admin works.`)
+      for (const body of [mail.html, mail.text, mail.subject]) {
+        expect(body).not.toMatch(/attach/i)
+        expect(body).not.toMatch(/download/i)
+        expect(body).not.toContain('/guides/')
+      }
+      expect(mail.text.indexOf(GUIDE)).toBeLessThan(mail.text.indexOf('plotline.admin1@gmail.com'))
     })
 
     it('has no setup checklist or publish steps', () => {
@@ -106,9 +111,11 @@ describe('ownerEmail role staff (T24.1)', () => {
       expect(mail.html).toMatch(/\bcall\b/i)
     })
 
-    it('has no fixed durations', () => {
-      expect(mail.text).not.toMatch(/a day|24 hours|\d+\s*(hours?|minutes?|days?)/i)
-      expect(mail.html).not.toMatch(/a day|24 hours|\d+\s*(hours?|minutes?|days?)/i)
+    it('states the 24-hour link expiry on invite and link only (T52.1)', () => {
+      const line = 'Click the button to sign in and choose your password. This link works once, for 24 hours. If it no longer works, reply to this email and we’ll send you a new one.'
+      expect(mail.text.includes(line)).toBe(kind !== 'welcome')
+      expect(mail.html.includes(line)).toBe(kind !== 'welcome')
+      expect(mail.text).not.toMatch(/a day/i)
     })
 
     it('names the venue address as plain text for a draft venue', () => {
@@ -143,7 +150,7 @@ describe('ownerEmail role staff (T24.1)', () => {
     expect(mail.text).toContain(LINK)
     expect(mail.html).toContain('href="https://x.test/auth/v1/verify?a=1&amp;b=&quot;2&quot;"')
     expect(mail.text).toMatch(/once/i)
-    expect(mail.text).toMatch(/expire/i)
+    expect(mail.text).toMatch(/24 hours/)
   })
 
   it('invite is about account setup and link about a fresh access link', () => {

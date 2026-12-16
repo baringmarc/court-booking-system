@@ -8,48 +8,19 @@
 //   4. the user becomes a member of the venue with the requested role (venue_members, an idempotent upsert) before
 //      anything is sent, so a retry after a failed send never adds a second row; owner wins, so a staff invite never
 //      demotes an owner and an owner invite promotes staff (mergeMemberRole)
-//   5. the function sends the email itself (Plotline identity, support reply-to, the owner PDF attached to owner emails
-//      when it can be fetched, its download link always; staff emails link it only). A failed send is a 502, never ok.
+//   5. the function sends the email itself (Plotline identity, support reply-to). Nothing is attached: the owner manual
+//      is linked on Google Drive (OWNER_MANUAL_URL, T52.1). A failed send is a 502, never ok.
 // Links and tokens are never logged or returned.
 import { withSupabase } from 'npm:@supabase/server@1'
 import { callerUserId } from '../_shared/payable.ts'
-import { emailTransport, fromFor, sendEmail, type EmailAttachment } from '../_shared/email.ts'
+import { emailTransport, fromFor, sendEmail } from '../_shared/email.ts'
 import {
-  OWNER_GUIDE_FILE, OWNER_SUPPORT_EMAIL, inviteRedirectTo, ownerEmail, ownerGuideSource, ownerGuideUrl, ownerLinkAction, parseInviteBody,
-  mergeMemberRole, type MemberRole,
+  OWNER_SUPPORT_EMAIL, inviteRedirectTo, ownerEmail, ownerLinkAction, parseInviteBody, mergeMemberRole, type MemberRole,
 } from '../_shared/ownerInvite.ts'
 import * as Sentry from 'npm:@sentry/deno@10.76.2'
 import { withSentry } from '../_shared/sentry.ts'
 
 const json = (body: unknown, status = 200) => Response.json(body, { status })
-const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
-
-function encodeBase64(bytes: Uint8Array): string {
-  let binary = ''
-  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  return btoa(binary)
-}
-
-/** The owner PDF as an attachment, or null (the email still carries the download link). */
-async function guideAttachment(source: string): Promise<EmailAttachment | null> {
-  try {
-    const res = await fetch(source, { signal: AbortSignal.timeout(10_000) })
-    if (!res.ok) {
-      console.error('invite-venue-owner: guide fetch returned', res.status)
-      return null
-    }
-    const bytes = new Uint8Array(await res.arrayBuffer())
-    const isPdf = bytes.length > 4 && new TextDecoder().decode(bytes.subarray(0, 5)) === '%PDF-'
-    if (!isPdf || bytes.length > MAX_ATTACHMENT_BYTES) {
-      console.error('invite-venue-owner: guide is not a PDF or is too large', bytes.length)
-      return null
-    }
-    return { filename: OWNER_GUIDE_FILE, contentBase64: encodeBase64(bytes), contentType: 'application/pdf' }
-  } catch (e) {
-    console.error('invite-venue-owner: guide fetch failed', e instanceof Error ? e.message : String(e))
-    return null
-  }
-}
 
 export default {
   fetch: withSupabase({ auth: ['user'] }, withSentry('invite-venue-owner', async (req, ctx) => {
@@ -71,7 +42,6 @@ export default {
     const rootDomain = Deno.env.get('PUBLIC_ROOT_DOMAIN')
     const redirectTo = inviteRedirectTo({ slug: venue.slug, origin: null, rootDomain, allowList: Deno.env.get('PUBLIC_SITE_URL') })
     if (!redirectTo) return json({ code: 'site_unavailable', message: 'No site URL is configured.' }, 503)
-    const siteBase = redirectTo.replace(/\/admin$/, '')
 
     const resendKey = Deno.env.get('RESEND_API_KEY')
     const mailpitUrl = Deno.env.get('MAILPIT_URL')
@@ -131,14 +101,11 @@ export default {
     }
 
     const { data: settings } = await admin.from('venue_settings').select('name').eq('venue_id', venue.id).maybeSingle()
-    const guideUrl = ownerGuideUrl(siteBase)
-    const attachment = role === 'staff' ? null : await guideAttachment(ownerGuideSource(siteBase, Deno.env.get('OWNER_GUIDE_URL')))
     const mail = ownerEmail({
       kind: action,
       venueName: settings?.name ?? '',
       venueUrl: redirectTo,
       link,
-      guideUrl,
       venueAddress: rootDomain ? `${venue.slug}.${rootDomain}` : venue.slug,
       venueStatus: venue.status,
       role,
@@ -147,7 +114,7 @@ export default {
       fetch,
       transport,
       { from: fromFor('Plotline', Deno.env.get('EMAIL_FROM')), resendKey, mailpitUrl },
-      { to: parsed.email, ...mail, replyTo: OWNER_SUPPORT_EMAIL, attachments: attachment ? [attachment] : undefined },
+      { to: parsed.email, ...mail, replyTo: OWNER_SUPPORT_EMAIL },
       `${role}-${action}-${venue.id}-${userId}-${Date.now()}`,
     )
     if (!sent.ok) {

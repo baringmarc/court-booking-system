@@ -9,7 +9,8 @@ import { localSupabase } from './support/local.ts'
 import { E2E_PORT } from './support/ports.ts'
 
 const SUPPORT = 'plotline.admin1@gmail.com'
-const PDF = 'venue-owner-manual-v1.2.pdf'
+// Same literal as OWNER_MANUAL_URL in _shared/ownerInvite.ts; copied so a missing export fails an assertion, not the import.
+const OWNER_MANUAL_URL = 'https://drive.google.com/file/d/1MLtcztFnGKF5rvnp6bfBYt7C4t5Lxu67/view'
 
 type Mail = {
   ID: string
@@ -83,12 +84,11 @@ function expectCommonContent(mail: Mail, venueName: string) {
     expect(body).toContain(SUPPORT)
     expect(body).toContain('https://www.facebook.com/profile.php?id=61595759948011')
     expect(body).toContain('https://m.me/61595759948011')
-    expect(body).toContain(PDF)
+    expect(body).toContain(OWNER_MANUAL_URL)
+    expect(body).not.toMatch(/attach|download/i)
   }
-  if (functionsEnv.OWNER_GUIDE_URL) {
-    expect(mail.Attachments.map((a) => a.FileName)).toContain(PDF)
-    expect(mail.Attachments.find((a) => a.FileName === PDF)?.ContentType).toMatch(/application\/pdf/)
-  }
+  // T52.1: the guide is a Google Drive link, never an attachment.
+  expect(mail.Attachments ?? []).toEqual([])
 }
 
 async function memberCount(venueId: string, userId: string) {
@@ -113,7 +113,7 @@ test('a new account gets the invite email, whose link signs in to the set-passwo
     const redirect = new URL(link!).searchParams.get('redirect_to')!
     expect(redirect.endsWith('/admin')).toBe(true)
     expect(functionsEnv.PUBLIC_SITE_URL.split(',').map((s) => s.trim())).toContain(new URL(redirect).origin)
-    expect(mail.Text).not.toMatch(/a day|24 hours/i)
+    expect(mail.Text).toContain('This link works once, for 24 hours.')
 
     const url = new URL(link!)
     url.searchParams.set('redirect_to', `${venue.url}/admin`)
