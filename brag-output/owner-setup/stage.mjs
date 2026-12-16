@@ -1,4 +1,5 @@
-// The stage for the recording: the app served from an origin/master worktree (only deployed code is filmed), a fresh
+// The stage for the recording: the app served from a worktree of `develop` (the user's call on 2026-12-16: film what
+// the branch holds, ahead of its release; OWNER_SETUP_REF=origin/master films only deployed code), a fresh
 // Dinkhaus draft with its owner invited, and a desktop browser. Run from the repo root, inside
 // `node scripts/with-lock.mjs …` so no test run shares the local stack meanwhile.
 import { execFileSync } from 'node:child_process'
@@ -22,23 +23,25 @@ export const DESKTOP = { viewport: { width: 1280, height: 800 }, deviceScaleFact
 const here = new URL('.', import.meta.url).pathname
 export const REC = `${here}rec`
 
-/** A detached worktree at origin/master (fetched first), with its own node_modules. */
-export function masterWorktree() {
+export const REF = process.env.OWNER_SETUP_REF ?? 'develop'
+
+/** A detached worktree at REF (origin/* fetched first), with its own node_modules. */
+export function filmWorktree() {
   const root = resolve(here, '../..')
-  const dir = process.env.PLOTLINE_MASTER_WORKTREE ?? join(process.env.TMPDIR ?? tmpdir(), 'plotline-master')
-  execFileSync('git', ['fetch', '-q', 'origin', 'master'], { cwd: root })
-  if (!existsSync(dir)) execFileSync('git', ['worktree', 'add', '-q', '--detach', dir, 'origin/master'], { cwd: root })
-  execFileSync('git', ['checkout', '-q', '--detach', 'origin/master'], { cwd: dir })
+  const dir = process.env.OWNER_SETUP_WORKTREE ?? join(process.env.TMPDIR ?? tmpdir(), 'plotline-film')
+  if (REF.startsWith('origin/')) execFileSync('git', ['fetch', '-q', 'origin', REF.slice('origin/'.length)], { cwd: root })
+  if (!existsSync(dir)) execFileSync('git', ['worktree', 'add', '-q', '--detach', dir, REF], { cwd: root })
+  execFileSync('git', ['checkout', '-q', '--detach', REF], { cwd: dir })
   const dirty = execFileSync('git', ['status', '--porcelain', '--untracked-files=no'], { cwd: dir, encoding: 'utf8' }).trim()
-  if (dirty) throw new Error(`The master worktree ${dir} has local changes:\n${dirty}`)
-  // The worktree gets its own install from master's lockfile (the repo's node_modules can lag behind it: master added
+  if (dirty) throw new Error(`The film worktree ${dir} has local changes:\n${dirty}`)
+  // The worktree gets its own install from its own lockfile (the repo's node_modules can lag behind it: master added
   // `qrcode` in M34), redone whenever that lockfile changes.
   const modules = join(dir, 'node_modules')
   if (existsSync(modules) && lstatSync(modules).isSymbolicLink()) unlinkSync(modules)
   const lock = readFileSync(join(dir, 'package-lock.json'), 'utf8')
   const stamp = join(modules, '.owner-setup-lock')
   if (!existsSync(stamp) || readFileSync(stamp, 'utf8') !== lock) {
-    console.log('Installing master\'s dependencies in the worktree (npm ci)…')
+    console.log(`Installing ${REF}'s dependencies in the worktree (npm ci)…`)
     execFileSync('npm', ['ci', '--no-audit', '--no-fund', '--loglevel=error'], { cwd: dir, stdio: 'inherit' })
     writeFileSync(stamp, lock)
   }
@@ -46,11 +49,11 @@ export function masterWorktree() {
   return { dir, commit }
 }
 
-/** Serves master, makes the Dinkhaus draft and its invite, runs `run(stage)`, and always removes it all. */
+/** Serves REF, makes the Dinkhaus draft and its invite, runs `run(stage)`, and always removes it all. */
 export async function withStage(run) {
   await mkdir(REC, { recursive: true })
-  const { dir, commit } = masterWorktree()
-  console.log(`Serving origin/master at ${commit} from ${dir}`)
+  const { dir, commit } = filmWorktree()
+  console.log(`Serving ${REF} at ${commit} from ${dir}`)
   process.env.VITE_SUPABASE_URL = env.API_URL
   process.env.VITE_SUPABASE_PUBLISHABLE_KEY = env.PUBLISHABLE_KEY
   const tls = `${REC}/tls`

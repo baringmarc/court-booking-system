@@ -34,6 +34,10 @@
   #titleL .sub { font: 600 38px/1.35 var(--sans); color: var(--muted); margin-top: 36px; max-width: 760px; }
   #toc { position: absolute; left: 1100px; top: 170px; width: 680px; list-style: none; margin: 0; padding: 0; }
   #toc li { display: flex; align-items: center; gap: 22px; font: 700 34px/1 var(--sans); padding: 15px 0; border-bottom: 2px solid var(--sand); }
+  /* More than ten chapters: a tighter list, so all of them fit above the captions. */
+  #toc.compact { top: 120px; }
+  #toc.compact li { font-size: 28px; padding: 6px 0; gap: 18px; }
+  #toc.compact li b { width: 44px; height: 44px; font-size: 22px; }
   #toc li b { width: 54px; height: 54px; border-radius: 50%; background: var(--sage); display: inline-flex; align-items: center; justify-content: center; font-size: 26px; flex: none; }
 
   /* chapter card */
@@ -153,6 +157,7 @@ async function setSrc(img, src) {
 // Title card text and the chapter list.
 const minutes = Math.round(TL.total / 60)
 $('#titleSub').textContent = `From your invite email to a live booking page, in about ${minutes} minutes.`
+$('#toc').classList.toggle('compact', narration.chapters.length > 10)
 narration.chapters.forEach((c, i) => {
   const li = document.createElement('li')
   li.innerHTML = `<b>${i + 1}</b>${c.title}`

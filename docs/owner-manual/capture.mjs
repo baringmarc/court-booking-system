@@ -201,7 +201,9 @@ try {
   const grid = await player.getByText(/Tap a time to select it/).boundingBox()
   const jpeg = { type: 'jpeg', quality: 74, animations: 'disabled' }
   await player.screenshot({ ...jpeg, path: dir + 'public-top.jpg', clip: { x: 0, y: 0, width: 390, height: grid.y - 8 } })
-  await player.screenshot({ ...jpeg, path: dir + 'public-grid.jpg', clip: { x: 0, y: grid.y - 8, width: 390, height: Math.min(940, 1400 - grid.y) } })
+  // Down to the grid's last row, not the site footer under it, so the narrow image prints as large as it can.
+  const rows = await player.getByRole('region', { name: 'Court times' }).boundingBox()
+  await player.screenshot({ ...jpeg, path: dir + 'public-grid.jpg', clip: { x: 0, y: grid.y - 8, width: 390, height: Math.min(940, 1400 - grid.y, rows.y + rows.height + 12 - grid.y) } })
   console.log('Captured public-top, public-grid')
   await guest.close()
 
@@ -263,6 +265,19 @@ try {
   await page.getByLabel('Title').fill('Friday night social')
   const session = page.getByRole('form', { name: 'Open play session' })
   await shot('open-play', session, { pad: 16, until: session.getByLabel('Title') })
+
+  // 12. Rentals & Extras: two extras, one per hour with a limit and one per booking.
+  await visit('/extras')
+  for (const [name, price, unit, stock] of [['Paddle rental', '50', 'Per hour', '8'], ['Can of balls', '150', 'Per booking', '']]) {
+    const form = page.getByRole('form', { name: 'New extra' })
+    await form.getByLabel('Name').fill(name)
+    await form.getByLabel('Price').fill(price)
+    await form.getByLabel('Charged').selectOption({ label: unit })
+    if (stock) await form.getByLabel('How many do you have?').fill(stock)
+    await form.getByRole('button', { name: 'Add extra' }).click()
+    await expect(region('Extras').getByText(name, { exact: true })).toBeVisible()
+  }
+  await shot('extras', page.getByRole('heading', { name: 'Rentals & Extras' }), { pad: 16, until: region('Extras') })
 } finally {
   try {
     if (oldFee !== undefined) await service.from('platform_pricing').update({ booking_fee: oldFee }).eq('id', true).throwOnError()
@@ -271,7 +286,7 @@ try {
       if (error) throw error
     }
     if (venue) {
-      for (const table of ['bookings', 'venue_payment_accounts', 'blackouts', 'open_play_sessions']) {
+      for (const table of ['bookings', 'venue_payment_accounts', 'blackouts', 'open_play_sessions', 'venue_extras']) {
         await service.from(table).delete().eq('venue_id', venue.id)
       }
       await deleteVenue(venue.id)
