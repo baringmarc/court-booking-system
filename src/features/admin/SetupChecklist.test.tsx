@@ -17,7 +17,6 @@ const incomplete: SetupStatus = {
     item('rates', 'Set court prices', true, false),
     item('hours', 'Set opening hours', true, true),
     item('payment', 'Add payment details', true, false),
-    item('payment_instructions', 'Add payment instructions', true, false),
     item('photos', 'Add court photos', false, false),
   ],
   ready: false,
@@ -28,7 +27,6 @@ const ready: SetupStatus = {
     item('rates', 'Set court prices', true, true),
     item('hours', 'Set opening hours', true, true),
     item('payment', 'Add payment details', true, true),
-    item('payment_instructions', 'Add payment instructions', true, true),
     item('photos', 'Add court photos', false, false),
   ],
   ready: true,
@@ -73,20 +71,20 @@ describe('SetupChecklist', () => {
     expect(within(row('Add a court')).queryByText('Optional')).not.toBeInTheDocument()
   })
 
-  it('shows account details Done independently from payment instructions To do', async () => {
-    vi.mocked(fetchSetupStatus).mockResolvedValue({
-      items: [
-        item('payment', 'Add a payment account with an account number', true, true),
-        item('payment_instructions', 'Add payment instructions', true, false),
-      ],
-      ready: false,
-    })
+  it('T51.1: has no payment instructions row, only the payment account row', async () => {
     renderChecklist()
-    const account = await screen.findByText('Add a payment account with an account number')
-    expect(within(account.closest('li') as HTMLElement).getByText('Done')).toBeInTheDocument()
-    const instructions = screen.getByText('Add payment instructions')
-    expect(within(instructions.closest('li') as HTMLElement).getByText('To do')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Publish venue' })).toBeDisabled()
+    await screen.findByText('Add payment details')
+    expect(screen.queryByText(/payment instructions/i)).not.toBeInTheDocument()
+    expect(within(row('Add payment details')).getByText('To do')).toBeInTheDocument()
+  })
+
+  it('T51.1: a stale payment_instructions item from an old backend gets no Fix link and no where-to-fix line', async () => {
+    vi.mocked(fetchSetupStatus).mockResolvedValue({ items: [item('payment_instructions', 'Add payment instructions', true, false)], ready: false })
+    renderChecklist()
+    const label = await screen.findByText('Add payment instructions')
+    const li = label.closest('li') as HTMLElement
+    expect(within(li).queryByRole('link')).not.toBeInTheDocument()
+    expect(within(li).queryByText('Settings → Payments')).not.toBeInTheDocument()
   })
 
   it('links the missing items to where they are fixed', async () => {
@@ -94,7 +92,6 @@ describe('SetupChecklist', () => {
     await screen.findByText('Add a court')
     expect(within(row('Add a court')).getByRole('link')).toHaveAttribute('href', '/admin/courts')
     expect(within(row('Add payment details')).getByRole('link')).toHaveAttribute('href', '/admin/settings/payments')
-    expect(within(row('Add payment instructions')).getByRole('link')).toHaveAttribute('href', '/admin/settings/payments')
   })
 
   it('sends the hours item to the Opening hours tab of the schedule (T17.34)', async () => {
@@ -111,7 +108,6 @@ describe('SetupChecklist', () => {
       'Add a court': '/admin/courts',
       'Set court prices': '/admin/courts',
       'Add payment details': '/admin/settings/payments',
-      'Add payment instructions': '/admin/settings/payments',
       'Add court photos': '/admin/courts',
     }
     for (const [label, href] of Object.entries(hrefs)) {
@@ -128,7 +124,6 @@ describe('SetupChecklist', () => {
       'Set court prices': 'Courts page',
       'Set opening hours': 'Schedule → Opening hours',
       'Add payment details': 'Settings → Payments',
-      'Add payment instructions': 'Settings → Payments',
       'Add court photos': 'Courts page',
     }
     for (const [label, text] of Object.entries(where)) {
@@ -149,13 +144,13 @@ describe('SetupChecklist', () => {
 
   it('counts the required items that are done, leaving out the optional photos (T17.34)', async () => {
     renderChecklist()
-    expect(await screen.findByText('1 of 5 done')).toBeInTheDocument()
+    expect(await screen.findByText('1 of 4 done')).toBeInTheDocument()
   })
 
-  it('counts all five required items when the venue is ready, photos still to do (T17.34)', async () => {
+  it('counts all four required items when the venue is ready, photos still to do (T17.34)', async () => {
     vi.mocked(fetchSetupStatus).mockResolvedValue(ready)
     renderChecklist()
-    expect(await screen.findByText('5 of 5 done')).toBeInTheDocument()
+    expect(await screen.findByText('4 of 4 done')).toBeInTheDocument()
   })
 
   it('has no link on an item that is done', async () => {

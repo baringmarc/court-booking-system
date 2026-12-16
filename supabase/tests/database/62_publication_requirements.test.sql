@@ -1,4 +1,4 @@
--- T17.5: payment readiness requires an account number and nonblank instructions.
+-- T17.5: payment readiness requires an account number. T51.1: blank instructions no longer block publishing.
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(11);
@@ -54,20 +54,20 @@ from unnest(array['a0000000-0000-0000-0000-00000000a175', 'a0000000-0000-0000-00
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000a175","role":"authenticated"}';
-select is(pg_temp.item('a0000000-0000-0000-0000-00000000a175', 'payment_instructions'), 'false',
-  'whitespace-only payment instructions leave payment incomplete');
+select is(pg_temp.item('a0000000-0000-0000-0000-00000000a175', 'payment_instructions'), null,
+  'T51.1: whitespace-only payment instructions have no checklist item');
 select is(pg_temp.err($$select public.publish_venue('a0000000-0000-0000-0000-00000000a175')$$),
-  'P0001|setup_incomplete|payment_instructions', 'publish requires trimmed nonblank instructions');
+  'ok', 'T51.1: a venue with whitespace-only instructions and everything else done publishes');
 reset role;
 select throws_ok($$update public.venue_payment_accounts set account_number = '   '
   where venue_id = 'a0000000-0000-0000-0000-00000000a175'$$, '23514', null,
   'the account-number constraint rejects whitespace-only numbers');
 set local role authenticated;
 select is((select status from public.venues where id = 'a0000000-0000-0000-0000-00000000a175'),
-  'draft', 'incomplete venue remains a draft');
+  'active', 'T51.1: that venue is now active');
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000a176","role":"authenticated"}';
-select is(pg_temp.item('a0000000-0000-0000-0000-00000000a176', 'payment_instructions'), 'true',
-  'nonblank trimmed instructions and account number satisfy payment');
+select is(pg_temp.item('a0000000-0000-0000-0000-00000000a176', 'payment_instructions'), null,
+  'T51.1: nonblank instructions still give no checklist item');
 select is((public.venue_setup_status('a0000000-0000-0000-0000-00000000a176') ->> 'ready'), 'true',
   'complete requirements make the venue ready');
 select lives_ok($$select public.publish_venue('a0000000-0000-0000-0000-00000000a176')$$,

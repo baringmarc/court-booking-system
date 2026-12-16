@@ -4,7 +4,7 @@
 // Sources: label 'Staff sign in' / 'Email' / 'Password' / 'Sign in' (VenueProvider StaffSignIn); 'Create court', 'Name',
 // 'Default hourly rate' (CourtEditPage); 'New payment account' form with 'Label', 'Account name', 'Account or mobile
 // number', 'Add account', and the 'Payment instructions' form with 'Save instructions' (PaymentAccountForm, SettingsPage);
-// region 'Set up your venue', '<n> of 5 done', 'Publish venue' (SetupChecklist); venue_setup_status labels (migration
+// region 'Set up your venue', '<n> of 4 done', 'Publish venue' (SetupChecklist); venue_setup_status labels (migration
 // 20261105015941).
 import { expect, test } from '@playwright/test'
 import { guardLeaks } from './support/leaks.ts'
@@ -62,7 +62,7 @@ test('a platform admin who is not a member sets up and publishes a draft venue (
   // (venue_schedule_state.schedule_v2_active is true for new venues), so venue_setup_status counts hours per active court
   // and the venue has no court and no venue_open_periods.
   const checklist = page.getByRole('region', { name: 'Set up your venue' })
-  await expect(checklist.getByText('0 of 5 done')).toBeVisible()
+  await expect(checklist.getByText('0 of 4 done')).toBeVisible()
   await expect(checklist.getByRole('button', { name: 'Publish venue' })).toBeDisabled()
   const overflow = await page.evaluate<number>('document.documentElement.scrollWidth - document.documentElement.clientWidth')
   expect(overflow, 'the dashboard scrolls sideways').toBeLessThanOrEqual(0)
@@ -99,9 +99,9 @@ test('a platform admin who is not a member sets up and publishes a draft venue (
   await instructions.getByRole('button', { name: 'Save instructions' }).click()
   await expect(instructions.getByRole('status')).toHaveText('Saved')
 
-  // All five required items are done; publish.
+  // All four required items are done (T51.1: instructions are not an item); publish.
   await page.goto(`${venue!.url}/admin`)
-  await expect(checklist.getByText('5 of 5 done')).toBeVisible()
+  await expect(checklist.getByText('4 of 4 done')).toBeVisible()
   await expect(checklist.getByRole('button', { name: 'Publish venue' })).toBeEnabled()
   await checklist.getByRole('button', { name: 'Publish venue' }).click()
 

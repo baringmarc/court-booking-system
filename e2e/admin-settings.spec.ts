@@ -61,7 +61,11 @@ test('T17.4 category pages preserve values, independent saves and dirty navigati
     expect(await page.evaluate<number>('document.documentElement.scrollWidth - document.documentElement.clientWidth')).toBeLessThanOrEqual(0)
     const { data, error } = await serviceClient().from('venue_settings').select('name,address,payment_hold_minutes,payment_instructions,theme').eq('venue_id', venue.id).single()
     if (error) throw error
-    expect(data).toMatchObject({ name: `${venue.name} Renamed`, address: '456 E2E Court Street', payment_hold_minutes: 90, payment_instructions: '', theme: 'plum' })
+    // T51.1: the venue starts with Plotline's default instructions; the unsaved draft ("E2E payment instructions draft") was not saved.
+    expect(data).toMatchObject({
+      name: `${venue.name} Renamed`, address: '456 E2E Court Street', payment_hold_minutes: 90, theme: 'plum',
+      payment_instructions: 'Send your payment to one of the accounts above, then upload a screenshot of your receipt below.',
+    })
   } finally {
     await deleteVenue(venue.id)
   }

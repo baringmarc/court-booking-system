@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createClient } from '@supabase/supabase-js'
-import { anon, at, env, service, venueDate } from '../../scripts/lib/local-demo.mjs'
+import { at, env, service, venueDate } from '../../scripts/lib/local-demo.mjs'
 
 export const SLUG = 'dinkhaus'
 export const NAME = 'Dinkhaus Pickleball'
@@ -21,9 +21,9 @@ export const ASSETS = `${here}rec/assets`
 
 // Every public table with a venue_id, children first. A pass that hits a foreign key is retried after the others.
 const VENUE_TABLES = ['email_outbox', 'billing_charges', 'booking_changes', 'guest_link_tokens', 'refunds', 'paymongo_checkouts',
-  'payments', 'bookings', 'booking_groups', 'open_play_courts', 'open_play_sessions', 'live_stacks', 'invoices', 'court_photos',
+  'payments', 'booking_extras', 'bookings', 'booking_groups', 'open_play_courts', 'open_play_sessions', 'live_stacks', 'invoices', 'court_photos',
   'court_promo_courts', 'court_promos', 'court_rates', 'court_open_periods', 'court_schedule_modes', 'blackouts', 'courts',
-  'venue_amenities', 'venue_info_sections', 'venue_social_links', 'venue_payment_accounts', 'venue_open_periods',
+  'venue_amenities', 'venue_extras', 'venue_info_sections', 'venue_social_links', 'venue_payment_accounts', 'venue_open_periods',
   'operating_hours', 'venue_schedule_state', 'venue_members', 'venue_settings']
 
 /** Draws HTML in the helper page and returns a PNG of the given size. */
@@ -256,18 +256,27 @@ export async function addExampleBookings(helper, venueId) {
   const guest = (name) => ({
     p_guest_name: name, p_guest_email: `${name.toLowerCase().replace(/[^a-z]+/g, '.')}${GUEST_TAG}`, p_guest_phone: `0917 555 01${phone++}`,
   })
-  /** create_booking at 7 AM three days ahead, when the owner's hours open (it refuses the past and prices the booking), then moved to its real hour. */
+  const { data: rates } = await service.from('courts').select('id, default_hourly_rate').eq('venue_id', venueId).throwOnError()
+  const rateOf = (id) => Number(rates.find((c) => c.id === id).default_hourly_rate)
+  const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+  const code = () => 'CB-' + Array.from({ length: 6 }, () => ALPHABET[Math.floor(Math.random() * ALPHABET.length)]).join('')
+  /**
+   * An online booking inserted at its real time, as a hold, priced at the court's rate (the triggers add the booking fee).
+   * Not create_booking then a move: since T37.1 a move (update of during) runs an extras trigger the service role may not
+   * run, and create_booking refuses past and in-progress hours.
+   */
   async function book(courtName, day, hour, slots, name, status, method = 'gcash') {
     const spare = lane++
-    const { data, error } = await anon().rpc('create_booking', {
-      p_court_id: court(courtName), p_start: at(venueDate(3), 7), p_slots: slots, p_waiver_accepted: true, ...guest(name),
-    })
-    if (error) throw error
-    const row = data[0]
+    const g = guest(name)
+    const courtId = court(courtName)
     const start = at(day, hour)
     const end = new Date(new Date(start).getTime() + slots * 3_600_000).toISOString()
-    await service.from('bookings').update({ during: `[${start},${end})` }).eq('id', row.id).throwOnError()
-    const { data: priced } = await service.from('bookings').select('amount_due').eq('id', row.id).single().throwOnError()
+    const { data: row } = await service.from('bookings').insert({
+      venue_id: venueId, court_id: courtId, guest_name: g.p_guest_name, guest_email: g.p_guest_email, guest_phone: g.p_guest_phone,
+      status: 'pending_payment', expires_at: new Date(Date.now() + 3_600_000).toISOString(), source: 'online',
+      reference_code: code(), during: `[${start},${end})`, total_amount: rateOf(courtId) * slots,
+    }).select('id, reference_code, amount_due').single().throwOnError()
+    const priced = row
     if (status === 'confirmed') {
       const paidAt = at(day, Math.max(6, hour - 2))
       await service.from('payments').insert({
@@ -281,6 +290,8 @@ export async function addExampleBookings(helper, venueId) {
   const today = venueDate(0), tomorrow = venueDate(1)
   const hourNow = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Manila', hour: 'numeric', hourCycle: 'h23' }).format(new Date()))
   const t0 = Math.min(Math.max(hourNow + 1, 10), 17)
+  // Someone on court right now, for Courts now and the timeline's now line.
+  await book('Court 3', today, hourNow, 2, 'Paolo Cruz', 'confirmed')
   await book('Court 1', today, t0, 2, 'Ana Santos', 'confirmed')
   await book('Court 2', today, t0 + 1, 1, 'Ben Reyes', 'confirmed')
   await book('Court 1', today, t0 + 3, 2, 'Joel Ramos', 'confirmed')
@@ -309,6 +320,11 @@ export async function addExampleBookings(helper, venueId) {
   }).throwOnError()
   await service.from('bookings').update({ status: 'payment_submitted' }).eq('id', waiting.id).throwOnError()
   return waiting.reference_code
+}
+
+/** Walk-ins, as Plotline's console turns them on for a venue that asks (set_walk_ins; owners can't). */
+export async function enableWalkIns(venueId) {
+  await service.from('venue_settings').update({ walk_ins_enabled: true }).eq('venue_id', venueId).throwOnError()
 }
 
 export { GUEST_TAG }

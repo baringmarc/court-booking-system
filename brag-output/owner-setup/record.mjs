@@ -1,6 +1,7 @@
-// Records the app footage for the setup walkthrough on the LOCAL stack, from origin/master, with the fictional
-// Dinkhaus venue: the owner opens the invite email, chooses a password and sets the venue up from an empty draft to
-// published, then tours Settings and the day-to-day pages.
+// Records the app footage for the setup walkthrough on the LOCAL stack, from the `develop` worktree (stage.mjs), with
+// the fictional Dinkhaus venue: the owner opens the invite email, chooses a password and sets the venue up from an empty
+// draft to published, then tours Settings, Open Play and Rentals & Extras, and the day-to-day pages: approving a
+// receipt from Needs attention, the dashboard's Today tab, a walk-in, Insights and Reports.
 //   node scripts/with-lock.mjs node brag-output/owner-setup/record.mjs
 // One take per chapter (rec/<chapter>/: JPEG frames and take.json). Each narration line's pictures start at the mark
 // with its id, and the actions are paced to the line's voice (rec/voice/durations.json, so run voice.py first).
@@ -8,7 +9,7 @@
 import { readFileSync } from 'node:fs'
 import { overlayScript, record } from './recorder.mjs'
 import { REC, withStage } from './stage.mjs'
-import { NAME, OWNER, addExampleBookings } from './demo-venue.mjs'
+import { NAME, OWNER, addExampleBookings, enableWalkIns } from './demo-venue.mjs'
 import { inboxHtml } from './inbox.mjs'
 
 const SIZE = { maxWidth: 2560, maxHeight: 1600, quality: 86 }
@@ -279,12 +280,12 @@ await withStage(async (stage) => {
     await a.look(page.getByText('0917 555 0188').first(), 1.3)
     await a.rest()
     a.line('pay4')
-    await a.act(page.getByRole('button', { name: 'Use example' }), 1.35)
-    await a.pause(1200)
+    // T51.1: every venue starts with Plotline's default instructions, so there is nothing to fill in.
+    await a.look(page.getByText("Every venue starts with Plotline's default instructions."), 1.4)
+    await a.pause(1300)
     await a.look(page.locator('textarea').first(), 1.3)
     await a.pause(1500)
-    await a.act(page.getByRole('button', { name: 'Save instructions' }), 1.35)
-    await a.pause(1500)
+    await a.pointAt(page.getByRole('button', { name: 'Save instructions' }), 1.35)
     await a.rest()
   })
 
@@ -298,17 +299,14 @@ await withStage(async (stage) => {
     const publish = page.getByRole('button', { name: 'Publish venue' })
     await a.act(publish, 1.3)
     await checklist.waitFor({ state: 'detached', timeout: 20000 })
-    // Master keeps the availability it fetched while the venue was a draft, so "Today's courts" says the venue isn't
-    // taking bookings until the page reloads (reported to the user, 2026-11-26). Reload rather than film that.
-    await page.reload()
-    await heading('Dashboard').waitFor()
+    // T35.1 fixed the stale "not taking bookings" after publishing, so no reload any more.
     await settle()
     a.wide()
     await a.rest()
     a.line('pub2')
     await a.pointAt(page.getByText('Share your booking site'), 1.6)
     await a.pause(1400)
-    await a.pointAt(page.getByRole('button', { name: 'Save', exact: true }).first(), 1.6)
+    await a.pointAt(page.getByRole('button', { name: 'Download QR code' }).first(), 1.6)
     await a.rest(-1.2)
     await a.pointAt(page.getByRole('link', { name: 'View public site' }), 1.4)
     await a.pause(600)
@@ -389,26 +387,65 @@ await withStage(async (stage) => {
     await a.rest(0.6)
   })
 
-  // 9. Day to day, once example bookings have come in.
+  // 9. Open Play, then an extra on Rentals & Extras.
+  await take('extras', async (a) => {
+    a.line('ex1')
+    await a.nav('Open Play')
+    await heading('Open play').waitFor()
+    a.wide()
+    await a.pause(1200)
+    await a.pointAt(page.getByRole('heading', { name: 'New session' }), 1.3)
+    await a.rest()
+    a.line('ex2')
+    await a.nav('Rentals & Extras')
+    await heading('Rentals & Extras').waitFor()
+    a.wide()
+    await a.pause(900)
+    await a.look(page.getByText('Paddles, balls, trainers and other extras'), 1.4)
+    await a.rest()
+    a.line('ex3')
+    const form = page.getByRole('form', { name: 'New extra' })
+    await a.type(form.getByLabel('Name'), 'Paddle rental', 1.4)
+    await a.type(form.getByLabel('Price'), '50', 1.4)
+    await a.select(form.getByLabel('Charged'), 'Per hour', 1.4)
+    await a.type(form.getByLabel('How many do you have?'), '8', 1.4)
+    await a.rest()
+    a.line('ex4')
+    await a.act(form.getByRole('button', { name: 'Add extra' }), 1.4)
+    const list = page.getByRole('region', { name: 'Extras' })
+    await list.getByText('Paddle rental', { exact: true }).waitFor()
+    await a.toTop()
+    await a.look(list, 1.3)
+    await a.rest()
+  })
+
+  // Example bookings come in, and Plotline turns walk-ins on (as it does for a venue that asks).
   const reference = await addExampleBookings(stage.helper, stage.venueId)
+  await enableWalkIns(stage.venueId)
   await page.goto(`${BASE}/admin`)
   await heading('Dashboard').waitFor()
-  await take('ops', async (a) => {
+  const section = (name) => page.getByRole('heading', { name, exact: true }).locator('xpath=ancestor::section[1]')
+
+  // 10. Approve a receipt, from Needs attention.
+  await take('approve', async (a) => {
+    const attention = page.locator('section.needs-attention')
+    const review = attention.getByRole('link', { name: /^Review .*'s proof$/ })
     a.line('ops1')
+    await a.pause(1300)
+    await a.look(attention, 1.2)
     await a.pause(1500)
-    await a.look(page.getByRole('link', { name: 'Review proofs' }), 1.3)
-    await a.pause(1500)
-    a.wide()
-    await a.scrollBy(420)
-    await a.pause(1600)
-    await a.toTop()
+    await a.pointAt(review, 1.4)
     await a.rest(0.1)
     a.line('ops2')
-    await a.act(page.getByRole('link', { name: 'Review proofs' }), 1.3)
+    await a.act(review, 1.4)
     await heading('Bookings').waitFor()
     await a.pause(700)
-    await a.act(page.getByRole('button', { name: new RegExp(reference) }), 1.2)
     const approve = page.getByRole('button', { name: 'Approve and confirm' })
+    if (!(await approve.isVisible().catch(() => false))) {
+      await approve.waitFor({ timeout: 3000 }).catch(async () => {
+        await a.act(page.getByRole('button', { name: new RegExp(reference) }), 1.2)
+      })
+    }
     await approve.waitFor()
     await page.getByText('Loading proof…').waitFor({ state: 'detached' })
     const proof = page.getByAltText('Proof of payment')
@@ -423,20 +460,85 @@ await withStage(async (stage) => {
     a.line('ops3')
     a.wide()
     await a.toTop()
-    await a.pointAt(page.getByLabel('Search').first(), 1.3)
+    await a.pointAt(page.getByLabel('Search', { exact: true }).first(), 1.3)
     await a.pause(900)
     await a.pointAt(page.getByLabel('Status'), 1.3)
     await a.rest()
-    a.line('ops4')
-    await a.nav('Open Play')
-    await heading('Open play').waitFor()
-    a.wide()
+  })
+
+  // 11. The dashboard's Today tab.
+  await take('dashboard', async (a) => {
+    a.line('dash1')
+    await a.nav('Dashboard')
+    await heading('Dashboard').waitFor()
+    await settle()
+    await a.look(section('Courts now'), 1.15)
     await a.pause(1200)
-    await a.pointAt(page.getByText('New session').first(), 1.3)
+    await a.pointAt(section('Courts now').getByText('Paolo Cruz').first(), 1.3)
+    await a.rest()
+    a.line('dash2')
+    const timeline = page.getByRole('region', { name: "Today's courts" })
+    await a.look(timeline, 1.1)
+    await a.pause(1600)
+    await a.pointAt(timeline.getByText('Ana Santos').first(), 1.3)
+    await a.rest()
+    a.line('dash3')
+    await a.look(section('Today at a glance'), 1.15)
+    await a.rest()
+  })
+
+  // 12. A walk-in on two courts, from the page head.
+  await take('walkin', async (a) => {
+    a.line('walk1')
+    await a.toTop()
+    const plus = page.getByRole('button', { name: '+ Walk-in' })
+    await a.pointAt(plus, 1.4)
+    await a.pause(500)
+    await a.act(plus, 1.4)
+    const form = page.getByRole('form', { name: 'Walk-in booking' })
+    await form.waitFor()
+    await a.pause(600)
+    a.wide()
+    await a.rest()
+    a.line('walk2')
+    // Each tap selects the court's first free hour, so the next tap on the same court takes the hour after it.
+    for (const court of ['Court 2', 'Court 2', 'Court 1']) {
+      await a.act(form.locator(`button.slot-free[aria-label^="${court}, "]`).first(), 1.3)
+      await a.pause(350)
+    }
+    await a.look(form.getByRole('list', { name: 'Walk-in times' }), 1.3)
+    await a.pause(1100)
+    await a.pointAt(form.getByLabel('Amount received'), 1.4)
+    await a.rest()
+    a.line('walk3')
+    await a.type(form.getByLabel('Customer name'), 'Carlo Mendoza', 1.4)
+    await a.select(form.getByLabel('Payment'), 'Cash', 1.4)
+    await a.act(form.getByRole('button', { name: 'Record walk-in' }), 1.4)
+    const ok = page.getByRole('status').filter({ hasText: /recorded and confirmed/ })
+    await ok.waitFor()
+    await a.look(ok, 1.4)
+    await a.rest()
+  })
+
+  // 13. Insights, then Reports.
+  await take('insights', async (a) => {
+    a.line('ins1')
+    await a.toTop()
+    await a.act(page.getByRole('tab', { name: 'Insights' }), 1.3)
+    const receipt = page.getByRole('list', { name: 'Earnings receipt' })
+    await receipt.waitFor()
+    await settle()
+    await a.look(receipt, 1.3)
+    await a.rest()
+    a.line('ins2')
+    a.wide()
+    await a.scrollBy(460)
+    await a.pause(1600)
+    await a.scrollBy(460)
     await a.rest()
     a.line('ops5')
     await a.nav('Reports')
-    await heading('Statement').waitFor()
+    await heading('Reports').waitFor()
     a.wide()
     await a.pause(1500)
     await a.look(page.getByText('This month’s fees so far'), 1.35)

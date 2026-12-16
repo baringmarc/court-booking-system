@@ -21,11 +21,11 @@ Send this over Messenger or email. A message with photos is fine; we type it in.
    - **Payment hold**: how many minutes a player has to pay and upload proof.
    - **Cancellation cutoff**: how many hours before the start a player can still cancel.
    - **Proof rejections allowed**: how many times a proof can be rejected before the booking is released.
-6. **Where players pay:** each payment account's label (GCash, Maya, BPI…), account name, account or mobile number, and the QR image if they have one; plus the **payment instructions** text players see after booking.
+6. **Where players pay:** each payment account's label (GCash, Maya, BPI…), account name, account or mobile number, and the QR image if they have one; plus anything the venue wants added to the **payment instructions** players see after booking (every venue starts with Plotline’s default, T51.1).
 7. **Owner email**, and the email of each staff member who needs their own admin account.
 8. Optional: **logo**, **home page banner** and **court photos**.
 
-Chase anything missing now and note it in the log (section 5). **Item 6 can't wait:** a venue can't be published without a payment account and payment instructions, and the owner review (section 3) needs the published page, so don't start the build until the payment details are in (the user's call, 2026-12-04).
+Chase anything missing now and note it in the log (section 5). **Item 6 can't wait:** a venue can't be published without a payment account, and the owner review (section 3) needs the published page, so don't start the build until the payment details are in (the user's call, 2026-12-04).
 
 ## 2. Build steps (Plotline, hands-on)
 
@@ -37,7 +37,7 @@ Start the stopwatch; log minutes per stage.
 4. **Enter the details**, following the dashboard's **Set up your venue** checklist (each missing item has a **Fix** link):
    - **Courts** → **Add court**: **Name**, **Sport**, **Default hourly rate**.
    - **Schedule** → **Opening hours**, then **Prices** for peak and off-peak rates.
-   - **Settings** → **Payment Setup** → **Add an account** (**Label**, **Account name**, **Account or mobile number**, **QR code**) and the **Payment instructions**.
+   - **Settings** → **Payment Setup** → **Add an account** (**Label**, **Account name**, **Account or mobile number**, **QR code**); the **Payment instructions** start as Plotline’s default, so edit them only if the venue asked for changes.
    - **Settings** → **Booking Rules**: the four fields from the intake.
    - **Settings** → **Venue Profile** for the name, location and contact details; **Website Appearance** for the **Venue logo** and **Home page banner**; court **Photos** on each court's page.
 5. **Publish:** when the checklist shows every required item done, **Publish venue**.

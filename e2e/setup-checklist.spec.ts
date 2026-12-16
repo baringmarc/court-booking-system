@@ -29,10 +29,12 @@ test('a draft venue dashboard lists what is left, where to fix it and links ther
 
   const checklist = page.getByRole('region', { name: 'Set up your venue' })
   await expect(checklist).toBeVisible()
-  // Court, price and hours exist; payment account, instructions and photos are still open: 3 of the 5 required are done.
-  await expect(checklist.getByText('3 of 5 done')).toBeVisible()
+  // Court, price and hours exist; the payment account and photos are still open: 3 of the 4 required are done (T51.1:
+  // payment instructions are no longer an item, every venue starts with Plotline's default text).
+  await expect(checklist.getByText('3 of 4 done')).toBeVisible()
+  await expect(checklist.getByRole('listitem').filter({ hasText: 'Add payment instructions' })).toHaveCount(0)
 
-  const instructions = checklist.getByRole('listitem').filter({ hasText: 'Add payment instructions' })
+  const instructions = checklist.getByRole('listitem').filter({ hasText: 'Add a payment account with an account number' })
   await expect(instructions.getByText('To do')).toBeAttached()
   await expect(instructions.getByText('Settings → Payments')).toBeVisible()
   await expect(instructions.getByRole('link', { name: /fix/i })).toHaveAttribute('href', '/admin/settings/payments')

@@ -26,7 +26,7 @@ Saved 2026-11-24. Revised 2026-11-24 after a review: product claims corrected, o
 | 15 | Owner FAQ series | Owners | Not started |
 | 16 | From a Facebook post to a booking | Owners | Not started |
 | 17 | Founder walkthrough: what is Plotline? | Owners | **v2 2026-11-25** (hook A chosen, walk-ins added): AI narrator instead of a founder, real app recording, 16:9 + 9:16 (`what-is-plotline/`) |
-| 18 | Owner setup walkthrough: from the invite email to every setting | New owners (onboarding) | **Draft v1 2026-11-26**: AI narrator, real app recording, 16:9 desktop with chapters (`owner-setup/`) |
+| 18 | Owner setup walkthrough: from the invite email to every setting | New owners (onboarding) | **Draft v1 2026-11-26**; **v2 2026-12-16** (from `develop`, 6:17, adds the dashboard, walk-ins, extras and Insights): AI narrator, real app recording, 16:9 desktop with chapters (`owner-setup/`) |
 
 **Suggested order:** #1 (the owner's problem), #2 (a concrete feature), #4 (the "what's the catch?" answer), #13 (meets owners where they already work), #17 (something to send an interested owner). Cut shorter versions from the strongest of these afterwards. #0 only after checking the launch video's text still reads in a vertical crop.
 

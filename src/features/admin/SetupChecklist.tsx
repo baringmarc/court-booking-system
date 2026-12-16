@@ -10,7 +10,6 @@ const FIX_LINKS: Record<string, string> = {
   rates: '/admin/courts',
   hours: '/admin/schedule?tab=hours',
   payment: '/admin/settings/payments',
-  payment_instructions: '/admin/settings/payments',
   photos: '/admin/courts',
 }
 
@@ -20,7 +19,6 @@ const FIX_PLACES: Record<string, string> = {
   rates: 'Courts page',
   hours: 'Schedule → Opening hours',
   payment: 'Settings → Payments',
-  payment_instructions: 'Settings → Payments',
   photos: 'Courts page',
 }
 
@@ -67,7 +65,7 @@ export function SetupChecklist() {
   )
 }
 
-/** "2 of 5 done": the required items done, out of all required ones. */
+/** "2 of 4 done": the required items done, out of all required ones. */
 function requiredDone(items: SetupItem[]): string {
   const required = items.filter((i) => i.required)
   return `${required.filter((i) => i.done).length} of ${required.length} done`

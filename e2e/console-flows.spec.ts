@@ -81,23 +81,26 @@ test('a lead becomes a published, showcased venue', async ({ page }) => {
       await ownerPage.getByRole('button', { name: 'Sign in' }).click()
       await expect(ownerPage.getByRole('heading', { name: 'Set up your venue' })).toBeVisible()
       const accountRow = ownerPage.getByRole('listitem').filter({ hasText: 'Add a payment account with an account number' })
-      const instructionsRow = ownerPage.getByRole('listitem').filter({ hasText: 'Add payment instructions' })
       await expect(accountRow.getByText('Done')).toBeVisible()
-      await expect(instructionsRow.getByText('To do')).toBeVisible()
-      await expect(ownerPage.getByRole('button', { name: 'Publish venue' })).toBeDisabled()
+      // T51.1: instructions are not a checklist item; with court, price, hours and account done, the venue is ready.
+      await expect(ownerPage.getByRole('listitem').filter({ hasText: 'Add payment instructions' })).toHaveCount(0)
+      await expect(ownerPage.getByRole('button', { name: 'Publish venue' })).toBeEnabled()
 
       await ownerPage.goto(`http://${slug}.localhost:${E2E_PORT}/admin/settings/payments`)
       const instructions = ownerPage.getByRole('textbox', { name: /shown to players/i })
-      await ownerPage.getByRole('button', { name: 'Use example' }).click()
-      await expect(instructions).not.toHaveValue('')
-      expect((await service.from('venue_settings').select('payment_instructions').eq('venue_id', venue!.id).single().throwOnError()).data!.payment_instructions).toBe('')
+      // T51.1: a venue made in the console already holds Plotline's default instructions; there is no Use example button.
+      const defaultText = 'Send your payment to one of the accounts above, then upload a screenshot of your receipt below.'
+      await expect(instructions).toHaveValue(defaultText)
+      await expect(ownerPage.getByRole('button', { name: 'Use example' })).toHaveCount(0)
+      expect((await service.from('venue_settings').select('payment_instructions').eq('venue_id', venue!.id).single().throwOnError()).data!.payment_instructions).toBe(defaultText)
+      await instructions.fill(`${E2E_PREFIX} Pay to GCash 0917 000 1111`)
       await ownerPage.getByRole('button', { name: 'Save instructions' }).click()
       await expect(ownerPage.getByText('Saved', { exact: true })).toBeVisible()
       await expect.poll(async () => (await service.from('venue_settings').select('payment_instructions').eq('venue_id', venue!.id).single()).data?.payment_instructions)
-        .not.toBe('')
+        .toBe(`${E2E_PREFIX} Pay to GCash 0917 000 1111`)
 
       await ownerPage.goto(`http://${slug}.localhost:${E2E_PORT}/admin`)
-      await expect(ownerPage.getByRole('listitem').filter({ hasText: 'Add payment instructions' }).getByText('Done')).toBeVisible()
+      await expect(ownerPage.getByRole('listitem').filter({ hasText: 'Add payment instructions' })).toHaveCount(0)
       // T35.1: on the draft, Today's courts explains instead of failing; right after publishing (no reload) it shows the grid.
       const todaysCourts = ownerPage.locator('section[aria-labelledby="day-view-heading"]')
       await expect(todaysCourts.getByText('Players can book once you publish your venue. Your courts and their free times show here then.')).toBeVisible()
