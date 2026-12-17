@@ -11,6 +11,11 @@ import { E2E_PORT } from './support/ports.ts'
 const SUPPORT = 'plotline.admin1@gmail.com'
 // Same literal as OWNER_MANUAL_URL in _shared/ownerInvite.ts; copied so a missing export fails an assertion, not the import.
 const OWNER_MANUAL_URL = 'https://drive.google.com/file/d/1MLtcztFnGKF5rvnp6bfBYt7C4t5Lxu67/view'
+// T53.4: the welcome email's line (COPY.welcome.does in _shared/ownerInvite.ts), copied for the same reason. The admin login
+// has no Google, and a missing password is fixed with the login's "Forgot your password?" link, which this email names but
+// does not link.
+const WELCOME_LINE =
+  'The button opens the venue admin sign-in page. Sign in with your email and password. If you don\'t have a password yet, for example because you signed up with Google, choose "Forgot your password?" on that page to set one.'
 
 type Mail = {
   ID: string
@@ -153,7 +158,7 @@ test('an invited account without a password gets a fresh access link email', asy
   }
 })
 
-test('an existing account gets a welcome email with the sign-in link, no token and no password change', async () => {
+test('an existing account gets a welcome email with the sign-in link and how to sign in, no reset link, no token and no password change', async () => {
   const venue = await createVenue('owner-mail')
   const admin = await createPlatformAdmin()
   const owner = await createPlayer('owner-existing')
@@ -165,7 +170,12 @@ test('an existing account gets a welcome email with the sign-in link, no token a
     expect(mail.Text).toContain(`${venue.slug}`)
     expect(mail.Text).toContain('/admin')
     expect(mail.Text).not.toMatch(/auth\/v1\/verify|token/i)
-    expect(mail.Text).not.toMatch(/reset|forgot/i)
+    // T53.4: the sign-in line names "Forgot your password?" but links nothing: no reset, accept or verify page, no token.
+    expect(mail.Text).toContain(WELCOME_LINE)
+    expect(mail.Text).not.toContain('or Google account')
+    const links = [...(mail.Text.match(/https?:\/\/\S+/g) ?? []), ...[...mail.HTML.matchAll(/href="([^"]*)"/g)].map((m) => m[1])]
+    expect(links.length).toBeGreaterThan(0)
+    for (const link of links) expect(link).not.toMatch(/forgot|reset|accept|token|auth\/v1/i)
     // The password still works: nothing was reset.
     await expect(sessionToken(owner.email, owner.password)).resolves.toBeTruthy()
     expect(await memberCount(venue.id, owner.id)).toBe(1)

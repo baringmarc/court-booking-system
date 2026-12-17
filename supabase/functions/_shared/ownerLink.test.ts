@@ -23,6 +23,16 @@ const GUIDE = 'https://drive.google.com/file/d/1MLtcztFnGKF5rvnp6bfBYt7C4t5Lxu67
 const SIGN_IN = 'https://forty.plotline.fit/admin'
 const LINK = 'https://x.test/auth/v1/verify?a=1&b="2"'
 const base = { venueName: 'Forty <Degrees>\nCourts', venueUrl: SIGN_IN }
+// T53.4: the welcome line (owner and staff). The admin login has no Google; a missing password is fixed with its "Forgot your password?" link.
+const WELCOME_LINE =
+  'The button opens the venue admin sign-in page. Sign in with your email and password. If you don\'t have a password yet, for example because you signed up with Google, choose "Forgot your password?" on that page to set one.'
+const WELCOME_LINE_HTML =
+  'The button opens the venue admin sign-in page. Sign in with your email and password. If you don&#39;t have a password yet, for example because you signed up with Google, choose &quot;Forgot your password?&quot; on that page to set one.'
+// Every link in the welcome email: no reset, accept or Supabase verify page and no token (T53.4 keeps what T17.25 meant).
+const linksOf = (mail: { text: string; html: string }) => [
+  ...(mail.text.match(/https?:\/\/\S+/g) ?? []),
+  ...[...mail.html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]),
+]
 
 describe('ownerEmail (T17.25)', () => {
   const kinds = [
@@ -82,13 +92,17 @@ describe('ownerEmail (T17.25)', () => {
     expect(ownerEmail({ ...base, kind: 'link', link: LINK }).text).toMatch(/fresh|new/i)
   })
 
-  it('welcome links to the venue sign-in, mentions no password reset and has no token link', () => {
+  it('welcome links to the venue sign-in with no reset link and no token, and says how to sign in (T53.4)', () => {
     const mail = ownerEmail({ ...base, kind: 'welcome' })
     expect(mail.text).toContain(SIGN_IN)
     expect(mail.html).toContain(`href="${SIGN_IN}"`)
-    expect(mail.text).not.toMatch(/reset|forgot/i)
-    expect(mail.html).not.toMatch(/reset|forgot/i)
+    expect(linksOf(mail).length).toBeGreaterThan(0)
+    for (const link of linksOf(mail)) expect(link).not.toMatch(/forgot|reset|accept|token|auth\/v1/i)
     expect(mail.text).not.toMatch(/token|verify/i)
+    expect(mail.text).toContain(WELCOME_LINE)
+    expect(mail.html).toContain(WELCOME_LINE_HTML)
+    expect(mail.text).not.toContain('or Google account')
+    expect(mail.html).not.toContain('or Google account')
   })
 
   it.each(['invite', 'link', 'welcome'] as const)('%s links the owner setup video, after the guide and before support', (kind) => {

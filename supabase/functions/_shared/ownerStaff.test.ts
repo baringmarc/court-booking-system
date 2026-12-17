@@ -46,6 +46,16 @@ const SIGN_IN = 'https://forty.plotline.fit/admin'
 const LINK = 'https://x.test/auth/v1/verify?a=1&b="2"'
 const ADDRESS = 'forty.plotline.fit'
 const base = { venueName: 'Forty <Degrees>\nCourts', venueUrl: SIGN_IN }
+// T53.4: the welcome line (owner and staff). The admin login has no Google; a missing password is fixed with its "Forgot your password?" link.
+const WELCOME_LINE =
+  'The button opens the venue admin sign-in page. Sign in with your email and password. If you don\'t have a password yet, for example because you signed up with Google, choose "Forgot your password?" on that page to set one.'
+const WELCOME_LINE_HTML =
+  'The button opens the venue admin sign-in page. Sign in with your email and password. If you don&#39;t have a password yet, for example because you signed up with Google, choose &quot;Forgot your password?&quot; on that page to set one.'
+// Every link in the welcome email: no reset, accept or Supabase verify page and no token (T53.4 keeps what T17.25 meant).
+const linksOf = (mail: { text: string; html: string }) => [
+  ...(mail.text.match(/https?:\/\/\S+/g) ?? []),
+  ...[...mail.html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]),
+]
 const mk = (kind: 'invite' | 'link' | 'welcome', extra: { venueAddress?: string; venueStatus?: string } = {}) => ({
   ...base,
   kind,
@@ -158,13 +168,18 @@ describe('ownerEmail role staff (T24.1)', () => {
     expect(ownerEmail({ ...mk('link'), role: 'staff' }).text).toMatch(/fresh|new/i)
   })
 
-  it('welcome links to the venue sign-in, with no reset wording and no token link', () => {
+  it('welcome links to the venue sign-in with no reset link and no token, and says how to sign in (T53.4)', () => {
     const mail = ownerEmail({ ...mk('welcome'), role: 'staff' })
     expect(mail.text).toContain(SIGN_IN)
     expect(mail.html).toContain(`href="${SIGN_IN}"`)
     expect(mail.text).toMatch(/sign in/i)
-    for (const body of [mail.text, mail.html]) expect(body).not.toMatch(/reset|forgot/i)
+    expect(linksOf(mail).length).toBeGreaterThan(0)
+    for (const link of linksOf(mail)) expect(link).not.toMatch(/forgot|reset|accept|token|auth\/v1/i)
     expect(mail.text).not.toMatch(/token|verify/i)
+    expect(mail.text).toContain(WELCOME_LINE)
+    expect(mail.html).toContain(WELCOME_LINE_HTML)
+    expect(mail.text).not.toContain('or Google account')
+    expect(mail.html).not.toContain('or Google account')
   })
 
   it('falls back to a generic venue name', () => {

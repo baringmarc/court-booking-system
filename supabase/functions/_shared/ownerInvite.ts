@@ -132,7 +132,9 @@ const COPY: Record<OwnerEmailKind, { subject: (venue: string) => string; intro: 
     subject: (venue) => `Welcome to ${venue} on Plotline`,
     intro: (venue) => `You've been added as the owner of ${venue} on Plotline, where you manage its courts, schedule, bookings and payments.`,
     button: 'Sign in to your venue',
-    does: 'The button opens the venue admin sign-in page. Sign in with your usual email and password or Google account.',
+    // T53.4: the admin login has email and password only; an account without a password (a Google sign-up) sets one
+    // through the login page's "Forgot your password?" link (T53.3).
+    does: 'The button opens the venue admin sign-in page. Sign in with your email and password. If you don\'t have a password yet, for example because you signed up with Google, choose "Forgot your password?" on that page to set one.',
   },
 }
 
