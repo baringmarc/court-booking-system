@@ -76,6 +76,8 @@ function StaffSignIn() {
         {error && <p className="form-error" role="alert">{error}</p>}
         <button type="submit" className="btn btn-block" disabled={pending}>Sign in</button>
       </form>
+      {/* Outside the router too: the standalone reset page (T53.3). */}
+      <p><a href="/admin/forgot-password">Forgot your password?</a></p>
     </section>
   )
 }

@@ -1,4 +1,5 @@
-// T53.1: /admin/accept is Plotline's own page for an emailed invite or access link. Opening it verifies nothing (a mail
+// T53.1: /admin/accept is Plotline's own page for an emailed invite or access link (T53.3 adds the password-reset link,
+// tested in AcceptLinkPage.recovery.test.tsx). Opening it verifies nothing (a mail
 // scanner's GET must leave the one-time token alone); the button does. It is mounted by main.tsx outside the router and
 // every provider, so it renders here bare and its links are plain anchors.
 import { act, render, screen, waitFor } from '@testing-library/react'
@@ -6,7 +7,8 @@ import userEvent from '@testing-library/user-event'
 import { AuthApiError, AuthRetryableFetchError } from '@supabase/supabase-js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('../auth/api', () => ({ verifyEmailLink: vi.fn() }))
+// setPassword: the page renders SetPasswordPrompt after a recovery link (T53.3; AcceptLinkPage.recovery.test.tsx).
+vi.mock('../auth/api', () => ({ verifyEmailLink: vi.fn(), setPassword: vi.fn() }))
 
 import { verifyEmailLink } from '../auth/api'
 import { AcceptLinkPage } from './AcceptLinkPage'
@@ -192,7 +194,7 @@ describe('AcceptLinkPage invalid link (T53.1)', () => {
     ['no token_hash', '?type=invite'],
     ['a blank token_hash', '?token_hash=%20&type=invite'],
     ['no type', '?token_hash=hash-abc'],
-    ['a recovery link, which this page does not take yet', '?token_hash=hash-abc&type=recovery'],
+    ['an email_change link, which this page does not take', '?token_hash=hash-abc&type=email_change'],
     ['an unknown type', '?token_hash=hash-abc&type=signup'],
   ])('%s says the link is not valid, offers the password log in and has no button', async (_name, search) => {
     renderPage(search)

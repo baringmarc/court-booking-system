@@ -1,8 +1,18 @@
 import { useState, type FormEvent } from 'react'
+import { PlotlineLogo } from '../../components/PlotlineLogo'
 import { setPassword } from '../auth/api'
 
-/** Lets an invited owner choose a password so `/admin/login` works later (T14.5b). */
-export function SetPasswordPrompt({ onDone }: { onDone: () => void }) {
+type Props = {
+  onDone: () => void
+  /**
+   * The step after a password-reset link is verified (T53.3): the owner chose to reset, so there is nothing to skip. It
+   * runs on the standalone `/admin/accept` page, outside the admin shell, so it carries the logo itself.
+   */
+  recovery?: boolean
+}
+
+/** Lets an invited owner choose a password so `/admin/login` works later (T14.5b), or a new one after a reset link (T53.3). */
+export function SetPasswordPrompt({ onDone, recovery = false }: Props) {
   const [password, setPasswordValue] = useState('')
   const [confirm, setConfirm] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -32,8 +42,13 @@ export function SetPasswordPrompt({ onDone }: { onDone: () => void }) {
 
   return (
     <section className="page narrow">
-      <h1>Set your password</h1>
-      <p className="muted">Choose a password so you can log in at /admin/login next time.</p>
+      {recovery && <div className="admin-login-logo"><PlotlineLogo size={40} /></div>}
+      <h1>{recovery ? 'Choose a new password' : 'Set your password'}</h1>
+      <p className="muted">
+        {recovery
+          ? 'Choose a new password so you can log in at /admin/login with it.'
+          : 'Choose a password so you can log in at /admin/login next time.'}
+      </p>
       <form className="card stack" onSubmit={handleSubmit}>
         <label className="field">
           <span>New password</span>
@@ -45,8 +60,10 @@ export function SetPasswordPrompt({ onDone }: { onDone: () => void }) {
         </label>
         {error && <p className="form-error" role="alert">{error}</p>}
         <div className="form-actions">
-          <button type="submit" className="btn" disabled={pending}>{pending ? 'Saving…' : 'Set password'}</button>
-          <button type="button" className="btn btn-ghost" onClick={onDone}>Skip for now</button>
+          <button type="submit" className="btn" disabled={pending}>
+            {pending ? 'Saving…' : recovery ? 'Save new password' : 'Set password'}
+          </button>
+          {!recovery && <button type="button" className="btn btn-ghost" onClick={onDone}>Skip for now</button>}
         </div>
       </form>
     </section>

@@ -249,6 +249,14 @@ otp_expiry = 86400
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
+# Reset password (T53.3): the button opens the venue's own /admin/accept page with the token in the address, instead of
+# Supabase's verify endpoint, which any GET (a mail scanner, a preview) uses up. `{{ .RedirectTo }}` is the redirectTo the
+# forgot-password page sends: `<venue origin>/admin/accept`. Each hosted project pastes the same subject and body into the
+# dashboard (Authentication -> Email Templates -> Reset password; docs/PLATFORM.md).
+[auth.email.template.recovery]
+subject = "Reset your Plotline password"
+content_path = "./supabase/templates/recovery.html"
+
 # Uncomment to customize email template
 # [auth.email.template.invite]
 # subject = "You have been invited"

@@ -189,7 +189,8 @@ test('a fresh access link for an account without a password opens the same page 
 test('a link without a usable token says it is not valid and offers no button', async ({ page }) => {
   const venue = await createDraftVenue()
   try {
-    for (const path of ['/admin/accept', '/admin/accept?token_hash=abc&type=recovery', '/admin/accept?type=invite']) {
+    // T53.3: `recovery` is a valid type now (e2e/admin-password-reset.spec.ts); another one the page never takes stays invalid.
+    for (const path of ['/admin/accept', '/admin/accept?token_hash=abc&type=email_change', '/admin/accept?type=invite']) {
       await page.goto(`${venue.url}${path}`)
       await expect(page.getByRole('heading', { name: "This link isn't valid" }), path).toBeVisible()
       await expect(page.getByRole('button', { name: CONTINUE }), path).toHaveCount(0)

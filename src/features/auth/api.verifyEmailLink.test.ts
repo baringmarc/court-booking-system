@@ -23,6 +23,13 @@ describe('verifyEmailLink (T53.1)', () => {
     expect(verifyOtp).toHaveBeenCalledWith({ token_hash: 'hash-2', type: 'magiclink' })
   })
 
+  it('passes the recovery type of a password reset link through (T53.3)', async () => {
+    verifyOtp.mockResolvedValue({ data: { session: { access_token: 'a' }, user: { id: 'u1' } }, error: null })
+    await expect(verifyEmailLink('hash-3', 'recovery')).resolves.toBeUndefined()
+    expect(verifyOtp).toHaveBeenCalledTimes(1)
+    expect(verifyOtp).toHaveBeenCalledWith({ token_hash: 'hash-3', type: 'recovery' })
+  })
+
   it('throws the AuthError itself when Supabase rejects the link, so the page can tell a network failure from an expired link', async () => {
     const err = Object.assign(new Error('Email link is invalid or has expired'), { status: 403, code: 'otp_expired' })
     verifyOtp.mockResolvedValue({ data: { session: null, user: null }, error: err })

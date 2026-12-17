@@ -52,6 +52,17 @@ export async function verifyEmailLink(tokenHash: string, type: AcceptType): Prom
   if (!data.session) throw new Error('No session came back from the link.')
 }
 
+/**
+ * Asks Supabase to email a password-reset link (T53.3). The email's button opens the venue's own `/admin/accept` page
+ * (the recovery template, `supabase/templates/recovery.html`), so the link stays unspent until the owner presses it.
+ * Supabase answers 200 for an address with no account (and sends nothing), so success says nothing about the account.
+ * Throws the AuthError.
+ */
+export async function requestPasswordReset(email: string): Promise<void> {
+  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/admin/accept` })
+  if (error) throw error
+}
+
 /** Sets the signed-in user's password and flags it, so an invited owner isn't asked again (T14.5b). Throws the AuthError. */
 export async function setPassword(password: string): Promise<void> {
   const { error } = await supabase.auth.updateUser({ password, data: { password_set: true } })

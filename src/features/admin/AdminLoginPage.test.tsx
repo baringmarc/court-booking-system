@@ -198,3 +198,66 @@ describe('AdminLoginPage expired link (T53.2)', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })
+
+// T53.3: a "Forgot your password?" link under the form opens /admin/forgot-password, a standalone page that main.tsx
+// mounts outside the router (like /admin/accept). So the link must be a plain anchor that leaves the page, never a
+// router <Link> (which would stay inside the router, where that path matches no route).
+describe('AdminLoginPage forgot password link (T53.3)', () => {
+  const EXPIRED_ALERT = "This link was already used or has expired. Reply to the email we sent you and we'll send a new one."
+
+  beforeEach(() => {
+    signIn.mockReset()
+    platformRead.mockReset()
+    platformRead.mockResolvedValue(false)
+  })
+
+  /** Clicks `link`; says whether the app took the click over (a router Link calls preventDefault) instead of leaving it to the browser. jsdom can't navigate, so the click is stopped here. */
+  async function clickAndSeeIfAppHandled(link: HTMLElement) {
+    let handled = false
+    const watch = (e: Event) => {
+      handled = e.defaultPrevented
+      e.preventDefault()
+    }
+    document.addEventListener('click', watch, { once: true })
+    await userEvent.click(link)
+    document.removeEventListener('click', watch)
+    return handled
+  }
+
+  it('shows a "Forgot your password?" link to /admin/forgot-password after the form, outside it and not as a button', async () => {
+    renderLogin(authState('anon'))
+    const link = await screen.findByRole('link', { name: 'Forgot your password?' })
+    expect(link).toHaveAttribute('href', '/admin/forgot-password')
+    const form = screen.getByRole('button', { name: 'Log in' }).closest('form')!
+    expect(form).not.toContainElement(link)
+    expect(form.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /forgot/i })).not.toBeInTheDocument()
+  })
+
+  it('the link is a plain anchor the browser follows with a full page load, and clicking it signs nobody in', async () => {
+    renderLogin(authState('anon'))
+    const link = await screen.findByRole('link', { name: 'Forgot your password?' })
+    expect(await clickAndSeeIfAppHandled(link)).toBe(false)
+    expect(signIn).not.toHaveBeenCalled()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('is there next to the expired-link message too, after the form', async () => {
+    renderLogin(authState('anon'), undefined, '?link=expired')
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toBe(EXPIRED_ALERT)
+    const link = screen.getByRole('link', { name: 'Forgot your password?' })
+    expect(link).toHaveAttribute('href', '/admin/forgot-password')
+    expect(alert.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const form = screen.getByRole('button', { name: 'Log in' }).closest('form')!
+    expect(form.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('keeps the form as it was: one Email and one Password field and the Log in button', async () => {
+    renderLogin(authState('anon'))
+    await screen.findByRole('link', { name: 'Forgot your password?' })
+    expect(screen.getByLabelText('Email')).toBeInTheDocument()
+    expect(screen.getByLabelText('Password')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Log in' })).toBeEnabled()
+  })
+})

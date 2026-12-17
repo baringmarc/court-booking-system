@@ -308,3 +308,84 @@ describe('VenueProvider owner hint (T16.6)', () => {
     expect(screen.queryByRole('link', { name: /sign in to set it up/i })).not.toBeInTheDocument()
   })
 })
+
+// T53.3: a draft venue shows a signed-out visitor only StaffSignIn for any /admin… path, so the "Forgot your password?"
+// link has to be on that form too. StaffSignIn sits outside the router: the link is a plain anchor to the standalone page.
+describe('VenueProvider staff sign-in, forgot password link (T53.3)', () => {
+  const signIn = vi.mocked(signInWithPassword)
+  const EXPIRED_ALERT = "This link was already used or has expired. Reply to the email we sent you and we'll send a new one."
+
+  beforeEach(() => {
+    signIn.mockReset()
+    fetchMock.mockResolvedValue(null)
+    window.history.replaceState(null, '', '/admin?venue=bay-courts')
+  })
+
+  /** Clicks `link` and stops jsdom from "navigating", which it can't do. */
+  async function clickWithoutNavigating(link: HTMLElement) {
+    const stop = (e: Event) => e.preventDefault()
+    document.addEventListener('click', stop, { once: true })
+    await userEvent.click(link)
+    document.removeEventListener('click', stop)
+  }
+
+  it('shows a "Forgot your password?" link to /admin/forgot-password after the form, outside it and not as a button', async () => {
+    renderProvider()
+    expect(await screen.findByRole('heading', { name: 'Staff sign in' })).toBeInTheDocument()
+    const link = screen.getByRole('link', { name: 'Forgot your password?' })
+    expect(link).toHaveAttribute('href', '/admin/forgot-password')
+    const form = screen.getByRole('button', { name: 'Sign in' }).closest('form')!
+    expect(form).not.toContainElement(link)
+    expect(form.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /forgot/i })).not.toBeInTheDocument()
+  })
+
+  it('is there on any path under /admin, as the form is', async () => {
+    window.history.replaceState(null, '', '/admin/bookings?venue=bay-courts')
+    renderProvider()
+    await screen.findByRole('heading', { name: 'Staff sign in' })
+    expect(screen.getByRole('link', { name: 'Forgot your password?' })).toHaveAttribute('href', '/admin/forgot-password')
+  })
+
+  it('is there next to the expired-link message too, after the form', async () => {
+    window.history.replaceState(null, '', '/admin/login?venue=bay-courts&link=expired')
+    renderProvider()
+    await screen.findByRole('heading', { name: 'Staff sign in' })
+    const alert = screen.getByRole('alert')
+    expect(alert.textContent).toBe(EXPIRED_ALERT)
+    const link = screen.getByRole('link', { name: 'Forgot your password?' })
+    expect(link).toHaveAttribute('href', '/admin/forgot-password')
+    expect(alert.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('clicking the link does not submit the form', async () => {
+    renderProvider()
+    await userEvent.type(await screen.findByLabelText('Email'), 'ada@example.com')
+    await userEvent.type(screen.getByLabelText('Password'), 'secret-123')
+    await clickWithoutNavigating(screen.getByRole('link', { name: 'Forgot your password?' }))
+    expect(signIn).not.toHaveBeenCalled()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('keeps the form as it was: Email, Password and the Sign in button', async () => {
+    renderProvider()
+    await screen.findByRole('link', { name: 'Forgot your password?' })
+    expect(screen.getByLabelText('Email')).toBeInTheDocument()
+    expect(screen.getByLabelText('Password')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled()
+  })
+
+  it('is not on "Venue not found" off /admin, nor on a visible venue', async () => {
+    window.history.replaceState(null, '', '/?venue=bay-courts')
+    const { unmount } = renderProvider()
+    await screen.findByRole('heading', { name: 'Venue not found' })
+    expect(screen.queryByRole('link', { name: 'Forgot your password?' })).not.toBeInTheDocument()
+    unmount()
+
+    window.history.replaceState(null, '', '/admin?venue=bay-courts')
+    fetchMock.mockResolvedValue(BAY)
+    renderProvider()
+    await screen.findByText('venue:bay-courts')
+    expect(screen.queryByRole('link', { name: 'Forgot your password?' })).not.toBeInTheDocument()
+  })
+})

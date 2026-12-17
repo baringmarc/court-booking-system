@@ -67,6 +67,8 @@ export function AdminLoginPage() {
           {pending ? 'Logging in…' : 'Log in'}
         </button>
       </form>
+      {/* A standalone page outside the router (T53.3), so a plain link that loads it. */}
+      <p><a href="/admin/forgot-password">Forgot your password?</a></p>
     </section>
   )
 }

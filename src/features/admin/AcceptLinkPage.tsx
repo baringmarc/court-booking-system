@@ -4,13 +4,25 @@ import { ExpiredLinkAlert } from '../../components/ExpiredLinkAlert'
 import { PlotlineLogo } from '../../components/PlotlineLogo'
 import { parseAcceptParams, type AcceptType } from '../../lib/acceptLink'
 import { verifyEmailLink } from '../auth/api'
+import { SetPasswordPrompt } from './SetPasswordPrompt'
 
-const COPY: Record<AcceptType, { title: string; lead: string }> = {
-  invite: { title: 'Set up your Plotline account', lead: 'Tap the button to sign in and choose your password.' },
-  magiclink: { title: 'Sign in to Plotline', lead: 'Tap the button to sign in.' },
+const COPY: Record<AcceptType, { title: string; lead: string; button: string; pending: string }> = {
+  invite: {
+    title: 'Set up your Plotline account',
+    lead: 'Tap the button to sign in and choose your password.',
+    button: 'Continue to your venue admin',
+    pending: 'Signing in…',
+  },
+  magiclink: { title: 'Sign in to Plotline', lead: 'Tap the button to sign in.', button: 'Continue to your venue admin', pending: 'Signing in…' },
+  recovery: {
+    title: 'Reset your password',
+    lead: 'Tap the button to continue and choose a new password.',
+    button: 'Continue to reset your password',
+    pending: 'Checking the link…',
+  },
 }
 
-type Status = 'ready' | 'pending' | 'network' | 'expired'
+type Status = 'ready' | 'pending' | 'network' | 'expired' | 'password'
 
 type Props = {
   /** The page's query; defaults to the address bar's. */
@@ -20,11 +32,12 @@ type Props = {
 }
 
 /**
- * The page an emailed invite or fresh access link opens (T53.1). Loading it verifies nothing, so a mail scanner's or
- * preview's GET leaves the one-time token alone; the button signs the owner in. `main.tsx` mounts it on its own,
- * outside the venue and the router: a draft venue is invisible to a signed-out visitor, and `VenueProvider` would show
- * its staff sign-in form instead. The token stays in the address bar until the button is used, so a reload keeps an
- * unspent link; a failed link strips it.
+ * The page an emailed invite, fresh access or password-reset link opens (T53.1, T53.3). Loading it verifies nothing, so
+ * a mail scanner's or preview's GET leaves the one-time token alone; the button signs the owner in. A reset link then
+ * asks for a new password before it hands over (nothing to skip: the owner chose to reset). `main.tsx` mounts it on its
+ * own, outside the venue and the router: a draft venue is invisible to a signed-out visitor, and `VenueProvider` would
+ * show its staff sign-in form instead. The token stays in the address bar until the button is used, so a reload keeps an
+ * unspent link; a used or failed link strips it.
  */
 export function AcceptLinkPage({ search, onSignedIn = () => window.location.replace('/admin') }: Props) {
   const [link] = useState(() => parseAcceptParams(search ?? window.location.search))
@@ -48,10 +61,30 @@ export function AcceptLinkPage({ search, onSignedIn = () => window.location.repl
       setStatus('expired')
       return
     }
+    if (link.type === 'recovery') {
+      // The link is spent and the session is in place: the new password comes before the hand-over, and the token leaves the address bar.
+      window.history.replaceState(null, '', window.location.pathname)
+      setStatus('password')
+      return
+    }
     onSignedIn()
   }
 
-  const logIn = <p><a href="/admin/login">Log in with your password</a></p>
+  // Where a visitor goes when the link isn't usable: back to the password log in, or to the page that emails a fresh link.
+  const logIn = (
+    <>
+      <p><a href="/admin/login">Log in with your password</a></p>
+      <p><a href="/admin/forgot-password">Forgot your password?</a></p>
+    </>
+  )
+
+  if (status === 'password') {
+    return (
+      <main id="main" className="container main">
+        <SetPasswordPrompt recovery onDone={onSignedIn} />
+      </main>
+    )
+  }
 
   let body
   if (!link) {
@@ -81,7 +114,7 @@ export function AcceptLinkPage({ search, onSignedIn = () => window.location.repl
             <p className="form-error" role="alert">We couldn't sign you in. Check your connection and try again.</p>
           )}
           <button type="button" className="btn btn-block" disabled={status === 'pending'} onClick={() => void handleContinue()}>
-            {status === 'pending' ? 'Signing in…' : 'Continue to your venue admin'}
+            {status === 'pending' ? copy.pending : copy.button}
           </button>
         </div>
       </>
