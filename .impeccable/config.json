@@ -1,0 +1,59 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "fraunces",
+        "createdAt": "2026-12-16T18:23:14.929Z",
+        "reason": "Agent: Fraunces is Plotline's brand display face (brag-output/video-ideas.md rules: Fraunces and DM Sans)"
+      },
+      {
+        "rule": "oversized-h1",
+        "value": "*",
+        "files": [
+          "brag-output/after-hours/index.html"
+        ],
+        "createdAt": "2026-12-16T18:23:14.961Z",
+        "reason": "Agent: video captions in a 1080px frame; display size is what keeps them legible on a phone, checked against the 9:16 safe zones"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "brag-output/after-hours/index.html"
+        ],
+        "createdAt": "2026-12-16T18:23:15.003Z",
+        "reason": "Agent: .screen is the phone mockup's display; the app capture fills it edge to edge like a real screen"
+      },
+      {
+        "rule": "nested-cards",
+        "value": "*",
+        "files": [
+          "brag-output/after-hours/index.html"
+        ],
+        "createdAt": "2026-12-16T18:23:15.021Z",
+        "reason": "Agent: the phone mockup's bezel (.phone) around its display (.screen), a device frame, not stacked cards"
+      },
+      {
+        "rule": "oversized-h1",
+        "value": "*",
+        "files": [
+          "brag-output/one-slot/index.html"
+        ],
+        "createdAt": "2026-12-17T04:40:29.901Z",
+        "reason": "Claude: this is a 1080px video frame, not a web page; the h1 is an on-screen caption sized so it reads on a phone, and stills show it fits in two lines above the phone windows"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "brag-output/one-slot/index.html"
+        ],
+        "createdAt": "2026-12-17T04:40:29.922Z",
+        "reason": "Claude: project rule — docs/BRAND.md and brag-output/video-ideas.md ('the Plotline palette (cream, espresso, sage, terracotta)') make cream Plotline's brand background, shared by every earlier video"
+      }
+    ]
+  }
+}
