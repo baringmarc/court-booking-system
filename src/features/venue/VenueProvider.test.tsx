@@ -208,6 +208,74 @@ describe('VenueProvider staff sign-in (T13.4)', () => {
   })
 })
 
+// T53.2: a draft venue is what an owner is invited to, and a signed-out visitor sees only StaffSignIn for any /admin…
+// path then, so an expired old link (main.tsx sends it to /admin/login?link=expired) must be explained here too.
+// StaffSignIn sits outside the router, so it reads window.location.search.
+describe('VenueProvider staff sign-in, expired link (T53.2)', () => {
+  const signIn = vi.mocked(signInWithPassword)
+  const EXPIRED_ALERT = "This link was already used or has expired. Reply to the email we sent you and we'll send a new one."
+
+  beforeEach(() => {
+    signIn.mockReset()
+    fetchMock.mockResolvedValue(null)
+  })
+
+  it('?link=expired shows the expired-link message in an alert above the form', async () => {
+    window.history.replaceState(null, '', '/admin/login?venue=bay-courts&link=expired')
+    renderProvider()
+    expect(await screen.findByRole('heading', { name: 'Staff sign in' })).toBeInTheDocument()
+    const alert = screen.getByRole('alert')
+    expect(alert.textContent).toBe(EXPIRED_ALERT)
+    const email = screen.getByLabelText('Email')
+    expect(alert.compareDocumentPosition(email) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByLabelText('Password')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled()
+  })
+
+  it.each([['/admin?venue=bay-courts', 'no link param'], ['/admin/login?venue=bay-courts&link=other', 'another link value'], ['/admin/login?venue=bay-courts', 'no query on the login path']])(
+    'shows no alert on %s (%s)',
+    async (url) => {
+      window.history.replaceState(null, '', url)
+      renderProvider()
+      expect(await screen.findByRole('heading', { name: 'Staff sign in' })).toBeInTheDocument()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    },
+  )
+
+  it('still signs in with the entered credentials', async () => {
+    window.history.replaceState(null, '', '/admin/login?venue=bay-courts&link=expired')
+    signIn.mockResolvedValue()
+    renderProvider()
+    await screen.findByRole('alert')
+    await userEvent.type(screen.getByLabelText('Email'), 'ada@example.com')
+    await userEvent.type(screen.getByLabelText('Password'), 'secret-123')
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(signIn).toHaveBeenCalledWith('ada@example.com', 'secret-123')
+  })
+
+  it('a wrong password adds its own error next to the expired-link message', async () => {
+    window.history.replaceState(null, '', '/admin/login?venue=bay-courts&link=expired')
+    signIn.mockRejectedValue(new Error('Invalid login credentials'))
+    renderProvider()
+    await screen.findByRole('alert')
+    await userEvent.type(screen.getByLabelText('Email'), 'ada@example.com')
+    await userEvent.type(screen.getByLabelText('Password'), 'wrong')
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2))
+    const texts = screen.getAllByRole('alert').map((a) => a.textContent)
+    expect(texts).toContain('Invalid login credentials')
+    expect(texts).toContain(EXPIRED_ALERT)
+  })
+
+  it('a visible venue is untouched: no alert, the children render', async () => {
+    window.history.replaceState(null, '', '/admin/login?venue=bay-courts&link=expired')
+    fetchMock.mockResolvedValue(BAY)
+    renderProvider()
+    expect(await screen.findByText('venue:bay-courts')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})
+
 describe('VenueProvider owner hint (T16.6)', () => {
   it('"Venue not found" offers owners a sign-in link to /admin', async () => {
     fetchMock.mockResolvedValue(null)

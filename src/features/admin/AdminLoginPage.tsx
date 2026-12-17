@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
+import { ExpiredLinkAlert } from '../../components/ExpiredLinkAlert'
 import { PageLoader } from '../../components/PageLoader'
 import { PlotlineLogo } from '../../components/PlotlineLogo'
+import { isExpiredLinkSearch } from '../../lib/inviteLink'
 import { signInWithPassword } from '../auth/api'
 import { useAuth } from '../auth/useAuth'
 import { useVenueAccess } from '../auth/useVenueAccess'
@@ -15,6 +17,7 @@ export function AdminLoginPage() {
   const location = useLocation()
   const from = (location.state as { from?: string } | null)?.from ?? '/admin'
   const venueName = useVenueSettings().data?.name ?? ''
+  const linkExpired = isExpiredLinkSearch(location.search)
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -47,6 +50,8 @@ export function AdminLoginPage() {
       <div className="admin-login-logo"><PlotlineLogo size={40} /></div>
       <h1>Admin log in</h1>
       <p className="muted">{venueName ? `For ${venueName} staff.` : 'For venue staff.'}</p>
+      {/* A used or expired emailed link is sent here by main.tsx (T53.2). */}
+      {linkExpired && <ExpiredLinkAlert />}
 
       <form className="card stack" onSubmit={handleSubmit}>
         <label className="field">

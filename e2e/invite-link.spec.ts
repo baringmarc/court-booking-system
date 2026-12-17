@@ -1,8 +1,8 @@
 // An invited owner opens the emailed link and is signed in, then asked to set a password (T14.5c). The link is a real
 // implicit-flow invite (the session arrives in the URL hash), which the PKCE client used to reject. Local stack only.
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { guardLeaks } from './support/leaks.ts'
-import { createPlatformAdmin, createVenue, deleteVenue, emailText, serviceClient } from './support/helpers.ts'
+import { axeBothSchemes, createPlatformAdmin, createVenue, deleteVenue, emailText, serviceClient, uniqueEmail } from './support/helpers.ts'
 import { E2E_PORT } from './support/ports.ts'
 
 // Locally the function builds the /admin/accept link on the first PUBLIC_SITE_URL (no PUBLIC_ROOT_DOMAIN); on the hosted
@@ -82,6 +82,105 @@ test('a platform admin re-sends the invite and the owner signs in with the new l
       await service.auth.admin.deleteUser(userId)
     }
     await deleteVenue(venue.id)
+  }
+})
+
+// T53.2: an old-style link (Supabase's own verify endpoint, which links sent before T53.1 still use) that was already
+// used or has expired comes back to <venue>/admin#error=access_denied&error_code=otp_expired…, which nothing used to
+// show: the owner saw a bare login page. main.tsx now reads that hash before render and sends the owner to
+// /admin/login?link=expired, which says what happened. An active venue shows AdminLoginPage ("Admin log in"); a draft
+// venue is invisible to a signed-out visitor, so VenueProvider shows its "Staff sign in" form for every /admin path.
+// Each test makes its own venue and email, so the desktop and phone projects never share data.
+const EXPIRED_MESSAGE = 'This link was already used or has expired.'
+
+/** A venue that is still a draft: anon can't see it, so only VenueProvider's staff sign-in form shows (as in owner-link-accept.spec.ts). */
+async function createDraftVenue() {
+  const venue = await createVenue('expired-draft')
+  const { error } = await serviceClient().from('venues').update({ status: 'draft' }).eq('id', venue.id)
+  if (error) {
+    await deleteVenue(venue.id)
+    throw error
+  }
+  return venue
+}
+
+/**
+ * An old-style invite link that is already spent: a plain GET that does not follow the redirect uses the one-time token
+ * up (RESEARCH.md M53: it answers 303 with a session in the hash; the next GET answers 303 with otp_expired).
+ */
+async function spentInviteLink(page: Page, venueUrl: string, email: string) {
+  const { data, error } = await serviceClient().auth.admin.generateLink({ type: 'invite', email, options: { redirectTo: `${venueUrl}/admin` } })
+  if (error) throw error
+  const link = data.properties.action_link
+  const first = await page.request.get(link, { maxRedirects: 0 })
+  expect(first.status(), 'the first GET is answered with a redirect').toBe(303)
+  // A boolean, so a failure doesn't print the session.
+  expect((first.headers()['location'] ?? '').includes('access_token'), 'the first GET used the link up and got a session').toBe(true)
+  return link
+}
+
+/** Opens the spent link in the test's browser (nothing stored) and expects the login page with the message and no hash. */
+async function openSpentLink(page: Page, link: string, heading: 'Admin log in' | 'Staff sign in') {
+  await page.goto(link)
+  await expect(page).toHaveURL(/\/admin\/login\?/)
+  await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible()
+  const url = new URL(page.url())
+  expect(url.pathname).toBe('/admin/login')
+  expect(url.searchParams.get('link')).toBe('expired')
+  expect(url.hash, 'no error is left in the address bar').toBe('')
+  await expect(page.getByRole('alert')).toContainText(EXPIRED_MESSAGE)
+}
+
+/** Removes the invited account, then the venue, and checks both are gone (no membership was made). */
+async function cleanupInvitee(venueId: string, email: string) {
+  const service = serviceClient()
+  const { data: userId } = await service.rpc('user_id_by_email', { p_email: email })
+  if (userId) {
+    const { error } = await service.auth.admin.deleteUser(userId)
+    if (error) throw error
+  }
+  await deleteVenue(venueId)
+  expect((await service.rpc('user_id_by_email', { p_email: email })).data, `${email} removed`).toBeNull()
+  const { data: left } = await service.from('venues').select('id').eq('id', venueId)
+  expect(left, 'venue removed').toEqual([])
+}
+
+test('a used old link sends the owner to the login page with a message, and the login still works (T53.2)', async ({ page }) => {
+  const venue = await createVenue('expired')
+  const email = uniqueEmail('expired')
+  try {
+    const link = await spentInviteLink(page, venue.url, email)
+    await openSpentLink(page, link, 'Admin log in')
+
+    // One alert, above the form; nothing wider than the screen (the phone project is 360px).
+    await expect(page.getByRole('alert')).toHaveCount(1)
+    expect(await page.evaluate<number>('document.documentElement.scrollWidth - document.documentElement.clientWidth')).toBeLessThanOrEqual(0)
+    expect(await axeBothSchemes(page)).toEqual([])
+
+    // The form works: a wrong password gets its own error, next to the message about the link.
+    await page.getByLabel('Email', { exact: true }).fill(email)
+    await page.getByLabel('Password', { exact: true }).fill('wrong-password-123')
+    await page.getByRole('button', { name: 'Log in', exact: true }).click()
+    await expect(page.getByRole('alert').filter({ hasText: 'Invalid login credentials' })).toBeVisible()
+    await expect(page.getByRole('alert').filter({ hasText: EXPIRED_MESSAGE })).toBeVisible()
+    await expect(page.getByRole('alert')).toHaveCount(2)
+  } finally {
+    await cleanupInvitee(venue.id, email)
+  }
+})
+
+test('a used old link to a draft venue shows the message above its staff sign-in form (T53.2)', async ({ page }) => {
+  const venue = await createDraftVenue()
+  const email = uniqueEmail('expired-draft')
+  try {
+    const link = await spentInviteLink(page, venue.url, email)
+    await openSpentLink(page, link, 'Staff sign in')
+    await expect(page.getByRole('alert')).toHaveCount(1)
+    await expect(page.getByLabel('Email', { exact: true })).toBeVisible()
+    await expect(page.getByLabel('Password', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible()
+  } finally {
+    await cleanupInvitee(venue.id, email)
   }
 })
 

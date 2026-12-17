@@ -9,7 +9,7 @@ import { VenueProvider } from './features/venue/VenueProvider'
 import { VenueTitleSync } from './features/venue/VenueTitleSync'
 import { bootMode } from './bootMode'
 import { isAcceptPath } from './lib/acceptLink'
-import { consumeInviteLink } from './lib/inviteLink'
+import { consumeExpiredLink, consumeInviteLink } from './lib/inviteLink'
 import { queryClient } from './lib/queryClient'
 import { supabase } from './lib/supabase'
 import { router } from './routes/router'
@@ -32,6 +32,10 @@ if (isConsole) {
   // draft venue is invisible to a signed-out visitor and VenueProvider would show its staff sign-in form instead.
   void import('./features/admin/mountAccept').then((m) => m.mountAccept(root))
 } else {
+  // A used or expired link sent before T53.1 lands on /admin with Supabase's otp_expired error in the hash: say so on the
+  // sign-in form instead (T53.2). The router was built on import with the old address, so it is moved there too.
+  const expiredLink = consumeExpiredLink()
+  if (expiredLink) void router.navigate(expiredLink, { replace: true })
   // An invited owner arrives with a session in the URL hash: sign them in before anything reads the session (T14.5c).
   void consumeInviteLink(supabase).then(() =>
     createRoot(root).render(

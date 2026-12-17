@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { isAuthRetryableFetchError } from '@supabase/supabase-js'
+import { ExpiredLinkAlert } from '../../components/ExpiredLinkAlert'
 import { PlotlineLogo } from '../../components/PlotlineLogo'
 import { parseAcceptParams, type AcceptType } from '../../lib/acceptLink'
 import { verifyEmailLink } from '../auth/api'
@@ -65,9 +66,7 @@ export function AcceptLinkPage({ search, onSignedIn = () => window.location.repl
     body = (
       <>
         <h1>This link has expired</h1>
-        <p className="form-error" role="alert">
-          This link was already used or has expired. Reply to the email we sent you and we'll send a new one.
-        </p>
+        <ExpiredLinkAlert />
         {logIn}
       </>
     )
