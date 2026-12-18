@@ -36,6 +36,7 @@ Before you start, read the **Learned rules** section of CLAUDE.md: they come fro
   - the task is already `[x]`
   - the Handoff section lists a blocker that affects this task
   - the current milestone has no task breakdown yet. In that case, propose one in the TASKS.md format, researching first, and wait for approval.
+    Every claim in the breakdown about where a page mounts, what wraps it (`src/main.tsx`, `VenueProvider`, the router) or how an installed library behaves cites the file:line that shows it (the library's code under `node_modules`, at the version in `package-lock.json`) (/retro M53: T53.1 drafted `/admin/accept` as a router route without reading `VenueProvider`).
 - Mark the task `[~]` and set **Next task** in the Handoff section to this task.
 
 ## 2. Research
@@ -59,6 +60,7 @@ For a risky task, pause and show the user a short plan:
 - the files you'll touch
 - the approach, with a sketch of the key SQL (table/constraint/function signatures, `security definer` or not, grants)
 - how you'll prove each acceptance criterion
+- for every claim about where a page mounts, what wraps it, what happens on reload or a second visit, or how an installed library behaves, the file:line that shows it; drop or mark as unverified any claim you can't cite (/retro M53: T53.1's strip-on-load plan, T53.2's auth-js claim from memory, T51.1's missing list copied from an old fixture)
 - that `npm run db:push` will apply it to the **linked remote project**
 
 Then ask for approval with AskUserQuestion and wait for the answer. Approving the plan also approves running `db:push` for that migration.
