@@ -1,0 +1,32 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "fraunces",
+        "createdAt": "2026-12-16T05:57:21.125Z",
+        "reason": "docs/BRAND.md: Fraunces is Plotline's brand headline and wordmark face"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "brag-output/owner-setup/index.html"
+        ],
+        "createdAt": "2026-12-16T05:57:25.592Z",
+        "reason": "docs/BRAND.md: Cream #F5EFE6 is the brand's main background"
+      },
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "brag-output/owner-setup/index.html"
+        ],
+        "createdAt": "2026-12-16T05:57:25.607Z",
+        "reason": "renderAt() sets #shot's src per frame at runtime; the empty tag is the video composition's frame slot"
+      }
+    ]
+  }
+}

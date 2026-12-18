@@ -1,3 +1,4 @@
+import type { AcceptType } from '../../lib/acceptLink'
 import { unwrap } from '../../lib/queryClient'
 import { supabase } from '../../lib/supabase'
 import type { Profile } from './AuthContext'
@@ -39,6 +40,27 @@ export async function fetchMemberVenues(userId: string): Promise<{ id: string; s
   return rows
     .flatMap((r) => (r.venues ? [{ id: r.venues.id, slug: r.venues.slug }] : []))
     .sort((a, b) => a.slug.localeCompare(b.slug))
+}
+
+/**
+ * Signs in with an emailed accept link's token hash (T53.1). Throws the AuthError (an expired or used link is
+ * `otp_expired`), or an Error if Supabase returned no session.
+ */
+export async function verifyEmailLink(tokenHash: string, type: AcceptType): Promise<void> {
+  const { data, error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type })
+  if (error) throw error
+  if (!data.session) throw new Error('No session came back from the link.')
+}
+
+/**
+ * Asks Supabase to email a password-reset link (T53.3). The email's button opens the venue's own `/admin/accept` page
+ * (the recovery template, `supabase/templates/recovery.html`), so the link stays unspent until the owner presses it.
+ * Supabase answers 200 for an address with no account (and sends nothing), so success says nothing about the account.
+ * Throws the AuthError.
+ */
+export async function requestPasswordReset(email: string): Promise<void> {
+  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/admin/accept` })
+  if (error) throw error
 }
 
 /** Sets the signed-in user's password and flags it, so an invited owner isn't asked again (T14.5b). Throws the AuthError. */

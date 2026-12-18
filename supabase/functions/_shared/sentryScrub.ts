@@ -4,8 +4,8 @@
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g
 // Philippine mobiles: +63 917 123 4567, 0917-123-4567, 09171234567.
 const PHONE = /(?:\+63[\s-]?|\b0)9\d{2}[\s-]?\d{3}[\s-]?\d{4}\b/g
-// Guest links (#token=) and auth callbacks (#access_token=, #refresh_token=).
-const TOKEN = /\b(access_token|refresh_token|token)=[^&#\s]+/g
+// Guest links (#token=), auth callbacks (#access_token=, #refresh_token=) and the accept page's ?token_hash= (T53.1).
+const TOKEN = /\b(access_token|refresh_token|token_hash|token)=[^&#\s]+/g
 
 function scrubString(s: string): string {
   return s.replace(EMAIL, '[email]').replace(PHONE, '[phone]').replace(TOKEN, '$1=[token]')

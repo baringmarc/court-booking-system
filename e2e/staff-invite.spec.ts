@@ -5,11 +5,11 @@ import { guardLeaks } from './support/leaks.ts'
 import { createPlatformAdmin, createVenue, deleteVenue, emailText, serviceClient } from './support/helpers.ts'
 import { E2E_PORT } from './support/ports.ts'
 
-// Locally the function redirects to the first PUBLIC_SITE_URL; point the link at the venue host, keeping its token.
-function onVenueHost(link: string, redirectTo: string) {
+// Locally the function builds the /admin/accept link on the first PUBLIC_SITE_URL; point it at the venue host, keeping
+// its path and token (T53.1: the link is Plotline's own page, with no redirect_to).
+function onVenueHost(link: string, venueUrl: string) {
   const url = new URL(link)
-  url.searchParams.set('redirect_to', redirectTo)
-  return url.toString()
+  return `${venueUrl}${url.pathname}${url.search}`
 }
 
 test('a platform admin invites staff and the staff member sets a password and reaches the venue admin', async ({ page }) => {
@@ -29,12 +29,16 @@ test('a platform admin invites staff and the staff member sets a password and re
     await expect(card.getByRole('status')).toContainText('account setup invitation is on its way')
 
     const text = await emailText(email, /Set up your Plotline staff account/i)
-    const link = text.match(/https?:\/\/\S+\/auth\/v1\/verify\?\S+/)?.[0]
-    expect(link, 'a verify link in the staff invite email').toBeTruthy()
+    const link = text.match(/https?:\/\/\S+\/admin\/accept\?\S+/)?.[0]
+    expect(link, 'an accept link in the staff invite email').toBeTruthy()
+    expect(text).not.toContain('/auth/v1/verify')
+    expect(new URL(link!).searchParams.get('type')).toBe('invite')
+    expect(new URL(link!).searchParams.get('token_hash')).toBeTruthy()
     const staff = await page.context().browser()!.newContext()
     try {
       const staffPage = await staff.newPage()
-      await staffPage.goto(onVenueHost(link!, `${venue.url}/admin`))
+      await staffPage.goto(onVenueHost(link!, venue.url))
+      await staffPage.getByRole('button', { name: 'Continue to your venue admin' }).click()
       await expect(staffPage.getByRole('heading', { name: /set your password/i })).toBeVisible()
       await staffPage.getByLabel('New password').fill('Staff-pass-123')
       await staffPage.getByLabel('Confirm password').fill('Staff-pass-123')

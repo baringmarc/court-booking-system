@@ -1,0 +1,13 @@
+<!doctype html>
+<html>
+<body style="margin:0;padding:24px;background:#f5efe6;font-family:'DM Sans',system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#3b2f2a">
+<div style="max-width:520px;margin:0 auto;background:#fffcf7;border:1px solid #e6d9c6;border-radius:18px;padding:24px">
+<p style="margin:0 0 16px;font-family:'Fraunces',Georgia,'Times New Roman',serif;font-size:20px;font-weight:700">Reset your Plotline password</p>
+<p style="margin:0 0 16px">We got a request to reset the password for {{ .Email }}. Press the button to choose a new one.</p>
+<p style="margin:0 0 16px"><a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&amp;type=recovery" style="display:inline-block;background:#b7c4a8;color:#3b2f2a;border:1.5px solid #4c6b3c;padding:10px 20px;border-radius:999px;font-weight:700;text-decoration:none">Reset password</a></p>
+<p style="margin:0 0 16px;color:#5a4a42;font-size:14px">This link works once. It opens a page where you choose the new password, so nothing changes until you do.</p>
+<p style="margin:0 0 16px;color:#5a4a42;font-size:14px">If you didn't ask for this, ignore this email: your password stays as it is.</p>
+<p style="margin:0;color:#5a4a42">— Plotline</p>
+</div>
+</body>
+</html>

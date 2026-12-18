@@ -3,11 +3,11 @@ import { ownerEmail } from './ownerInvite.ts'
 
 // T41.3: an owner email for an active venue asks the owner to check the booking page and
 // promises a walkthrough, instead of the setup checklist and publish steps.
-const GUIDE = 'https://plotline.fit/guides/venue-owner-manual-v1.2.pdf'
+const GUIDE = 'https://drive.google.com/file/d/1MLtcztFnGKF5rvnp6bfBYt7C4t5Lxu67/view'
 const SIGN_IN = 'https://forty.plotline.fit/admin'
 const LINK = 'https://x.test/auth/v1/verify?a=1&b="2"'
 const ADDRESS = 'forty.plotline.fit'
-const base = { venueName: 'Forty Courts', venueUrl: SIGN_IN, guideUrl: GUIDE }
+const base = { venueName: 'Forty Courts', venueUrl: SIGN_IN }
 const kinds = ['invite', 'link', 'welcome'] as const
 
 type Kind = (typeof kinds)[number]
@@ -110,6 +110,20 @@ describe.each(kinds)('active owner email, %s (T41.3)', (kind) => {
     }
   })
 
+  it('active owner subject is page-ready for invite and welcome, and link keeps its own (T52.1)', () => {
+    const subject = ownerEmail(input(kind, { venueAddress: ADDRESS, venueStatus: 'active' })).subject
+    expect(subject).toBe(kind === 'link' ? 'Your fresh Plotline access link for Forty Courts' : 'Your Forty Courts booking page is ready')
+  })
+
+  it('links the Drive guide and states the 24-hour expiry where a link is sent (T52.1)', () => {
+    const line = 'Click the button to sign in and choose your password. This link works once, for 24 hours. If it no longer works, reply to this email and we’ll send you a new one.'
+    for (const body of [withAddress.text, withAddress.html]) {
+      expect(body).toContain(GUIDE)
+      expect(body).not.toMatch(/attach|download/i)
+      expect(body.includes(line)).toBe(kind !== 'welcome')
+    }
+  })
+
   it('staff emails for an active venue keep their own steps', () => {
     const m = ownerEmail(input(kind, { venueAddress: ADDRESS, venueStatus: 'active', role: 'staff' }))
     for (const body of [m.text, m.html]) {
@@ -117,5 +131,6 @@ describe.each(kinds)('active owner email, %s (T41.3)', (kind) => {
       expect(body).not.toMatch(/walk your team through/i)
       expect(body).not.toMatch(/checklist|publish|attach/i)
     }
+    expect(m.subject).not.toMatch(/page is ready/i)
   })
 })

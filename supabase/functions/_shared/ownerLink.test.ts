@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { OWNER_SETUP_VIDEO_URL, ownerEmail, ownerLinkAction } from './ownerInvite.ts'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { OWNER_LINK_HOURS, OWNER_MANUAL_URL, OWNER_SETUP_VIDEO_URL, ownerEmail, ownerLinkAction } from './ownerInvite.ts'
 
 describe('ownerLinkAction (T17.25)', () => {
   it('invites an email with no account', () => {
@@ -17,10 +19,20 @@ describe('ownerLinkAction (T17.25)', () => {
   })
 })
 
-const GUIDE = 'https://plotline.fit/guides/venue-owner-manual-v1.2.pdf'
+const GUIDE = 'https://drive.google.com/file/d/1MLtcztFnGKF5rvnp6bfBYt7C4t5Lxu67/view'
 const SIGN_IN = 'https://forty.plotline.fit/admin'
 const LINK = 'https://x.test/auth/v1/verify?a=1&b="2"'
-const base = { venueName: 'Forty <Degrees>\nCourts', venueUrl: SIGN_IN, guideUrl: GUIDE }
+const base = { venueName: 'Forty <Degrees>\nCourts', venueUrl: SIGN_IN }
+// T53.4: the welcome line (owner and staff). The admin login has no Google; a missing password is fixed with its "Forgot your password?" link.
+const WELCOME_LINE =
+  'The button opens the venue admin sign-in page. Sign in with your email and password. If you don\'t have a password yet, for example because you signed up with Google, choose "Forgot your password?" on that page to set one.'
+const WELCOME_LINE_HTML =
+  'The button opens the venue admin sign-in page. Sign in with your email and password. If you don&#39;t have a password yet, for example because you signed up with Google, choose &quot;Forgot your password?&quot; on that page to set one.'
+// Every link in the welcome email: no reset, accept or Supabase verify page and no token (T53.4 keeps what T17.25 meant).
+const linksOf = (mail: { text: string; html: string }) => [
+  ...(mail.text.match(/https?:\/\/\S+/g) ?? []),
+  ...[...mail.html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]),
+]
 
 describe('ownerEmail (T17.25)', () => {
   const kinds = [
@@ -38,10 +50,21 @@ describe('ownerEmail (T17.25)', () => {
       expect(mail.html).not.toContain('<Degrees>')
     })
     it('links to the guide, support, Facebook and Messenger in html and text', () => {
+      expect(OWNER_MANUAL_URL).toBe(GUIDE)
       for (const part of [GUIDE, 'plotline.admin1@gmail.com', 'https://www.facebook.com/profile.php?id=61595759948011', 'https://m.me/61595759948011']) {
         expect(mail.html, part).toContain(part)
         expect(mail.text, part).toContain(part)
       }
+    })
+    it('links the Drive guide, never a site /guides/ URL or an attachment (T52.1)', () => {
+      for (const body of [mail.html, mail.text]) {
+        expect(body).toContain(OWNER_MANUAL_URL)
+        expect(body).not.toContain('/guides/')
+        expect(body).not.toMatch(/attach/i)
+        expect(body).not.toMatch(/download/i)
+      }
+      expect(mail.text).toContain(`Our venue owner guide helps you get started, from setting up your venue to managing day-to-day operations: ${GUIDE}`)
+      expect(mail.html).toContain(`Our <a href="${GUIDE}">venue owner guide</a> helps you get started, from setting up your venue to managing day-to-day operations.`)
     })
     it('offers to arrange a call by contacting support', () => {
       expect(mail.text).toMatch(/\bcall\b/i)
@@ -54,21 +77,32 @@ describe('ownerEmail (T17.25)', () => {
     expect(mail.text).toContain(LINK)
     expect(mail.html).toContain('href="https://x.test/auth/v1/verify?a=1&amp;b=&quot;2&quot;"')
     expect(mail.text).toMatch(/password/i)
-    expect(mail.text).not.toMatch(/a day|24 hours|\d+\s*(hours?|minutes?|days?)/i)
-    expect(mail.html).not.toMatch(/a day|24 hours|\d+\s*(hours?|minutes?|days?)/i)
+    expect(OWNER_LINK_HOURS).toBe(24)
+    const line = 'Click the button to sign in and choose your password. This link works once, for 24 hours. If it no longer works, reply to this email and we’ll send you a new one.'
+    expect(mail.text).toContain(line)
+    expect(mail.html).toContain(line)
+  })
+  it('supabase/config.toml otp_expiry matches the 24-hour link (T52.1)', () => {
+    const toml = readFileSync(resolve(__dirname, '..', '..', 'config.toml'), 'utf8')
+    const section = toml.match(/\[auth\.email\]([\s\S]*?)(?=\n\[|$)/)?.[1] ?? ''
+    expect(Number(section.match(/^otp_expiry\s*=\s*(\d+)/m)?.[1])).toBe(OWNER_LINK_HOURS * 3600)
   })
   it('invite is about account setup and link about a fresh access link', () => {
     expect(ownerEmail({ ...base, kind: 'invite', link: LINK }).text).toMatch(/account/i)
     expect(ownerEmail({ ...base, kind: 'link', link: LINK }).text).toMatch(/fresh|new/i)
   })
 
-  it('welcome links to the venue sign-in, mentions no password reset and has no token link', () => {
+  it('welcome links to the venue sign-in with no reset link and no token, and says how to sign in (T53.4)', () => {
     const mail = ownerEmail({ ...base, kind: 'welcome' })
     expect(mail.text).toContain(SIGN_IN)
     expect(mail.html).toContain(`href="${SIGN_IN}"`)
-    expect(mail.text).not.toMatch(/reset|forgot/i)
-    expect(mail.html).not.toMatch(/reset|forgot/i)
+    expect(linksOf(mail).length).toBeGreaterThan(0)
+    for (const link of linksOf(mail)) expect(link).not.toMatch(/forgot|reset|accept|token|auth\/v1/i)
     expect(mail.text).not.toMatch(/token|verify/i)
+    expect(mail.text).toContain(WELCOME_LINE)
+    expect(mail.html).toContain(WELCOME_LINE_HTML)
+    expect(mail.text).not.toContain('or Google account')
+    expect(mail.html).not.toContain('or Google account')
   })
 
   it.each(['invite', 'link', 'welcome'] as const)('%s links the owner setup video, after the guide and before support', (kind) => {
@@ -76,7 +110,8 @@ describe('ownerEmail (T17.25)', () => {
     for (const body of [mail.text, mail.html]) {
       expect(body).toContain(OWNER_SETUP_VIDEO_URL)
       expect(body).toMatch(/alongside/i)
-      expect(body.indexOf(GUIDE)).toBeLessThan(body.indexOf(OWNER_SETUP_VIDEO_URL))
+      expect(body.indexOf(OWNER_MANUAL_URL)).toBeGreaterThan(-1)
+      expect(body.indexOf(OWNER_MANUAL_URL)).toBeLessThan(body.indexOf(OWNER_SETUP_VIDEO_URL))
       expect(body.indexOf(OWNER_SETUP_VIDEO_URL)).toBeLessThan(body.indexOf('plotline.admin1@gmail.com'))
     }
     expect(mail.html).toContain(`href="${OWNER_SETUP_VIDEO_URL}"`)
@@ -87,6 +122,29 @@ describe('ownerEmail (T17.25)', () => {
     expect(mail.html).not.toContain(OWNER_SETUP_VIDEO_URL)
   })
 
+  it('an active venue gets the page-ready subject on invite and welcome, link keeps its own (T52.1)', () => {
+    const active = { ...base, venueStatus: 'active' }
+    expect(ownerEmail({ ...active, kind: 'invite', link: LINK }).subject).toBe('Your Forty <Degrees> Courts booking page is ready')
+    expect(ownerEmail({ ...active, kind: 'welcome' }).subject).toBe('Your Forty <Degrees> Courts booking page is ready')
+    expect(ownerEmail({ ...active, venueName: '  ', kind: 'invite', link: LINK }).subject).toBe('Your your venue booking page is ready')
+    expect(ownerEmail({ ...active, kind: 'link', link: LINK }).subject).toBe('Your fresh Plotline access link for Forty <Degrees> Courts')
+  })
+  it('a non-active venue keeps the old owner subjects (T52.1)', () => {
+    for (const venueStatus of ['draft', undefined]) {
+      const extra = venueStatus ? { venueStatus } : {}
+      expect(ownerEmail({ ...base, ...extra, kind: 'invite', link: LINK }).subject).toBe('Set up your Plotline account for Forty <Degrees> Courts')
+      expect(ownerEmail({ ...base, ...extra, kind: 'link', link: LINK }).subject).toBe('Your fresh Plotline access link for Forty <Degrees> Courts')
+      expect(ownerEmail({ ...base, ...extra, kind: 'welcome' }).subject).toBe('Welcome to Forty <Degrees> Courts on Plotline')
+    }
+  })
+  it('staff subjects ignore the venue status (T52.1)', () => {
+    for (const venueStatus of ['active', 'draft']) {
+      const s = (kind: 'invite' | 'link' | 'welcome') => ownerEmail({ ...base, venueStatus, kind, link: LINK, role: 'staff' }).subject
+      expect(s('invite')).toBe('Set up your Plotline staff account for Forty <Degrees> Courts')
+      expect(s('link')).toBe('Your fresh Plotline staff access link for Forty <Degrees> Courts')
+      expect(s('welcome')).toBe("You've been added as staff at Forty <Degrees> Courts on Plotline")
+    }
+  })
   it('falls back to a generic venue name', () => {
     expect(ownerEmail({ ...base, venueName: '  ', kind: 'welcome' }).subject).toContain('your venue')
   })
@@ -144,9 +202,11 @@ describe('ownerEmail next steps and venue address (T16.6)', () => {
       expect(anchor).toContain('background:#b7c4a8')
     })
 
-    it('has no digits followed by hours, minutes or days anywhere', () => {
-      expect(mail.text).not.toMatch(/a day|24 hours|\d+\s*(hours?|minutes?|days?)/i)
-      expect(mail.html).not.toMatch(/a day|24 hours|\d+\s*(hours?|minutes?|days?)/i)
+    it('states the 24-hour link expiry on invite and link only (T52.1)', () => {
+      const has = kind !== 'welcome'
+      expect(mail.text.includes('This link works once, for 24 hours.')).toBe(has)
+      expect(mail.html.includes('This link works once, for 24 hours.')).toBe(has)
+      expect(mail.text).not.toMatch(/a day/i)
     })
 
     it('draft: the address is plain text, not a link, and goes live on publishing', () => {

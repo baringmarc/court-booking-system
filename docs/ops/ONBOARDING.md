@@ -53,6 +53,7 @@ Start the stopwatch; log minutes per stage.
    - court names, opening hours and photos.
 3. Changes come back by message. Make them in the venue's admin (section 2, step 4), reply "done", and log each one under *details chased*.
 4. Note any step the owner found confusing (the log, section 5).
+5. If the owner (or a staff member) can't sign in because they forgot the password, or never set one, they press **Forgot your password?** under the admin log in (a draft page shows it under **Staff sign in**). It emails a reset link to the address on their account; the link opens a page where they press **Continue to reset your password** and choose a new one, and works once. The page says the same thing whether or not the address has an account, so check the address in the console's venue panel before asking them to try again. Supabase limits how often one address can be sent a reset (60 seconds unless the project's setting says otherwise), so a second try inside a minute sends nothing new. A link that was already used or has expired says so on its own page, with a link back to **Forgot your password?**.
 
 ## 4. Launch walkthrough (with the owner's team)
 

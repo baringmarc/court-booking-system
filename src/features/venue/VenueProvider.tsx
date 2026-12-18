@@ -1,8 +1,10 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ErrorMessage } from '../../components/ErrorMessage'
+import { ExpiredLinkAlert } from '../../components/ExpiredLinkAlert'
 import { PageLoader } from '../../components/PageLoader'
 import { setCurrentVenue } from '../../lib/currentVenue'
+import { isExpiredLinkSearch } from '../../lib/inviteLink'
 import { resolveHost } from '../../lib/venueHost'
 import { signInWithPassword } from '../auth/api'
 import { useAuth } from '../auth/useAuth'
@@ -38,6 +40,8 @@ function VenueNotFound() {
  * in; the venue is read again once they have (the query key carries the user), and shows if they are members.
  */
 function StaffSignIn() {
+  // Outside the router, so the address bar: main.tsx sends a used or expired emailed link to ?link=expired (T53.2).
+  const [linkExpired] = useState(() => isExpiredLinkSearch(window.location.search))
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -59,6 +63,7 @@ function StaffSignIn() {
   return (
     <section className="page narrow">
       <h1>Staff sign in</h1>
+      {linkExpired && <ExpiredLinkAlert />}
       <form className="card stack" onSubmit={handleSubmit}>
         <label className="field">
           <span>Email</span>
@@ -71,6 +76,8 @@ function StaffSignIn() {
         {error && <p className="form-error" role="alert">{error}</p>}
         <button type="submit" className="btn btn-block" disabled={pending}>Sign in</button>
       </form>
+      {/* Outside the router too: the standalone reset page (T53.3). */}
+      <p><a href="/admin/forgot-password">Forgot your password?</a></p>
     </section>
   )
 }

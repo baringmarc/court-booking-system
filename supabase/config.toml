@@ -234,8 +234,10 @@ secure_password_change = false
 max_frequency = "1s"
 # Number of characters used in the email OTP.
 otp_length = 6
-# Number of seconds before the email OTP expires (defaults to 1 hour).
-otp_expiry = 3600
+# Number of seconds before the email OTP expires (defaults to 1 hour). 24 hours (T52.1): owner invite emails say their
+# link works for 24 hours (OWNER_LINK_HOURS in supabase/functions/_shared/ownerInvite.ts). Each hosted project sets the
+# same value in the dashboard (Authentication → Sign In / Providers → Email → Email OTP Expiration).
+otp_expiry = 86400
 
 # Use a production-ready SMTP server
 # [auth.email.smtp]
@@ -246,6 +248,14 @@ otp_expiry = 3600
 # pass = "env(SENDGRID_API_KEY)"
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
+
+# Reset password (T53.3): the button opens the venue's own /admin/accept page with the token in the address, instead of
+# Supabase's verify endpoint, which any GET (a mail scanner, a preview) uses up. `{{ .RedirectTo }}` is the redirectTo the
+# forgot-password page sends: `<venue origin>/admin/accept`. Each hosted project pastes the same subject and body into the
+# dashboard (Authentication -> Email Templates -> Reset password; docs/PLATFORM.md).
+[auth.email.template.recovery]
+subject = "Reset your Plotline password"
+content_path = "./supabase/templates/recovery.html"
 
 # Uncomment to customize email template
 # [auth.email.template.invite]

@@ -1,6 +1,6 @@
 // Smoke test for the invite-venue-owner Edge Function against the LOCAL stack (`npx supabase start`).
 // Run: npm run smoke:invite. Local keys only. It creates a tagged venue and users, checks the guard, an invite for a
-// new email (arrives in Mailpit and lands on the venue's /admin) and a membership-only run for an existing account,
+// new email (arrives in Mailpit and links the venue's /admin/accept page, T53.1) and a membership-only run for an existing account,
 // a staff invite (T24.1: a staff row, a staff email landing on /admin, and an existing owner never demoted), then
 // removes what it made.
 import { execSync } from 'node:child_process'
@@ -55,7 +55,8 @@ try {
   const msgId = mail?.messages?.[0]?.ID
   const full = msgId ? await fetch(`http://127.0.0.1:54324/api/v1/message/${msgId}`).then((r) => r.json()).catch(() => null) : null
   const link = decodeURIComponent(`${full?.HTML ?? ''}${full?.Text ?? ''}`)
-  check('the invite link lands on the venue admin', /redirect_to=[^&"\s]*\/admin/.test(link), link.slice(0, 200))
+  // T53.1: the email links the venue's own accept page with the hashed token, never Supabase's verify endpoint.
+  check('the invite link opens the venue admin accept page', /\/admin\/accept\?token_hash=[^&"\s]+&(?:amp;)?type=invite/.test(link) && !link.includes('/auth/v1/verify'), link.slice(0, 200))
 
   const r2 = await call(admin.token, { venue_id: venue.id, email: `e2e-invite-player-${tag}@example.com` })
   check('an existing account gets no invite, only the membership', r2.status === 200 && r2.body?.invited === false, JSON.stringify(r2))
@@ -75,7 +76,7 @@ try {
   check('the staff email reached Mailpit and says staff', /staff/i.test(staffMsg?.Subject ?? ''), staffMsg?.Subject ?? 'no message')
   const staffFull = staffMsg?.ID ? await fetch(`http://127.0.0.1:54324/api/v1/message/${staffMsg.ID}`).then((r) => r.json()).catch(() => null) : null
   const staffLink = decodeURIComponent(`${staffFull?.HTML ?? ''}${staffFull?.Text ?? ''}`)
-  check('the staff link lands on the venue admin', /redirect_to=[^&"\s]*\/admin/.test(staffLink), staffLink.slice(0, 200))
+  check('the staff link opens the venue admin accept page', /\/admin\/accept\?token_hash=[^&"\s]+&(?:amp;)?type=invite/.test(staffLink) && !staffLink.includes('/auth/v1/verify'), staffLink.slice(0, 200))
   check('the staff email has no attachment', (staffFull?.Attachments?.length ?? 0) === 0)
 
   const r4 = await call(admin.token, { venue_id: venue.id, email: `e2e-invite-player-${tag}@example.com`, role: 'staff' })
