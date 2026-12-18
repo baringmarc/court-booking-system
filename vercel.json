@@ -1,6 +1,4 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "redirects": [
-    { "source": "/((?!assets/).*)", "destination": "https://claudex-courts.plotline.fit/$1", "permanent": false }
-  ]
+  "rewrites": [{ "source": "/((?!assets/).*)", "destination": "/index.html" }]
 }
