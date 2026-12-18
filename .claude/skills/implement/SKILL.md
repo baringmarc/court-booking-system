@@ -3,7 +3,6 @@ name: implement
 description: Implement the next task from TASKS.md (or a given task, or the whole current milestone) end to end. Orient, research, plan (pausing for approval on risky DB/security work), write the failing tests first (test-writer), build, verify, get a reviewer verdict, then tick the task and update the handoff. In milestone mode, finish with /retro.
 argument-hint: "[T3.4 | milestone]"
 disable-model-invocation: true
-model: sonnet
 ---
 
 # /implement
@@ -35,7 +34,7 @@ Before you start, read the **Learned rules** section of CLAUDE.md: they come fro
   - a dependency isn't `[x]`
   - the task is already `[x]`
   - the Handoff section lists a blocker that affects this task
-  - the current milestone has no task breakdown yet. In that case, propose one in the TASKS.md format, researching first, and wait for approval.
+  - the current milestone has no task breakdown yet. In that case, propose one in the TASKS.md format, researching first, and wait for approval. When it's approved, first archive the finished milestones and Handoff entries (TASKS.md "How tasks work", H38), then add the breakdown.
     Every claim in the breakdown about where a page mounts, what wraps it (`src/main.tsx`, `VenueProvider`, the router) or how an installed library behaves cites the file:line that shows it (the library's code under `node_modules`, at the version in `package-lock.json`) (/retro M53: T53.1 drafted `/admin/accept` as a router route without reading `VenueProvider`).
 - Mark the task `[~]` and set **Next task** in the Handoff section to this task.
 
@@ -78,6 +77,11 @@ For a task that isn't risky, state your plan in two or three lines, naming what 
 - Don't send it code or describe how you'll implement anything beyond those names. It works from the task and SPEC, which is the point.
 - Read its report. Use the names it lists. Its tests are now **locked for this task**: the guard won't let you edit them.
 - **Don't start the build until every new or changed pgTAP file shows exit 0** in the report's `npm run test:db:check -- <file>` output (H20, /retro M30: T30.2, T30.5). Run it yourself if the output is missing. A `BROKEN` file goes back to the test-writer before step 5; that's a broken test, not a dispute.
+- **Don't start the build until `npm run check:tests -- <file…>` exits 0** on every new or changed test file (H39). Run it yourself even when the report pastes it. It fails on a test file path the guard won't accept, an import that isn't a direct dependency, `import.meta.url` in a Vitest file that runs in jsdom (L1, T52.1), a jest-dom matcher given `expect.…`, and ESLint errors; it also lists the type errors in those files (where a repo-file read that breaks `tsc -b` shows up) and the loose e2e names that other app text contains, for you to read. An error goes back to the test-writer before step 5.
+- **Test check (H37).** Then launch the `reviewer` in **tests mode**, in the foreground. Give it only: `tests <task id>`, the test files, and from the test-writer's report the names the task adds and any "not automatable" lines. Don't send the brief or the plan's approach. Log each blocker it reports, one call each:
+  `node .claude/hooks/log-event.mjs reviewer '{"severity":"blocker","category":"<its category>","file":"<file:line>","summary":"<one line>","stage":"tests"}'`
+  - **OK:** go to step 5.
+  - **FIX:** re-launch the `test-writer` in dispute mode with the findings verbatim, saying they come from the test check. It fixes each test, writes each missing one, or says why it stands. Re-run `test:db:check` and `check:tests` on the files it changed or added, then go to step 5. There is no second test check: anything left is settled at review (step 7), where a finding the test-writer said stands goes in as a `Test dispute:` line.
 - Skip this step only when the task has no behavior to test (pure copy, styling or docs). Say so in the plan.
 
 ## 5. Build
@@ -113,7 +117,7 @@ For a task that isn't risky, state your plan in two or three lines, naming what 
   - the list of files this task created or changed, and the files that were already dirty before you started (from step 1), so it can tell them apart
   - the test files that prove the acceptance criteria (the test-writer's and yours)
   - any `Test dispute:` lines, for it to rule on
-- Tell it to judge from the files, the diff and the recorded gate result only: it can't run project scripts (`--check` modes), media tools such as `ffprobe`, or `git -C` on another repository, and the guard blocks them (/retro M21: 4 blocks). Name any such evidence in the task Notes for it to read instead.
+- Tell it to judge from the files and the diff, and to check the gate itself with `node .claude/hooks/verify-gate.mjs --status` (H40); don't paste or summarize the full run's result. It can't run project scripts (`--check` modes), media tools such as `ffprobe`, or `git -C` on another repository, and the guard blocks them (/retro M21: 4 blocks). Name any such evidence in the task Notes for it to read instead. When you go to review on step 6's targeted-run exception, the task Notes must name the exception and hold both the failed full run's output and the targeted command and its output: `--status` will say NOT PASSED, and without both the reviewer blocks.
 - **Don't** summarize what you built, explain your reasoning, or say it's correct. The reviewer judges the code against SPEC with fresh eyes; your account of it would only bias that.
 - After every verdict, log each **blocker** and **major** finding, one call each, using the category the reviewer gave it:
   `node .claude/hooks/log-event.mjs reviewer '{"severity":"blocker","category":"rls","file":"<file:line>","summary":"<one line>","round":1}'`

@@ -332,6 +332,7 @@ const REVIEWER_ALLOWED = [
   /^sed\s+-n\b/,
   /^find(\s|$)/,
   /^node\s+(\.\/)?\.claude\/hooks\/test-diff-check\.mjs(\s+[\w./~^-]+)?$/,
+  /^node\s+(\.\/)?\.claude\/hooks\/verify-gate\.mjs\s+--status$/, // read-only: runs nothing, writes nothing (H40)
   /^npm\s+run\s+(test|test:db|typecheck|lint)$/, // no extra arguments: `-- --fix` and `-- -u` rewrite files
   /^npx\s+vitest\s+run(\s+[^\s"'\\-][^\s"'\\]*)*$/, // paths only: -u, --outputFile and --coverage write files
   /^cd\s/,
