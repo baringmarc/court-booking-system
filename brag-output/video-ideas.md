@@ -11,7 +11,7 @@ Saved 2026-11-24. Revised 2026-11-24 after a review: product claims corrected, o
 | 0 | Vertical cutdowns of the launch video | Owners | Not started (check readability first) |
 | 1 | Messenger chaos vs. Plotline | Owners | **Done 2026-11-24** (v2 approved: longer clash, zoom on the apology) (`messenger-chaos/`) |
 | 2 | Your daily open-slots post in a few taps | Owners | **Done 2026-11-24** (hook A chosen) (`open-slots/`) |
-| 3 | Two people can't reserve the same court and time | Owners | Not started |
+| 3 | Two people can't reserve the same court and time | Owners | **v2 2026-12-17** (hook A chosen, slower: 18 s) (`one-slot/`) |
 | 4 | The ₱0 math, explained | Owners | **Done 2026-11-24** (hook A chosen) (`whats-the-catch/`) |
 | 5 | Advertise your quiet hours | Owners | Not started |
 | 6 | Make it easier for regulars to return | Owners | Not started |
@@ -22,7 +22,7 @@ Saved 2026-11-24. Revised 2026-11-24 after a review: product claims corrected, o
 | 11 | Real owner: one specific change | Owners (trust) | Waiting for a real venue and permission |
 | 12 | We set it up with you | Owners (trust) | Not started (check what's deployed first) |
 | 13 | Can I still use Messenger? | Owners | **Done 2026-11-24** (hook A chosen) (`keep-the-chat/`) |
-| 14 | A booking comes in after hours | Owners | Not started |
+| 14 | A booking comes in after hours | Owners | **v2 2026-12-17** (hook B chosen, Midnight theme instead of dark green, slower: 33.6 s) (`after-hours/`) |
 | 15 | Owner FAQ series | Owners | Not started |
 | 16 | From a Facebook post to a booking | Owners | Not started |
 | 17 | Founder walkthrough: what is Plotline? | Owners | **v2 2026-11-25** (hook A chosen, walk-ins added): AI narrator instead of a founder, real app recording, 16:9 + 9:16 (`what-is-plotline/`) |
@@ -114,6 +114,7 @@ Saved 2026-11-24. Revised 2026-11-24 after a review: product claims corrected, o
 - **Shows:** one player reserves the slot; the other then sees it unavailable. Caption: "Once it's reserved, no one else can take it."
 - **Accuracy:** a reservation waiting for payment holds the slot (60 minutes by default) but isn't a confirmed booking yet. Don't claim "the first tap wins" or "never double-booked".
 - **Format:** 10s loop.
+- **As built (2026-12-17, draft v1):** a 12 s loop (10 s left the captions too little reading time), Dinkhaus Pickleball, real app captures from `origin/master` on the local stack (Dinkhaus made for the capture and deleted after). Split screen, Carlo's phone over Mia's: both select Court 1 at 8 PM (the only 8 PM left) and both tap Reserve. Carlo gets "Booking reserved" / "Your courts are held" with the timer, and Mia gets the app's real "Sorry, that time was just booked. Please pick another slot." Back on her grid, Court 1 at 8 PM shows "Booked · Carlo". Captions: "Both tap Reserve.", "Once it's reserved, no one else can take it.", "Held for 60 minutes while they pay." Selecting a slot holds nothing (the hold starts at Reserve), so the video never implies "the first tap wins". Two hooks tried; A "Two players. One 8 PM slot." chosen over B "Same court. Same 8 PM. Who gets it?". v2 (same day) slows it for first-time viewers: 100 BPM instead of 120 and short holds on each settled screen, 18 s. As built: `one-slot/plan.md`.
 
 ### 4. The ₱0 math, explained
 - **Hook:** "What's the catch?"
@@ -180,6 +181,7 @@ Saved 2026-11-24. Revised 2026-11-24 after a review: product claims corrected, o
 - **Hook:** "11 PM. Your front desk is closed. Bookings aren't."
 - **Shows:** a player checks the schedule at night, reserves and submits the receipt; the next morning staff review it and approve.
 - **Accuracy:** the slot is held while the venue reviews; it isn't confirmed until staff approve.
+- **As built (2026-12-17, draft v1):** 23.5 s, Dinkhaus Pickleball, real app captures from `origin/master` on the local stack (Dinkhaus made for the capture and deleted after). Night on the player's phone: the player books Court 1 at 7 PM tomorrow (`Court ₱400 + booking fee ₱10 = ₱410`), sends the GCash receipt at 11:06 PM and reads "The venue checks payments by hand. We'll email you when it's confirmed." The screen goes dark and the morning comes up at 8:02 AM: the admin dashboard's "Proof to review … GCash proof sent 8 h ago", **Approve and confirm**, then the player's lock screen with the real email subject "Booking CB-… is confirmed". No claim that the venue is alerted at night (no such email exists); the proof simply waits on the dashboard. Two hooks tried; B "You close at 10. Your booking page doesn't." chosen over A "11 PM. Your front desk is closed. Bookings aren't.". v2 (same day): Dinkhaus in the Midnight theme (navy, periwinkle buttons) instead of Court Green, whose dark mode made the night dark green, so the screens were captured again; slowed for first-time viewers (100 BPM instead of 120, short holds on each settled screen), 33.6 s. As built: `after-hours/plan.md`.
 
 ### 15. Owner FAQ series
 - **What:** one question per short video, answered on screen: "Who pays the ₱10?", "How do payments work?", "Who sets up my venue?", "Can my staff use it?"
