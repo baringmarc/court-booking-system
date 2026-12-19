@@ -90,16 +90,16 @@ describe('BookingSummary copy buttons (T46.5)', () => {
     expect(within(payCard()).getByRole('button', { name: 'Copy amount' })).toBeInTheDocument()
   })
 
-  it('the amount is a "Send exactly" row, with no "Amount due" or "Payment note" term and no Copy reference button', () => {
+  it('the amount is an "Amount due" row, with no "Send exactly" or "Payment note" term and no Copy reference button', () => {
     show()
     const pay = payCard()
     const terms = within(pay).getAllByRole('term').map((t) => t.textContent)
-    expect(terms).toEqual(['Send exactly'])
+    expect(terms).toEqual(['Amount due'])
     expect(pay.querySelector('dl.pay-amount')).not.toBeNull()
     const dd = within(pay).getByRole('definition')
     expect(within(dd).getByText('₱1,234.50')).toBeInTheDocument()
     expect(within(dd).getByRole('button', { name: 'Copy amount' })).toBeInTheDocument()
-    expect(within(pay).queryByText('Amount due')).not.toBeInTheDocument()
+    expect(within(pay).queryByText('Send exactly')).not.toBeInTheDocument()
     expect(within(pay).queryByText('Payment note')).not.toBeInTheDocument()
     expect(within(pay).queryByRole('button', { name: 'Copy reference' })).not.toBeInTheDocument()
     expect(pay).not.toHaveTextContent('as the payment note')

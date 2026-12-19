@@ -235,9 +235,9 @@ export function BookingSummary({ booking, paymentInstructions, timeZone, currenc
             We hold these times until the timer runs out. Pay {formatMoney(amounts.amount_due, currency)} using one of the
             options below.
           </p>
-          {/* T54.1: one box with the amount to send; the copied value is the plain two-place decimal (T46.5). */}
+          {/* T54.1: one box with the amount to send ("Amount due" since 2026-12-19); the copied value is the plain two-place decimal (T46.5). */}
           <dl className="pay-amount">
-            <div><dt>Send exactly</dt><dd><CopyChip label="amount" value={Number(amounts.amount_due).toFixed(2)} text={formatMoney(amounts.amount_due, currency)} /></dd></div>
+            <div><dt>Amount due</dt><dd><CopyChip label="amount" value={Number(amounts.amount_due).toFixed(2)} text={formatMoney(amounts.amount_due, currency)} /></dd></div>
           </dl>
           {lastRejection && (
             <div className="alert alert-error" role="alert">
