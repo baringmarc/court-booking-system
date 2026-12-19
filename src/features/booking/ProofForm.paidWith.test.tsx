@@ -54,12 +54,11 @@ describe('ProofForm "Paid with" (T11.28)', () => {
     const onSubmit = renderForm()
     const file = png()
     await userEvent.selectOptions(await screen.findByLabelText('Paid with'), 'GCash Business')
-    await userEvent.type(screen.getByLabelText('Reference number (optional)'), '99')
     await userEvent.upload(screen.getByLabelText(/Receipt screenshot/), file)
     await userEvent.click(screen.getByRole('button', { name: 'Submit proof of payment' }))
     expect(onSubmit).toHaveBeenCalledTimes(1)
     const values = onSubmit.mock.calls[0][0]
-    expect(values).toEqual({ accountId: 'a-1', amount: 900, referenceNumber: '99', file })
+    expect(values).toEqual({ accountId: 'a-1', amount: 900, file })
     expect(values.method).toBeUndefined()
   })
 
@@ -82,7 +81,7 @@ describe('ProofForm "Paid with" (T11.28)', () => {
     await userEvent.upload(screen.getByLabelText(/Receipt screenshot/), file)
     await userEvent.click(screen.getByRole('button', { name: 'Submit proof of payment' }))
     const values = onSubmit.mock.calls[0][0]
-    expect(values).toEqual({ method: 'maya', amount: 900, referenceNumber: '', file })
+    expect(values).toEqual({ method: 'maya', amount: 900, file })
     expect(values.accountId).toBeUndefined()
   })
 

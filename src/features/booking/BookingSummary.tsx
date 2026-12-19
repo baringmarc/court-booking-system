@@ -127,7 +127,6 @@ export function BookingSummary({ booking, paymentInstructions, timeZone, currenc
     ? groupDisplayStatus(group.bookings.map((c) => ({ ...c, expires_at: booking.expires_at })), now)
     : ownStatus
   const amounts = group ?? booking
-  const paymentReference = group ? group.lead_reference_code : booking.reference_code
   const cancelledCourts = group && status !== 'cancelled' ? group.bookings.filter((c) => c.status === 'cancelled') : []
   const date = todayInZone(timeZone, new Date(booking.slot_start))
   const hours = hoursOf(booking.slot_start, booking.slot_end)
@@ -234,11 +233,11 @@ export function BookingSummary({ booking, paymentInstructions, timeZone, currenc
           <HoldTimer remainingMs={Date.parse(booking.expires_at) - now.getTime()} />
           <p className="muted small">
             We hold these times until the timer runs out. Pay {formatMoney(amounts.amount_due, currency)} using one of the
-            options below, with <strong>{paymentReference}</strong> as the payment note.
+            options below.
           </p>
-          <dl className="pay-copy">
+          {/* T54.1: one box with the amount to send ("Amount due" since 2026-12-19); the copied value is the plain two-place decimal (T46.5). */}
+          <dl className="pay-amount">
             <div><dt>Amount due</dt><dd><CopyChip label="amount" value={Number(amounts.amount_due).toFixed(2)} text={formatMoney(amounts.amount_due, currency)} /></dd></div>
-            <div><dt>Payment note</dt><dd><CopyChip label="reference" value={paymentReference} text={paymentReference} /></dd></div>
           </dl>
           {lastRejection && (
             <div className="alert alert-error" role="alert">

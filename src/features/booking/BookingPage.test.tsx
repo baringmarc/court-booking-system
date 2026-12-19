@@ -219,7 +219,7 @@ describe('BookingPage: where to play', () => {
     ])
     renderPage(`/booking/${REF}#token=${TOKEN}`)
     const pay = await screen.findByRole('region', { name: 'Your courts are held' })
-    const accounts = await within(pay).findByRole('list', { name: 'Payment accounts' })
+    const accounts = await within(pay).findByRole('group', { name: "Choose how you'll pay" })
     expect(within(accounts).getByText('0917 000 0000')).toBeInTheDocument()
     expect(accounts.nextElementSibling).toHaveClass('instructions')
   })

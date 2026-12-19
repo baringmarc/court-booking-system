@@ -1,4 +1,4 @@
-// T47.1 (F2): secondary copy buttons are outline; the primary actions keep the plain filled .btn.
+// T47.1 (F2), T54.1: the save-link button stays outline; the copy buttons are icon buttons; primary actions keep the plain filled .btn.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -42,10 +42,11 @@ beforeEach(() => {
 })
 
 describe('secondary buttons are outline (T47.1)', () => {
-  it('CopyChip button is btn-outline', () => {
-    render(<CopyChip label="amount due" value="900" text="₱900" />)
-    const b = screen.getByRole('button', { name: 'Copy amount due' })
-    expect(b).toHaveClass('btn', 'btn-small', 'btn-outline')
+  it('CopyChip button is a round icon-btn, no longer a btn-outline (T54.1)', () => {
+    render(<CopyChip label="amount" value="900" text="₱900" />)
+    const b = screen.getByRole('button', { name: 'Copy amount' })
+    expect(b).toHaveClass('icon-btn')
+    expect(b).toHaveClass('btn-outline')
   })
 
   it('SaveLinkCard "Copy link" is btn-outline', async () => {
@@ -61,10 +62,13 @@ describe('secondary buttons are outline (T47.1)', () => {
     expect(await screen.findByRole('button', { name: 'Copy link' })).toHaveClass('btn', 'btn-small', 'btn-outline')
   })
 
-  it('the payment account copy button is btn-outline and keeps tap-44', async () => {
-    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><PaymentAccountList /></QueryClientProvider>)
-    const list = await screen.findByRole('list', { name: 'Payment accounts' })
-    expect(within(list).getByRole('button', { name: 'Copy the GCash number' })).toHaveClass('btn', 'btn-small', 'btn-outline', 'tap-44')
+  it('the payment account copy button is an icon-btn too (T54.1)', async () => {
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <PaymentAccountList selectedId={null} onSelect={vi.fn()} /></QueryClientProvider>)
+    const group = await screen.findByRole('group', { name: "Choose how you'll pay" })
+    const b = within(group).getByRole('button', { name: 'Copy the GCash number' })
+    expect(b).toHaveClass('icon-btn')
+    expect(b).toHaveClass('btn-outline')
   })
 })
 

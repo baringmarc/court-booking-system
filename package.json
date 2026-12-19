@@ -38,6 +38,7 @@
     "tour:video": "node scripts/admin-demo-video.mjs",
     "check:drift": "node scripts/check-drift.mjs",
     "check:e2e-collisions": "node scripts/e2e-collisions.mjs",
+    "check:tests": "node scripts/check-tests.mjs",
     "brief:table": "sh scripts/with-docker.sh node scripts/brief-table.mjs"
   },
   "dependencies": {

@@ -16,7 +16,7 @@ import {
 } from './proofInput'
 
 /** Exactly one of method and accountId is set. */
-export type ProofValues = { method?: ProofMethod; accountId?: string; amount: number; referenceNumber: string; file: File }
+export type ProofValues = { method?: ProofMethod; accountId?: string; amount: number; file: File }
 
 type Props = {
   total: number
@@ -30,7 +30,7 @@ type Props = {
 }
 
 export function ProofForm({ total, currency, pending, error, onSubmit, method: methodProp, onMethodChange }: Props) {
-  const [fields, setInput] = useState<ProofInput>({ method: '', amount: String(total), referenceNumber: '', file: null })
+  const [fields, setInput] = useState<ProofInput>({ method: '', amount: String(total), file: null })
   const [errors, setErrors] = useState<ProofErrors>({})
   const accounts = usePaymentAccounts()
   // A lone payment account is the one paid with unless the player picks something else (T27.4).
@@ -60,7 +60,7 @@ export function ProofForm({ total, currency, pending, error, onSubmit, method: m
       ? { accountId: input.method.slice(ACCOUNT_PREFIX.length) }
       : isProofMethod(input.method) ? { method: input.method } : null
     if (!paidWith) return
-    onSubmit({ ...paidWith, amount: Number(input.amount), referenceNumber: input.referenceNumber, file: input.file })
+    onSubmit({ ...paidWith, amount: Number(input.amount), file: input.file })
   }
 
   const describedBy = (key: keyof ProofInput) => (errors[key] ? `proof-${key}-error` : undefined)
@@ -95,13 +95,6 @@ export function ProofForm({ total, currency, pending, error, onSubmit, method: m
             This is different from the total of {formatMoney(total, currency)}. You can still submit; staff will check it.
           </p>
         )}
-      </div>
-      <div className="field">
-        <label htmlFor="proof-reference">Reference number (optional)</label>
-        <input id="proof-reference" value={input.referenceNumber} aria-invalid={errors.referenceNumber ? true : undefined}
-          aria-describedby={describedBy('referenceNumber')}
-          onChange={(e) => setInput((i) => ({ ...i, referenceNumber: e.target.value }))} />
-        {errorText('referenceNumber')}
       </div>
       <div className="field">
         <label htmlFor="proof-file">Receipt screenshot or PDF (max 5 MB)</label>

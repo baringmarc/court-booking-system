@@ -7,7 +7,7 @@ vi.mock('../../lib/supabase', () => ({ supabase: { functions: { invoke: (...a: u
 const { submitPaymentProof } = await import('./api')
 
 const file = new File([new Uint8Array(10)], 'r.png', { type: 'image/png' })
-const base = { referenceCode: 'CB-ABC234', token: 'tok', amount: 900, referenceNumber: ' 77 ', file }
+const base = { referenceCode: 'CB-ABC234', token: 'tok', amount: 900, file }
 const sent = () => (invoke.mock.calls[0][1] as { body: FormData }).body
 
 beforeEach(() => {
@@ -23,7 +23,12 @@ describe('submitPaymentProof', () => {
     expect(form.has('method')).toBe(false)
     expect(form.get('reference_code')).toBe('CB-ABC234')
     expect(form.get('amount')).toBe('900')
-    expect(form.get('reference_number')).toBe('77')
+    expect(form.has('reference_number')).toBe(false)
+  })
+
+  it('never sends reference_number, even if an older caller still passes one (T54.1)', async () => {
+    await submitPaymentProof({ ...base, method: 'gcash', referenceNumber: ' 77 ' } as typeof base & { method: 'gcash' })
+    expect(sent().has('reference_number')).toBe(false)
   })
 
   it('appends method and no account_id on the fallback path', async () => {

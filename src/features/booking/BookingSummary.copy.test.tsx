@@ -1,4 +1,5 @@
-// T46.5 (F19): the pay card offers "Copy reference" and "Copy amount" while a booking awaits payment.
+// T46.5 (F19) and T54.1: the pay card offers "Copy amount" (an icon button) while a booking awaits payment;
+// the payment note and its "Copy reference" button are gone.
 // No vitest axe helper exists in the repo (only @axe-core/playwright), so accessibility is checked by role and name.
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -45,14 +46,6 @@ afterEach(() => {
 })
 
 describe('BookingSummary copy buttons (T46.5)', () => {
-  it('a single booking copies its reference code', async () => {
-    writeText.mockResolvedValue(undefined)
-    show()
-    fireEvent.click(within(payCard()).getByRole('button', { name: 'Copy reference' }))
-    expect(writeText).toHaveBeenCalledWith('CB-7KQ2XD')
-    expect(await within(payCard()).findByRole('button', { name: 'Copied' })).toBeInTheDocument()
-  })
-
   it('a single booking copies the amount as a plain two-place decimal (1234.5 -> "1234.50")', () => {
     writeText.mockResolvedValue(undefined)
     show()
@@ -67,38 +60,59 @@ describe('BookingSummary copy buttons (T46.5)', () => {
     expect(writeText).toHaveBeenCalledWith('900.00')
   })
 
-  it('a group copies the lead reference and the group total', () => {
+  it('a group copies the group total as a two-place decimal', () => {
     writeText.mockResolvedValue(undefined)
     show({ reference_code: 'CB-LEAD01', amount_due: 660, group })
-    fireEvent.click(within(payCard()).getByRole('button', { name: 'Copy reference' }))
-    expect(writeText).toHaveBeenLastCalledWith('CB-LEAD01')
     fireEvent.click(within(payCard()).getByRole('button', { name: 'Copy amount' }))
     expect(writeText).toHaveBeenLastCalledWith('1060.00')
   })
 
-  it('shows Copied in a polite status region after a click', async () => {
+  it('shows the check, a Copied tag and a polite Copied status after a click, with no visible Copy text on the button', async () => {
     writeText.mockResolvedValue(undefined)
     show()
-    fireEvent.click(within(payCard()).getByRole('button', { name: 'Copy reference' }))
-    await within(payCard()).findByRole('button', { name: 'Copied' })
-    expect(within(payCard()).getAllByRole('status').some((s) => s.textContent === 'Copied')).toBe(true)
+    const button = within(payCard()).getByRole('button', { name: 'Copy amount' })
+    expect(button.textContent).toBe('')
+    fireEvent.click(button)
+    await vi.waitFor(() => expect(within(payCard()).getAllByRole('status').some((s) => s.textContent === 'Copied')).toBe(true))
+    expect(button.querySelector('.copy-icon-done')).not.toBeNull()
+    expect(within(payCard()).getAllByText('Copied').some((el) => el.getAttribute('aria-hidden') === 'true')).toBe(true)
   })
 
   it('a rejected clipboard shows no Copied and no alert', async () => {
     writeText.mockRejectedValue(new Error('denied'))
     show()
     await act(async () => {
-      fireEvent.click(within(payCard()).getByRole('button', { name: 'Copy reference' }))
+      fireEvent.click(within(payCard()).getByRole('button', { name: 'Copy amount' }))
     })
     expect(writeText).toHaveBeenCalledTimes(1)
     expect(screen.queryByText('Copied')).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    expect(within(payCard()).getByRole('button', { name: 'Copy reference' })).toBeInTheDocument()
+    expect(within(payCard()).getByRole('button', { name: 'Copy amount' })).toBeInTheDocument()
+  })
+
+  it('the amount is an "Amount due" row, with no "Send exactly" or "Payment note" term and no Copy reference button', () => {
+    show()
+    const pay = payCard()
+    const terms = within(pay).getAllByRole('term').map((t) => t.textContent)
+    expect(terms).toEqual(['Amount due'])
+    expect(pay.querySelector('dl.pay-amount')).not.toBeNull()
+    const dd = within(pay).getByRole('definition')
+    expect(within(dd).getByText('₱1,234.50')).toBeInTheDocument()
+    expect(within(dd).getByRole('button', { name: 'Copy amount' })).toBeInTheDocument()
+    expect(within(pay).queryByText('Send exactly')).not.toBeInTheDocument()
+    expect(within(pay).queryByText('Payment note')).not.toBeInTheDocument()
+    expect(within(pay).queryByRole('button', { name: 'Copy reference' })).not.toBeInTheDocument()
+    expect(pay).not.toHaveTextContent('as the payment note')
+    expect(pay).not.toHaveTextContent('CB-7KQ2XD')
+  })
+
+  it('the explanatory line ends "Pay <amount> using one of the options below."', () => {
+    show()
+    expect(payCard()).toHaveTextContent('We hold these times until the timer runs out. Pay ₱1,234.50 using one of the options below.')
   })
 
   it('has no copy buttons when the booking is not awaiting payment', () => {
     show({ status: 'confirmed', expires_at: null })
-    expect(screen.queryByRole('button', { name: 'Copy reference' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Copy amount' })).not.toBeInTheDocument()
   })
 

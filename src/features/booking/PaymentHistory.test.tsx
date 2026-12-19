@@ -24,6 +24,11 @@ describe('PaymentHistory', () => {
     expect(within(proof).queryByText(/Reason:/)).not.toBeInTheDocument()
   })
 
+  it('shows "Ref 1234" for an older proof that has a reference number', () => {
+    renderHistory([attempt({ reference_number: '1234' })])
+    expect(screen.getByText(/Ref 1234/)).toBeInTheDocument()
+  })
+
   it('still shows an admin rejection with its reason', () => {
     renderHistory([attempt({ review_status: 'rejected', review_note: 'Blurry screenshot' })])
     expect(screen.getByText('Not accepted')).toBeInTheDocument()

@@ -137,7 +137,7 @@ test.describe.serial('a guest pays a two-court checkout and staff review and can
     const adminPage = await adminContext.newPage()
     try {
       await logInAdmin(adminPage, admin.email, admin.password, '/admin/bookings')
-      // The row is titled with the lead's reference (what the player was told to put in the payment note), never the other court's.
+      // The row is titled with the lead's reference (the reference in the player's booking facts; the payment note until T54.1), never the other court's.
       const otherRef = refA === leadReference ? refB : refA
       const row = adminPage.getByRole('button', { name: new RegExp(`${refA}|${refB}`) })
       await expect(row).toHaveCount(1)

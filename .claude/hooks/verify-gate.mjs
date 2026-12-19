@@ -14,6 +14,11 @@
 //   It records which changes passed. guard.mjs refuses `git commit` until a full run passed on exactly
 //   the current changes, so nothing is committed on the fast tier alone.
 //
+// STATUS, read-only: `node .claude/hooks/verify-gate.mjs --status` (H40)
+//   Says whether a full run (and e2e, when UI-facing files changed) passed on exactly the current changes, by the
+//   same test the commit guard uses. It runs no checks and writes nothing, so the reviewer may run it: it checks
+//   the gate itself instead of trusting the implementer's account. Exit 0 = PASSED, 1 = NOT PASSED.
+//
 // Database and e2e runs share the local stack, so those npm scripts go through scripts/with-lock.mjs:
 // a second run waits for the first instead of colliding with it.
 //
@@ -32,10 +37,15 @@ import { clearSessionEdit, codeFingerprint, config, existsSync, logEvent, paths,
 
 const MAX_ATTEMPTS = 3
 const FULL = process.argv.includes('--full')
+const STATUS = process.argv.includes('--status')
 const fullLockPath = join(root, '.claude', 'state', 'full-gate.lock')
 const stackLockPath = join(root, '.claude', 'state', 'local-stack.lock')
 
-if (!existsSync(join(root, '.git')) || !existsSync(join(root, 'node_modules'))) process.exit(0)
+if (!existsSync(join(root, '.git')) || !existsSync(join(root, 'node_modules'))) {
+  // Silence would read as a pass: --status says why it can't tell.
+  if (STATUS) console.log('STATUS: NOT PASSED (no .git or node_modules here, so no gate can have run in this tree)')
+  process.exit(STATUS ? 1 : 0)
+}
 
 const scripts = readJson(join(root, 'package.json'), {}).scripts ?? {}
 const state = readJson(paths.verifyState, {})
@@ -109,6 +119,39 @@ function localStackRunning() {
   const [cmd, ...args] = config.e2e.stackCheck
   const result = spawnSync(cmd, args, { cwd: root, encoding: 'utf8', timeout: 30_000 })
   return result.status === 0 && /^API_URL="?http:\/\/127\.0\.0\.1/m.test(result.stdout ?? '')
+}
+
+// ---------- STATUS (CLI, read-only: H40) ----------
+
+if (STATUS) {
+  // The same test as checkCommit in guard.mjs, so the reviewer and the commit guard can't disagree.
+  const ui = uiFingerprint()
+  const fullOk = code.empty || state.fullPassed === code.hash
+  const e2eNeeded = Boolean(config.e2e) && !ui.empty
+  const e2eOk = !e2eNeeded || state.e2ePassed === ui.hash
+  console.log(
+    `Full verify: ${
+      code.empty
+        ? 'nothing to check (no uncommitted code changes; each commit needed a passing full run)'
+        : fullOk
+          ? `passed on exactly the current changes (${code.hash.slice(0, 12)})`
+          : `NOT passed on the current changes (${code.hash.slice(0, 12)}): never run on them, failed, or code was edited after the last pass`
+    }`,
+  )
+  console.log(
+    `E2E: ${
+      !e2eNeeded
+        ? 'not needed (no UI-facing files changed)'
+        : e2eOk
+          ? `passed on exactly the current UI changes (${ui.hash.slice(0, 12)})`
+          : `NOT passed on the current UI changes (${ui.hash.slice(0, 12)})`
+    }`,
+  )
+  const running = liveHolder(fullLockPath)
+  if (running) console.log(`A full run is in progress (pid ${running.pid}, since ${running.since}): its result is not recorded yet.`)
+  const ok = fullOk && e2eOk
+  console.log(ok ? 'STATUS: PASSED' : 'STATUS: NOT PASSED')
+  process.exit(ok ? 0 : 1)
 }
 
 // ---------- FULL (CLI) ----------

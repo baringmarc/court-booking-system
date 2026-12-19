@@ -1,5 +1,5 @@
-// T27.4: one payment path on the booking page. Choosing an account card sets "Paid with"; changing the select by hand
-// moves the chosen card; a single account is chosen from the start. Same setup as BookingPage.status.test.tsx.
+// T27.4, T54.1: one payment path on the booking page. Checking an account radio sets "Paid with"; changing the select by hand
+// checks the matching radio; a single account is chosen from the start. Same setup as BookingPage.status.test.tsx.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -56,7 +56,8 @@ function renderPage() {
     </QueryClientProvider>,
   )
 }
-const card = (name: string) => screen.getByRole('article', { name })
+const GROUP = "Choose how you'll pay"
+const radio = (name: string) => screen.getByRole('radio', { name })
 
 beforeEach(() => {
   vi.mocked(fetchVenueSettings).mockReset().mockResolvedValue(settings)
@@ -65,81 +66,94 @@ beforeEach(() => {
   vi.mocked(fetchOwnBooking).mockReset()
 })
 
-describe('BookingPage: one payment path (T27.4)', () => {
-  it('with 2 accounts, starts with nothing chosen: labels and buttons only, "Paid with" on Choose…', async () => {
+describe('BookingPage: one payment path (T27.4, T54.1)', () => {
+  it('with 2 accounts, starts with nothing chosen: radios only, "Paid with" on Choose…', async () => {
     renderPage()
-    await screen.findByRole('list', { name: 'Payment accounts' })
+    await screen.findByRole('group', { name: GROUP })
     const select = await screen.findByLabelText('Paid with')
     expect(select).toHaveValue('')
-    expect(screen.getByRole('button', { name: 'Pay with GCash' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Pay with BPI' })).toBeInTheDocument()
+    expect(radio('GCash')).not.toBeChecked()
+    expect(radio('BPI')).not.toBeChecked()
+    expect(screen.queryByRole('button', { name: /^Pay with / })).not.toBeInTheDocument()
     expect(screen.queryByText('0917 000 0000')).not.toBeInTheDocument()
     expect(screen.queryByText('1234-5678-90')).not.toBeInTheDocument()
     expect(screen.queryByRole('img', { name: 'QR code for GCash' })).not.toBeInTheDocument()
   })
 
-  it('choosing a card sets "Paid with" and reveals only that card\'s details', async () => {
+  it('checking a radio sets "Paid with" and opens only that row', async () => {
     renderPage()
-    await screen.findByRole('list', { name: 'Payment accounts' })
+    await screen.findByRole('group', { name: GROUP })
     const select = await screen.findByLabelText('Paid with')
-    await userEvent.click(screen.getByRole('button', { name: 'Pay with GCash' }))
+    await userEvent.click(radio('GCash'))
     expect(select).toHaveValue('account:a1')
-    expect(within(card('GCash')).getByText('0917 000 0000')).toBeInTheDocument()
-    expect(within(card('GCash')).getByRole('img', { name: 'QR code for GCash' })).toBeInTheDocument()
-    expect(within(card('GCash')).getByRole('button', { pressed: true })).toHaveTextContent('Selected')
-    expect(within(card('BPI')).queryByText('1234-5678-90')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Pay with BPI' })).toBeInTheDocument()
+    expect(radio('GCash')).toBeChecked()
+    expect(screen.getByText('0917 000 0000')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'QR code for GCash' })).toBeInTheDocument()
+    expect(screen.queryByText('1234-5678-90')).not.toBeInTheDocument()
   })
 
-  it('choosing another card moves the select and the details to it', async () => {
+  it('checking another radio moves the select and the open row to it', async () => {
     renderPage()
-    await screen.findByRole('list', { name: 'Payment accounts' })
+    await screen.findByRole('group', { name: GROUP })
     const select = await screen.findByLabelText('Paid with')
-    await userEvent.click(screen.getByRole('button', { name: 'Pay with GCash' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Pay with BPI' }))
+    await userEvent.click(radio('GCash'))
+    await userEvent.click(radio('BPI'))
     expect(select).toHaveValue('account:a2')
-    expect(within(card('BPI')).getByText('1234-5678-90')).toBeInTheDocument()
-    expect(within(card('GCash')).queryByText('0917 000 0000')).not.toBeInTheDocument()
-    expect(within(card('GCash')).getByRole('button', { name: 'Pay with GCash' })).toBeInTheDocument()
+    expect(radio('BPI')).toBeChecked()
+    expect(radio('GCash')).not.toBeChecked()
+    expect(screen.getByText('1234-5678-90')).toBeInTheDocument()
+    expect(screen.queryByText('0917 000 0000')).not.toBeInTheDocument()
   })
 
-  it('changing the select by hand still works and the chosen card follows it', async () => {
+  it('changing the select by hand still works and the checked radio follows it', async () => {
     renderPage()
-    await screen.findByRole('list', { name: 'Payment accounts' })
+    await screen.findByRole('group', { name: GROUP })
     const select = await screen.findByLabelText('Paid with')
-    await userEvent.click(screen.getByRole('button', { name: 'Pay with GCash' }))
+    await userEvent.click(radio('GCash'))
     await userEvent.selectOptions(select, 'BPI')
     expect(select).toHaveValue('account:a2')
-    expect(within(card('BPI')).getByText('1234-5678-90')).toBeInTheDocument()
-    expect(within(card('BPI')).getByRole('button', { pressed: true })).toHaveTextContent('Selected')
-    expect(within(card('GCash')).queryByText('0917 000 0000')).not.toBeInTheDocument()
+    expect(radio('BPI')).toBeChecked()
+    expect(radio('GCash')).not.toBeChecked()
+    expect(screen.getByText('1234-5678-90')).toBeInTheDocument()
+    expect(screen.queryByText('0917 000 0000')).not.toBeInTheDocument()
   })
 
-  it('picking an account in the select first also reveals its card', async () => {
+  it('picking an account in the select first also checks its radio and opens its row', async () => {
     renderPage()
-    await screen.findByRole('list', { name: 'Payment accounts' })
+    await screen.findByRole('group', { name: GROUP })
     await userEvent.selectOptions(await screen.findByLabelText('Paid with'), 'GCash')
-    expect(within(card('GCash')).getByText('0917 000 0000')).toBeInTheDocument()
-    expect(within(card('BPI')).queryByText('1234-5678-90')).not.toBeInTheDocument()
+    expect(radio('GCash')).toBeChecked()
+    expect(screen.getByText('0917 000 0000')).toBeInTheDocument()
+    expect(screen.queryByText('1234-5678-90')).not.toBeInTheDocument()
   })
 
-  it('with one account, it is chosen from the start: details shown, select preselected, button reads Selected', async () => {
+  it('with one account, it is checked and open from the start and the select is preselected', async () => {
     vi.mocked(fetchPaymentAccounts).mockResolvedValue([gcash])
     renderPage()
-    await screen.findByRole('list', { name: 'Payment accounts' })
+    await screen.findByRole('group', { name: GROUP })
     const select = await screen.findByLabelText('Paid with')
     expect(select).toHaveValue('account:a1')
-    expect(within(card('GCash')).getByText('0917 000 0000')).toBeInTheDocument()
-    expect(within(card('GCash')).getByRole('img', { name: 'QR code for GCash' })).toBeInTheDocument()
-    expect(within(card('GCash')).getByRole('button', { pressed: true })).toHaveTextContent('Selected')
+    expect(radio('GCash')).toBeChecked()
+    expect(screen.getByText('0917 000 0000')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'QR code for GCash' })).toBeInTheDocument()
   })
 
-  it('with no accounts, shows no list and preselects nothing', async () => {
+  it('with no accounts, shows no radio group and preselects nothing', async () => {
     vi.mocked(fetchPaymentAccounts).mockResolvedValue([])
     renderPage()
     const select = await screen.findByLabelText('Paid with')
     expect(select).toHaveValue('')
-    expect(screen.queryByRole('list', { name: 'Payment accounts' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /^Pay with / })).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: GROUP })).not.toBeInTheDocument()
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+  })
+
+  it('the pay card has no payment note, no Copy reference and no reference number field', async () => {
+    renderPage()
+    const pay = await screen.findByRole('region', { name: 'Your courts are held' })
+    expect(pay).not.toHaveTextContent('as the payment note')
+    expect(within(pay).queryByText('Payment note')).not.toBeInTheDocument()
+    expect(within(pay).queryByRole('button', { name: 'Copy reference' })).not.toBeInTheDocument()
+    await screen.findByLabelText('Paid with')
+    expect(screen.queryByLabelText(/Reference number/)).not.toBeInTheDocument()
   })
 })

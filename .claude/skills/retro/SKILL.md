@@ -18,9 +18,9 @@ The goal is a harness that gets stronger from its own mistakes, without bloating
 
 ## 1. Gather
 
-- Read `.claude/retro/failures.jsonl`. Each line is one event: `ts`, `task`, `source` (`gate`, `guard`, `reviewer`, `escalation`, `dispute`, `mistake`, `retro`), `category`, and details (`summary`, `file`/`path`, `severity`, `tier`).
+- Read `.claude/retro/failures.jsonl`. Each line is one event: `ts`, `task`, `source` (`gate`, `guard`, `reviewer`, `escalation`, `dispute`, `mistake`, `retro`), `category`, and details (`summary`, `file`/`path`, `severity`, `tier`). To count events with a script, pipe the log in (`grep … .claude/retro/failures.jsonl | node -e …`). Don't read the file inside `node -e` or redirect output in the same command: the guard reads both as a write to it (blocked in the M53 and M54 retros).
 - The window: events after the last `"source":"retro"` line, or what the argument says. If the file is missing or the window is empty, say "nothing logged since the last retro", log the retro marker (step 6) and stop.
-- Read the **Learned rules** section of CLAUDE.md. Each rule lists the categories it covers and the date it was added.
+- Read the **Learned rules** section of CLAUDE.md. Each rule lists the categories it covers and the date it was added; `.claude/retro/rules-history.md` says why, and when each part was added or promoted.
 - Skim the TASKS.md Handoff and the milestone's task notes for context (escalations, follow-ups). Don't go further than that.
 
 ## 2. Find patterns
@@ -58,13 +58,15 @@ Then ask with **one** AskUserQuestion call, `multiSelect: true`, one option per 
 ## 5. Apply what was approved
 
 - **Rules** go in the `## Learned rules` section at the end of CLAUDE.md, in this format:
-  `- **L<n>** <the rule>. _Why:_ <the mistake, briefly>. _(categories: timezone; added <date> from /retro <milestone>)_`
-  Number rules in order and never reuse a number. Edit an existing rule in place when extending it.
-- **Prunes:** delete the rule line.
+  `- **L<n>** <the rule>. _(categories: timezone; added <date>)_`
+  and the reason goes in `.claude/retro/rules-history.md` under `## L<n>`, not in CLAUDE.md (every session loads CLAUDE.md; H38):
+  `_Why:_ <the mistake, briefly, with task IDs>. _(added <date> from /retro <milestone>)_`
+  Number rules in order and never reuse a number. Edit an existing rule in place when extending it, and append what was added, when and after which tasks to its history entry.
+- **Prunes:** delete the rule line, and add a line to its history entry saying when and why it was pruned.
 - **Promotions and fixes:** add the task(s) to TASKS.md and mention them in the Handoff. A promotion whose edit is small and already approved (for example a line in `eslint.config.js`) can be applied in this step under the harness-edit rule below, instead of waiting for a task.
 - **Harness edits** (any protected file in `harness.json`, such as `eslint.config.js`, `.claude/hooks/verify-gate.mjs` or the agent files' checks): grant only the files the approved changes name, make the edits, then revoke:
-  `node .claude/hooks/grant-harness.mjs '{"files":["eslint.config.js"],"minutes":15,"approved":"retro M14: H10 lint rule"}'`, then the edits, then `node .claude/hooks/grant-harness.mjs --revoke`. A grant lasts at most 30 minutes and is logged. Never grant `.claude/hooks/guard.mjs`, `.claude/hooks/grant-harness.mjs`, `.claude/hooks/lib/`, `.claude/settings.json`, `.claude/harness.json`, `.claude/state/` or `.claude/retro/`: those are user-only, so propose them as a note for the user to make. Only grant for a change the user approved in step 4.
-- Change nothing that wasn't approved. Commit the CLAUDE.md and TASKS.md edits on their own, with a message like `chore(harness): retro M11 lessons` plus the attribution line. Never push.
+  `node .claude/hooks/grant-harness.mjs '{"files":["eslint.config.js"],"minutes":15,"approved":"retro M14: H10 lint rule"}'`, then the edits, then `node .claude/hooks/grant-harness.mjs --revoke`. A grant lasts at most 30 minutes and is logged. Never grant `.claude/hooks/guard.mjs`, `.claude/hooks/grant-harness.mjs`, `.claude/hooks/lib/`, `.claude/settings.json`, `.claude/harness.json`, `.claude/state/` or `.claude/retro/`: those are user-only, so propose them as a note for the user to make. Only grant for a change the user approved in step 4. (`.claude/retro/rules-history.md` isn't protected: write its entries from step 5 directly, with no grant. Only `failures.jsonl` there is guarded, and only through `log-event.mjs`.)
+- Change nothing that wasn't approved. Commit the CLAUDE.md, TASKS.md and `.claude/retro/rules-history.md` edits on their own, with a message like `chore(harness): retro M11 lessons` plus the attribution line. Never push.
 
 ## 6. Log and report
 

@@ -31,7 +31,7 @@ describe('booking mutations keep My bookings fresh', () => {
     const create = renderHook(() => useCreateBooking(), { wrapper })
     await act(() => create.result.current.mutateAsync({ courtId: 'c1', start: '2030-01-07T09:00:00.000Z', slots: 1, contact: { name: 'Pat' } }))
     const proof = renderHook(() => useSubmitPaymentProof('CB-7KQ2XD', null), { wrapper })
-    await act(() => proof.result.current.mutateAsync({ method: 'gcash', amount: 500, referenceNumber: '', file: new File(['x'], 'p.png') }))
+    await act(() => proof.result.current.mutateAsync({ method: 'gcash', amount: 500, file: new File(['x'], 'p.png') }))
     expect(invalidatedKeys().filter((k) => k?.[1] === 'my-bookings')).toHaveLength(2)
   })
 })

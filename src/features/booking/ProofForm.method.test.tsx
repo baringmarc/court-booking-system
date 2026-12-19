@@ -64,7 +64,7 @@ describe('ProofForm controlled method (T27.4)', () => {
     const file = png()
     await userEvent.upload(screen.getByLabelText(/Receipt screenshot/), file)
     await userEvent.click(screen.getByRole('button', { name: 'Submit proof of payment' }))
-    expect(onSubmit).toHaveBeenCalledWith({ accountId: 'a-1', amount: 900, referenceNumber: '', file })
+    expect(onSubmit).toHaveBeenCalledWith({ accountId: 'a-1', amount: 900, file })
   })
 
   it('preselects the only account (uncontrolled) and submits it without a choice', async () => {
@@ -75,7 +75,7 @@ describe('ProofForm controlled method (T27.4)', () => {
     const file = png()
     await userEvent.upload(screen.getByLabelText(/Receipt screenshot/), file)
     await userEvent.click(screen.getByRole('button', { name: 'Submit proof of payment' }))
-    expect(onSubmit).toHaveBeenCalledWith({ accountId: 'a-1', amount: 900, referenceNumber: '', file })
+    expect(onSubmit).toHaveBeenCalledWith({ accountId: 'a-1', amount: 900, file })
   })
 
   it('preselects the only account when the parent passes an empty method', async () => {
