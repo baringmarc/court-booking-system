@@ -223,8 +223,9 @@ try {
   const upload = await service.storage.from('payment-proofs').upload(proofPath, await receipt.screenshot(), { contentType: 'image/png' })
   if (upload.error) throw upload.error
   await receipt.close()
+  // No reference_number: the player's proof form has none since T54.1 (the receipt carries it).
   await service.from('payments').insert({ venue_id: venue.id, booking_id: booking.id, method: 'gcash',
-    amount: 410, reference_number: 'GC-2468', storage_path: proofPath }).throwOnError()
+    amount: 410, storage_path: proofPath }).throwOnError()
 
   await page.setViewportSize({ width: 1180, height: 1300 })
   await visit('/bookings')
@@ -232,7 +233,7 @@ try {
   await expect(page.getByAltText('Proof of payment')).toBeVisible()
   await page.setViewportSize({ width: 1180, height: 2000 })
   await shot('proof', page.getByRole('heading', { name: 'Proof waiting for review' }), { pad: 34, until: button('Approve and confirm'),
-    callouts: [[page.getByText(/· Ref GC-2468 ·/), 1, 'right'], [page.getByAltText('Proof of payment'), 2, 'right'], [button('Approve and confirm'), 3, 'right']] })
+    callouts: [[page.getByRole('heading', { name: 'Proof waiting for review' }).locator('xpath=following-sibling::p[1]'), 1, 'right'], [page.getByAltText('Proof of payment'), 2, 'right'], [button('Approve and confirm'), 3, 'right']] })
   await button('Approve and confirm').click()
   await expect(page.getByRole('status').filter({ hasText: /confirmed/i })).toBeVisible()
 
