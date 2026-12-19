@@ -18,7 +18,7 @@ The goal is a harness that gets stronger from its own mistakes, without bloating
 
 ## 1. Gather
 
-- Read `.claude/retro/failures.jsonl`. Each line is one event: `ts`, `task`, `source` (`gate`, `guard`, `reviewer`, `escalation`, `dispute`, `mistake`, `retro`), `category`, and details (`summary`, `file`/`path`, `severity`, `tier`).
+- Read `.claude/retro/failures.jsonl`. Each line is one event: `ts`, `task`, `source` (`gate`, `guard`, `reviewer`, `escalation`, `dispute`, `mistake`, `retro`), `category`, and details (`summary`, `file`/`path`, `severity`, `tier`). To count events with a script, pipe the log in (`grep … .claude/retro/failures.jsonl | node -e …`). Don't read the file inside `node -e` or redirect output in the same command: the guard reads both as a write to it (blocked in the M53 and M54 retros).
 - The window: events after the last `"source":"retro"` line, or what the argument says. If the file is missing or the window is empty, say "nothing logged since the last retro", log the retro marker (step 6) and stop.
 - Read the **Learned rules** section of CLAUDE.md. Each rule lists the categories it covers and the date it was added; `.claude/retro/rules-history.md` says why, and when each part was added or promoted.
 - Skim the TASKS.md Handoff and the milestone's task notes for context (escalations, follow-ups). Don't go further than that.

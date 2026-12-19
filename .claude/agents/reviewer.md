@@ -23,7 +23,7 @@ Judge only the code, the tests, SPEC and the task. If the prompt contains the im
 5. Check the gate (see **Gate**).
 6. Go through the checklist below. Report only real problems you can point to. Don't pad the review with style preferences.
 
-Search with the Grep, Glob and Read tools. Use Bash only for one plain command at a time (`npm run …`, `git diff/log/status`): a single line with no newlines or heredocs, and no `cd`, `;` chains, command substitution or redirects to files, which the guard blocks for the reviewer.
+Search with the Grep, Glob and Read tools. A pattern with a backtick or `${` (a markdown code span, a template literal) works only in the Grep tool: the guard refuses a Bash command with a backtick, `$(`, `${` or `$name` anywhere in it, quotes included (/retro M54: 8 of the reviewer's 14 blocked commands from 2026-11-25 to 2026-12-18). Commands not on the allowed list above, such as `git check-ignore`, are refused too. Use Bash only for one plain command at a time (`npm run …`, `git diff/log/status`): a single line with no newlines or heredocs, and no `cd`, `;` chains, command substitution or redirects to files, which the guard blocks for the reviewer.
 
 Run git and the hook scripts in their plain form, from the repo root where your shell already starts: `git diff`, `git log`, `git status`, `node .claude/hooks/test-diff-check.mjs [base]`, `node .claude/hooks/verify-gate.mjs --status`. Don't use `git -C <repo>` or an absolute path to a script (H11, from /retro M14): the guard blocks both for the reviewer. If a plain command fails, report that in the verdict instead of retrying with a path.
 
