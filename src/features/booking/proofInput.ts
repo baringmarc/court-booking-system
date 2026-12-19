@@ -21,7 +21,7 @@ export function paymentLabel(p: { method: Enums<'payment_method'>; paid_with?: s
 export const PROOF_METHOD_OPTIONS = PROOF_METHODS.map((value) => ({ value, label: METHOD_LABELS[value] }))
 export const ACCEPTED_PROOF_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf']
 
-export type ProofInput = { method: string; amount: string; referenceNumber: string; file: File | null }
+export type ProofInput = { method: string; amount: string; file: File | null }
 export type ProofErrors = Partial<Record<keyof ProofInput, string>>
 
 /** The "Paid with" select value for a payment account: `account:<id>`. */
@@ -38,7 +38,6 @@ export function validateProofInput(input: ProofInput): ProofErrors {
   if (!input.amount.trim() || !Number.isFinite(amount) || amount < 0 || amount > 1_000_000) {
     errors.amount = 'Enter the amount you paid.'
   }
-  if (input.referenceNumber.trim().length > 100) errors.referenceNumber = 'Use at most 100 characters.'
   if (!input.file) errors.file = 'Attach a screenshot or PDF of your receipt.'
   else if (!ACCEPTED_PROOF_TYPES.includes(input.file.type)) errors.file = 'Upload a JPG, PNG or WEBP image, or a PDF.'
   else if (input.file.size > MAX_PROOF_BYTES) errors.file = 'The file is larger than 5 MB.'

@@ -48,18 +48,30 @@ describe('ProofForm', () => {
     await userEvent.selectOptions(screen.getByLabelText('Paid with'), 'maya')
     await userEvent.upload(screen.getByLabelText(/Receipt screenshot/), png())
     await userEvent.click(screen.getByRole('button', { name: 'Submit proof of payment' }))
-    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ method: 'maya', amount: 850, referenceNumber: '' }))
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ method: 'maya', amount: 850 }))
   })
 
   it('shows an image preview and submits the chosen file', async () => {
     const onSubmit = await renderForm()
     const file = png()
     await userEvent.selectOptions(screen.getByLabelText('Paid with'), 'gcash')
-    await userEvent.type(screen.getByLabelText('Reference number (optional)'), '1234')
     await userEvent.upload(screen.getByLabelText(/Receipt screenshot/), file)
     expect(screen.getByRole('img', { name: 'Preview of your receipt' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Submit proof of payment' }))
-    expect(onSubmit).toHaveBeenCalledWith({ method: 'gcash', amount: 900, referenceNumber: '1234', file })
+    expect(onSubmit).toHaveBeenCalledWith({ method: 'gcash', amount: 900, file })
+  })
+
+  it('has no reference number field and submits no referenceNumber key (T54.1)', async () => {
+    const onSubmit = await renderForm()
+    expect(screen.queryByLabelText(/Reference number/)).not.toBeInTheDocument()
+    expect(document.getElementById('proof-reference')).toBeNull()
+    const file = png()
+    await userEvent.selectOptions(screen.getByLabelText('Paid with'), 'gcash')
+    await userEvent.upload(screen.getByLabelText(/Receipt screenshot/), file)
+    await userEvent.click(screen.getByRole('button', { name: 'Submit proof of payment' }))
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    expect(onSubmit.mock.calls[0][0]).toEqual({ method: 'gcash', amount: 900, file })
+    expect(Object.keys(onSubmit.mock.calls[0][0])).not.toContain('referenceNumber')
   })
 
   it('shows server errors and a pending state', async () => {

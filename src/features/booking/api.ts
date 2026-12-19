@@ -307,7 +307,7 @@ export type BookingGroupCourt = {
 /** Every court of one checkout (T33.1's booking group), by start then court name, cancelled ones too, with the sums. */
 export type BookingGroup = {
   id: string
-  /** The fee carrier, the payment note and the email recipient. */
+  /** The fee carrier and the email recipient (its reference was the payment note until T54.1). */
   lead_reference_code: string
   total_amount: number
   booking_fee: number
@@ -560,7 +560,6 @@ export type ProofSubmission = {
   method?: Exclude<PaymentMethod, 'cash'>
   accountId?: string
   amount: number
-  referenceNumber: string
   file: File
 }
 
@@ -572,7 +571,6 @@ export async function submitPaymentProof(input: ProofSubmission): Promise<void> 
   if (input.accountId) form.append('account_id', input.accountId)
   else if (input.method) form.append('method', input.method)
   form.append('amount', String(input.amount))
-  if (input.referenceNumber.trim()) form.append('reference_number', input.referenceNumber.trim())
   form.append('file', input.file)
 
   const { error } = await supabase.functions.invoke('submit-payment-proof', { body: form })

@@ -756,12 +756,23 @@ a.tl-block:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px
   border: 1px solid var(--border-strong); background: var(--field); color: var(--text);
 }
 .countdown { font-variant-numeric: tabular-nums; color: var(--accent); }
-/* T46.5: reference and amount with a one-tap copy in the pay card. */
-.copy-chip { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-.copy-chip-text { font-weight: 600; font-variant-numeric: tabular-nums; }
-.pay-copy { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
-.pay-copy dt { font-size: 0.8rem; color: var(--muted); }
-.pay-copy dd { margin: 0; }
+/* T46.5, T54.1: the amount to send, in one box: the term above the amount, its copy icon at the row's end. */
+.copy-chip { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.copy-chip-text { font-size: 1.375rem; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.pay-amount {
+  margin: 0; max-width: 340px; padding: 10px 10px 10px 16px; border: 1px solid var(--border-strong); border-radius: 14px;
+  background: color-mix(in srgb, var(--text) 4%, var(--surface));
+}
+.pay-amount dt { font-size: 0.8rem; color: var(--muted); }
+.pay-amount dd { margin: 0; }
+/* T54.1: the pay card's copy icons (`btn btn-outline icon-btn`): after a copy, a check and a small "Copied" tag above the
+   button, positioned so nothing moves. */
+.copy-icon-done { color: var(--accent); }
+.copy-button { position: relative; display: inline-flex; flex: none; }
+.copy-tag {
+  position: absolute; bottom: calc(100% + 6px); right: -2px; padding: 3px 8px; border-radius: 8px; pointer-events: none;
+  background: var(--text); color: var(--surface); font-size: 0.75rem; font-weight: 700; line-height: 1.3; white-space: nowrap;
+}
 /* T46.4: the hold timer is a pill that stays in view while the pay card scrolls; urgent under 3 minutes (colour plus text). */
 .hold-timer {
   position: sticky; top: 8px; z-index: 2; align-self: flex-start; display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px;
@@ -1322,21 +1333,45 @@ details[open]::details-content { block-size: auto; }
 .p-slot.selected { background: var(--p-btn); border: 1.5px solid var(--p-accent); }
 .p-slot.booked { background: color-mix(in srgb, currentColor 18%, transparent); }
 
-/* Payment accounts (T11.11): a card per account while paying; the QR on a white tile so its quiet zone stays. */
-.payment-accounts { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); }
-.payment-account {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 8px; height: 100%;
-  padding: 14px; border: 1px solid var(--border-strong); border-radius: 14px; background: var(--surface);
+/* Payment accounts while paying (T11.11) as a radio list (T54.1): one row per account, the chosen row tinted and open
+   below its header with the number, the name and the QR. The QR sits on a white tile so its quiet zone stays, below the
+   details and centred on every screen (the booking page is a 420px column, so there is no room beside them). */
+.payment-accounts { margin: 0; padding: 0; border: 0; min-width: 0; }
+.payment-accounts legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
+.pay-choices { border: 1px solid var(--border-strong); border-radius: 16px; overflow: hidden; background: var(--surface); }
+.pay-choice + .pay-choice { border-top: 1px solid var(--border); }
+.pay-choice.is-selected { background: var(--accent-soft); }
+.pay-choice-head { display: flex; align-items: center; gap: 14px; box-sizing: border-box; min-height: 64px; padding: 10px 16px; cursor: pointer; }
+.pay-choice-text { flex: 1; min-width: 0; }
+.pay-choice-label { display: block; font-weight: 700; overflow-wrap: anywhere; }
+.pay-choice-meta { display: block; font-size: 0.8125rem; color: var(--muted); overflow-wrap: anywhere; }
+.pay-choice-head input[type='radio'] { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.pay-choice-body { display: flex; flex-direction: column; gap: 10px; padding: 0 16px 16px; }
+.account-facts { display: flex; flex-direction: column; gap: 4px; margin: 0; }
+.account-facts dt { font-size: 0.8rem; color: var(--muted); }
+.account-facts dd { margin: 2px 0 0; }
+.account-facts > div:not(.account-number-box) { padding: 6px 14px 0; }
+.account-number-box { padding: 8px 8px 8px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.account-number-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.account-number-value { font-size: 1.3rem; font-weight: 700; letter-spacing: 0.03em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.account-name { font-weight: 700; overflow-wrap: anywhere; }
+.pay-choice-hint { margin: 0; padding: 0 14px; }
+.pay-qr { display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 12px; border-top: 1px solid var(--border); }
+.qr-tile { box-sizing: border-box; width: min(230px, 100%); padding: 10px; border: 1px solid var(--border); border-radius: 14px; background: #ffffff; }
+.qr-tile img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; }
+.pay-qr .touch-only { margin: 0; text-align: center; }
+.qr-actions { display: flex; gap: 8px; }
+@media (max-width: 640px) {
+  .pay-amount { max-width: none; }
+  .copy-chip-text, .account-number-value { font-size: 1.2rem; }
+  .pay-choice-hint, .pay-choice-sep { display: none; }
+  /* A phone shows only the last four digits under the label; screen readers still hear the name. */
+  .pay-choice-meta.has-tail .pay-choice-name {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
 }
-.payment-account p { margin: 0; }
-.account-label { font-size: 1.05rem; }
-.account-number { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.account-number-value { font-variant-numeric: tabular-nums; font-weight: 700; letter-spacing: 0.02em; overflow-wrap: anywhere; }
-.qr-open { box-sizing: border-box; width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 12px; background: #ffffff; cursor: zoom-in; }
-.qr-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.qr-open img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; }
-.qr-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; align-self: stretch; }
-/* The bubble joins the row's flex items, so it opens on its own line below the buttons. */
+/* These two came with the pay card's old ⓘ (T11.25, gone in T54.1). They are later than the shared Toggletip's rules
+   (T42.6) and win over them, so the admin's toggletips render with them; kept so that look doesn't change here. */
 .toggletip { display: contents; }
 .toggletip-button {
   display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0;
@@ -1344,10 +1379,6 @@ details[open]::details-content { block-size: auto; }
 }
 .toggletip-button[aria-expanded="true"] { color: var(--accent); }
 .toggletip-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.toggletip-bubble {
-  flex-basis: 100%; margin: 0; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: 10px;
-  background: var(--surface); color: var(--text);
-}
 .account-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; }
 .qr-admin-preview { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .qr-admin-preview img { width: 160px; height: 160px; object-fit: contain; background: #ffffff; padding: 6px; border: 1px solid var(--border); border-radius: 10px; }

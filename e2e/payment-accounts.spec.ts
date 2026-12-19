@@ -4,8 +4,6 @@ import { expect, test } from '@playwright/test'
 import { guardLeaks } from './support/leaks.ts'
 import { axeBothSchemes, createAdmin, E2E_PREFIX, logInAdmin, pickFirstFreeSlot, receiptPng, serviceClient, venueDate } from './support/helpers.ts'
 
-/** The bits of an element read for padding (the e2e tsconfig has no DOM types). */
-type Styled = { ownerDocument: { defaultView: { getComputedStyle(el: unknown): Record<string, string> } } }
 const LABEL = `${E2E_PREFIX} GCash`
 
 async function removeTaggedAccounts() {
@@ -47,56 +45,39 @@ test('an admin adds a payment account with a QR code, and a guest sees it while 
   await pay.getByLabel('Mobile number', { exact: true }).fill('0917 000 2222')
   await pay.getByRole('button', { name: 'Reserve and continue to payment' }).click()
   const section = pay.getByRole('region', { name: 'Your courts are held' })
-  const account = section.getByRole('article', { name: LABEL })
-  // T27.4: the venue has no other account (the local seed has none), so this one is chosen from the start. With 2+
-  // accounts the details would wait for "Pay with <label>".
-  await expect(account.getByRole('button', { pressed: true })).toHaveText('Selected')
+  const group = section.getByRole('group', { name: "Choose how you'll pay" })
+  const account = group
+  // T27.4: the venue has no other account (the local seed has none), so this one is checked and open from the start.
+  // With 2+ accounts the details would wait for the player to check a radio.
+  await expect(group.getByRole('radio', { name: LABEL, exact: true })).toBeChecked()
   await expect(account.getByText('0917 000 1111')).toBeVisible()
   const qr = account.getByRole('img', { name: `QR code for ${LABEL}` })
   await expect(qr).toBeVisible()
   // Lazy: wait until it has actually loaded and decoded (a broken file never gets a natural width).
   await expect.poll(() => qr.evaluate((img: { complete: boolean; naturalWidth: number }) => img.complete && img.naturalWidth > 0)).toBe(true)
-  const download = account.getByRole('link', { name: 'Download QR' })
+  // T54.1: the QR is a plain image, not inside a button or a link, so iPhone's press and hold can save it to Photos.
+  expect(await qr.evaluate((img: { closest(selector: string): unknown }) => img.closest('button, a') === null)).toBe(true)
+  const download = account.getByRole('link', { name: `Download the ${LABEL} QR code`, exact: true })
   await expect(download).toHaveAttribute('href', /\/storage\/v1\/object\/public\/payment-qr\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.png\?download=/)
   const response = await guest.request.get((await download.getAttribute('href'))!)
   expect(response.status()).toBe(200)
   expect(response.headers()['content-disposition']).toMatch(/attachment/)
 
+  // The press-and-hold line shows on touch screens (the phone project, a coarse pointer) and not on desktop.
+  const hold = account.getByText('Press and hold the QR to save it to Photos')
+  if (test.info().project.name === 'phone') await expect(hold).toBeVisible()
+  else await expect(hold).not.toBeVisible()
+
   // The QR fits a 360px phone: nothing scrolls sideways.
   expect(await pay.evaluate<boolean>('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true)
   const box = await qr.boundingBox()
   expect(box!.x + box!.width).toBeLessThanOrEqual((pay.viewportSize()?.width ?? 1280))
-
-  // T11.25: the QR tile fills the card's content width, and the iPhone hint is behind a button.
-  const tile = account.locator('.qr-open')
-  const cardBox = (await account.boundingBox())!
-  const cardContent = await account.evaluate((el: Styled) => {
-    const cs = el.ownerDocument.defaultView.getComputedStyle(el)
-    return parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth)
-  })
-  const tileBox = (await tile.boundingBox())!
-  const tileInsets = await tile.evaluate((el: Styled) => {
-    const cs = el.ownerDocument.defaultView.getComputedStyle(el)
-    return parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth)
-  })
-  expect(Math.abs(tileBox.width - (cardBox.width - cardContent))).toBeLessThanOrEqual(2)
-  // The image fills the tile's content box (the tile keeps its white quiet-zone padding).
-  expect(Math.abs((await qr.boundingBox())!.width - (tileBox.width - tileInsets))).toBeLessThanOrEqual(2)
-  const hintButton = account.getByRole('button', { name: 'How to save to Photos on iPhone' })
-  const hint = account.getByText(/On iPhone, a download goes to Files/)
-  await expect(hint).toHaveCount(0)
-  await hintButton.click()
-  await expect(hintButton).toHaveAttribute('aria-expanded', 'true')
-  await expect(hint).toBeVisible()
-  expect(await pay.evaluate<boolean>('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true)
   expect(await axeBothSchemes(pay, '.payment-accounts')).toEqual([])
-  await pay.keyboard.press('Escape')
-  await expect(hint).toHaveCount(0)
-  await expect(hintButton).toBeFocused()
 
-  await account.getByRole('button', { name: `Show the ${LABEL} QR code full size` }).click()
+  await account.getByRole('button', { name: `Show the ${LABEL} QR code full size`, exact: true }).click()
   await expect(pay.getByRole('dialog', { name: `${LABEL} QR code` })).toBeVisible()
   await pay.keyboard.press('Escape')
+  await expect(pay.getByRole('dialog', { name: `${LABEL} QR code` })).not.toBeVisible()
   expect(await axeBothSchemes(pay, '.payment-accounts')).toEqual([])
   await guest.close()
 

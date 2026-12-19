@@ -9,7 +9,7 @@ const byStart = (a: AdminBooking, b: AdminBooking) =>
 
 /**
  * The review queue (T33.6): one entry per checkout, where its first listed booking was, standing for the group's lead
- * (the payment note the player was given): the listed court that is `group_lead_id`, else the earliest listed one.
+ * (the reference in the player's booking facts; the payment note until T54.1): the listed court that is `group_lead_id`, else the earliest listed one.
  */
 export function reviewQueueEntries(bookings: AdminBooking[]): QueueEntry[] {
   const byGroup = new Map<string, QueueEntry>()

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { amountMismatch, MAX_PROOF_BYTES, validateProofInput } from './proofInput'
 
 const file = (type: string, size = 1000) => new File([new Uint8Array(size)], 'proof', { type })
-const valid = { method: 'gcash', amount: '900', referenceNumber: '', file: file('image/png') }
+const valid = { method: 'gcash', amount: '900', file: file('image/png') }
 
 describe('validateProofInput', () => {
   it('accepts a complete proof', () => {
@@ -10,7 +10,7 @@ describe('validateProofInput', () => {
   })
 
   it('requires a method, an amount and a file', () => {
-    expect(validateProofInput({ method: '', amount: ' ', referenceNumber: '', file: null })).toEqual({
+    expect(validateProofInput({ method: '', amount: ' ', file: null })).toEqual({
       method: 'Choose how you paid.',
       amount: 'Enter the amount you paid.',
       file: 'Attach a screenshot or PDF of your receipt.',
@@ -22,7 +22,12 @@ describe('validateProofInput', () => {
     expect(validateProofInput({ ...valid, amount: '-1' }).amount).toBeDefined()
     expect(validateProofInput({ ...valid, file: file('image/gif') }).file).toMatch(/JPG, PNG or WEBP/)
     expect(validateProofInput({ ...valid, file: file('application/pdf', MAX_PROOF_BYTES + 1) }).file).toMatch(/5 MB/)
-    expect(validateProofInput({ ...valid, referenceNumber: 'x'.repeat(101) }).referenceNumber).toBeDefined()
+  })
+
+  it('has no reference number rule any more (T54.1): extra input is not checked', () => {
+    // A stray 101-character referenceNumber (an older caller) is ignored, not reported.
+    const stray = { ...valid, referenceNumber: 'x'.repeat(101) } as typeof valid
+    expect(validateProofInput(stray)).toEqual({})
   })
 })
 

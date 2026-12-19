@@ -92,7 +92,7 @@ describe('BookingPage for a group', () => {
     expect(await screen.findAllByRole('button', { name: 'Pay online with PayMongo' })).toHaveLength(1)
     // The proof form appears once the venue's payment accounts have loaded.
     expect(await screen.findAllByRole('button', { name: 'Submit proof of payment' })).toHaveLength(1)
-    expect(await screen.findAllByRole('list', { name: 'Payment accounts' })).toHaveLength(1)
+    expect(await screen.findAllByRole('group', { name: "Choose how you'll pay" })).toHaveLength(1)
     expect(screen.getByRole('heading', { name: 'Your courts' })).toBeInTheDocument()
   })
 
