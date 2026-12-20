@@ -8,8 +8,11 @@ const CODES = [
   // Payments (M4): proof RPCs, the submit-payment-proof Edge Function, review_payment, create_walk_in.
   'hold_expired', 'invalid_state', 'file_too_large', 'invalid_file_type', 'upload_failed',
   'forbidden', 'note_required',
-  // Accounts (M5): cancel_booking.
+  // Accounts (M5): cancel_booking. cutoff_passed is no longer raised since T55.1, but stays known while a server
+  // without that migration (production until the M55 release) can still send it.
   'not_cancellable', 'cutoff_passed', 'booking_ended', 'reason_required',
+  // M55 (T55.1): cancel_booking refuses a player or guest once payment is sent.
+  'payment_sent',
   // Online payments (M7): the create-paymongo-checkout Edge Function.
   'payments_unavailable', 'payments_failed', 'amount_too_low',
   // M11 (T11.22): the venue's online payments switch is off.

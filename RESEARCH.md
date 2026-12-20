@@ -277,7 +277,7 @@ All functions are `security definer`, `set search_path = ''`, and follow RPC con
      - **Guest path** (`p_token` given): match ref + `sha256(token)`, the same way `get_guest_booking` does. It never counts as admin.
      - **Session path** (`p_booking_id`): admin, or `user_id = auth.uid()`. Anything else is `not_found`.
      - Lock the row `for update`. The effective status must be active, otherwise `not_cancellable`.
-     - Player or guest: `now() <= lower(during) - cutoff`, otherwise `cutoff_passed`. Admin: `now() < upper(during)`, otherwise `booking_ended`, and a reason is required (`reason_required`).
+     - Player or guest: `now() <= lower(during) - cutoff`, otherwise `cutoff_passed` _(superseded 2026-12-21, M55 T55.1: no cutoff; only a live unpaid hold, otherwise `payment_sent`; SPEC §4)_. Admin: `now() < upper(during)`, otherwise `booking_ended`, and a reason is required (`reason_required`).
      - Sets `status = 'cancelled'`, `cancelled_at = now()`, `cancel_reason`, `cancelled_by` and `cancelled_by_venue` as above. Payment rows aren't touched.
      - When both `p_token` and `p_booking_id` are given, the guest path wins. When neither is, it's `not_found`. An admin cancelling through the session path always needs a reason, even for their own player booking.
 2. **Migration `claim_guest_bookings`** (T5.4)

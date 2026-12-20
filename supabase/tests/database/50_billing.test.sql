@@ -3,8 +3,8 @@
 --   * public.billing_charges: the ledger, written only by the bill_booking trigger, never edited or deleted
 --   * public.invoices: one per venue and month, no stored total
 -- One test group per row of the SAAS-PLAN §5 table:
---   online booking paid through PayMongo, online booking paid by manual proof, confirmed then cancelled by the
---   player (non-refundable fee), confirmed then cancelled by the venue (negative adjustment), rescheduled or
+--   online booking paid through PayMongo, online booking paid by manual proof, confirmed then refused a player
+--   cancel (payment_sent, fee stays), confirmed then cancelled by the venue (negative adjustment), rescheduled or
 --   `moved` continuation, proof rejected / hold expired / never confirmed, late PayMongo payment for an expired
 --   hold, walk-ins / open play / blackouts.
 -- Fixture: Claudex Courts (Asia/Manila, staff A) and a second active venue B (Pacific/Honolulu, staff B). The
@@ -22,6 +22,16 @@ begin
   return coalesce(r, '<null>');
 exception when others then
   return 'ERR ' || sqlstate;
+end $$;
+
+create function pg_temp.hint_of(p_sql text) returns text language plpgsql as $$
+declare h text;
+begin
+  execute p_sql;
+  return null;
+exception when others then
+  get stacked diagnostics h = pg_exception_hint;
+  return coalesce(nullif(h, ''), 'sqlstate ' || sqlstate);
 end $$;
 
 create function pg_temp.run(p_sql text) returns text language plpgsql as $$
@@ -406,22 +416,23 @@ select is(pg_temp.run($$ update public.billing_charges set invoice_id = (select 
 select is(pg_temp.val($$ select status::text from public.invoices where id = (select id from inv where label = 'a') $$), 'draft',
   'a new invoice is a draft');
 
--- Cancelling as the player (or guest) keeps the fee: it is non-refundable.
+-- T55.1: a player or guest can no longer cancel a confirmed booking (payment_sent), so the fee stays and nothing is adjusted.
 set local role anon;
 select pg_temp.as_anon();
-select is((select public.cancel_booking(null, b.ref, b.token, null)::text from b where label = 'pm'), 'cancelled', 'the guest cancels their confirmed booking');
+select is(pg_temp.hint_of($$ select public.cancel_booking(null, (select ref from b where label = 'pm'), (select token from b where label = 'pm'), null) $$),
+  'payment_sent', 'the guest cannot cancel their confirmed booking: payment_sent');
 reset role;
 select results_eq($$ select status::text, cancelled_by_venue from public.bookings where id = (select id from b where label = 'pm') $$,
-  $$ values ('cancelled', false) $$, 'the guest''s cancellation is not a venue cancellation');
-select is(pg_temp.charges('pm', 'booking_fee'), '1', 'cancelled by the guest: the fee charge stays');
-select is(pg_temp.charges('pm', 'adjustment'), '0', 'cancelled by the guest: no adjustment, the fee is not refunded');
+  $$ values ('confirmed', false) $$, 'the refused guest cancel leaves the booking confirmed');
+select is(pg_temp.charges('pm', 'booking_fee'), '1', 'refused guest cancel: the fee charge stays');
+select is(pg_temp.charges('pm', 'adjustment'), '0', 'refused guest cancel: no adjustment');
 
 set local role authenticated;
 select pg_temp.as_player();
-select is((select public.cancel_booking(b.id)::text from b where label = 'sub'), 'cancelled', 'the player cancels their confirmed booking');
+select is(pg_temp.hint_of($$ select public.cancel_booking((select id from b where label = 'sub')) $$), 'payment_sent', 'the player cannot cancel their confirmed booking: payment_sent');
 reset role;
 select is(pg_temp.charges('sub', 'booking_fee') || '/' || pg_temp.charges('sub', 'adjustment'), '1/0',
-  'cancelled by the player: the fee stays and nothing is adjusted');
+  'refused player cancel: the fee stays and nothing is adjusted');
 
 -- Cancelling as the venue credits the fee.
 set local role authenticated;

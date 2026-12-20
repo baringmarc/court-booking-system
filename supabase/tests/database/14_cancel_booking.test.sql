@@ -1,8 +1,9 @@
--- T5.3: cancel_booking (SPEC §4). now() is fixed for the whole transaction, so fixtures placed at
--- exact offsets from now() test the cutoff boundary to the second.
+-- T5.3 / T55.1: cancel_booking (SPEC §4). T55.1: a player or guest may cancel only a live unpaid hold (no cutoff;
+-- payment_sent otherwise); staff keep any active status with a reason until the booking ends. now() is fixed for
+-- the whole transaction, so fixtures placed at exact offsets from now() are exact.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(37);
+select plan(43);
 
 create function pg_temp.hint_of(p_sql text) returns text language plpgsql as $$
 declare h text;
@@ -12,6 +13,17 @@ begin
 exception when others then
   get stacked diagnostics h = pg_exception_hint;
   return coalesce(nullif(h, ''), 'sqlstate ' || sqlstate);
+end $$;
+
+-- Runs a statement and returns its text result, or 'ERR <hint>' (so a missing behavior fails as an assertion).
+create function pg_temp.val(p_sql text) returns text language plpgsql as $$
+declare r text; h text;
+begin
+  execute p_sql into r;
+  return r;
+exception when others then
+  get stacked diagnostics h = pg_exception_hint;
+  return 'ERR ' || coalesce(nullif(h, ''), sqlstate);
 end $$;
 
 update public.operating_hours set open_time = '06:00', close_time = '22:00', is_closed = false;
@@ -58,16 +70,20 @@ select pg_temp.mk('stale',        now() + interval '2 days', 'pending_payment', 
 select pg_temp.mk('cancelled',    now() + interval '2 days', 'cancelled');
 select pg_temp.mk('expired',      now() + interval '2 days', 'expired');
 select pg_temp.mk('rejected',     now() + interval '2 days', 'rejected');
-select pg_temp.mk('at_cutoff',    now() + interval '1 hour', 'confirmed');
-select pg_temp.mk('past_cutoff',  now() + interval '1 hour' - interval '1 second', 'confirmed');
+select pg_temp.mk('at_cutoff',    now() + interval '1 hour', 'pending_payment');
+select pg_temp.mk('past_cutoff',  now() + interval '1 hour' - interval '1 second', 'pending_payment');
 select pg_temp.mk('admin_late',   now() + interval '10 minutes', 'confirmed');
 select pg_temp.mk('in_progress',  now() - interval '30 minutes', 'confirmed');
 select pg_temp.mk('ended',        now() - interval '2 hours', 'confirmed');
 select pg_temp.mk('walk_in',      now() + interval '2 hours', 'confirmed', null, p_source => 'walk_in');
 select pg_temp.mk('admin_own',    now() + interval '2 days', 'confirmed', '22222222-2222-2222-2222-222222222222');
-select pg_temp.mk('admin_guest',  now() + interval '2 days', 'confirmed', null, 'tok-admin-guest');
-select pg_temp.mk('both_x',       now() + interval '2 days', 'confirmed');
-select pg_temp.mk('both_y',       now() + interval '2 days', 'confirmed', null, 'tok-y');
+select pg_temp.mk('admin_guest',  now() + interval '2 days', 'pending_payment', null, 'tok-admin-guest');
+select pg_temp.mk('both_x',       now() + interval '2 days', 'pending_payment');
+select pg_temp.mk('both_y',       now() + interval '2 days', 'pending_payment', null, 'tok-y');
+select pg_temp.mk('guest_late_hold', now() + interval '30 minutes', 'pending_payment', null, 'tok-lh');
+select pg_temp.mk('started_hold', now() - interval '30 minutes', 'pending_payment');
+select pg_temp.mk('big_hold',     now() + interval '2 hours', 'pending_payment');
+select pg_temp.mk('guest_sub',    now() + interval '2 days', 'payment_submitted', null, 'tok-gs');
 insert into public.payments (booking_id, method, amount, storage_path)
   select id, 'gcash', 500, id::text || '/proof.png' from b where label = 'submitted';
 
@@ -85,7 +101,13 @@ select is(pg_temp.hint_of($$ select public.cancel_booking(p_reference_code => 'C
 select is(pg_temp.hint_of($$ select public.cancel_booking(p_booking_id => (select id from b where label = 'guest')) $$),
   'not_found', 'anon without a token cannot cancel by id');
 select is(pg_temp.hint_of($$ select public.cancel_booking(p_reference_code => (select ref from b where label = 'guest_late'), p_token => 'tok-late') $$),
-  'cutoff_passed', 'guest: the cutoff applies');
+  'payment_sent', 'guest: a confirmed booking is payment_sent (no cutoff_passed any more)');
+select is(pg_temp.hint_of($$ select public.cancel_booking(p_reference_code => (select ref from b where label = 'guest_sub'), p_token => 'tok-gs') $$),
+  'payment_sent', 'guest: a payment_submitted booking is payment_sent');
+select throws_ok($$ select public.cancel_booking(p_reference_code => (select ref from b where label = 'guest_sub'), p_token => 'tok-gs') $$,
+  'P0001', 'This booking can''t be cancelled online once payment is sent. Contact the venue to change your time.', 'payment_sent carries the SPEC message');
+select is(pg_temp.val($$ select public.cancel_booking(p_reference_code => (select ref from b where label = 'guest_late_hold'), p_token => 'tok-lh')::text $$),
+  'cancelled', 'guest: a live unpaid hold 30 minutes before its start is cancelled (no cutoff)');
 select is(public.cancel_booking(p_reference_code => lower((select ref from b where label = 'guest')), p_token => 'tok-guest', p_reason => '  Rain  '),
   'cancelled'::public.booking_status, 'guest: the right token cancels (reference code matched case-insensitively)');
 
@@ -108,8 +130,10 @@ select is(pg_temp.hint_of($$ select public.cancel_booking() $$), 'not_found', 'n
 
 select set_config('request.jwt.claims', '{"sub": "11111111-1111-1111-1111-111111111111", "role": "authenticated"}', true);
 select is(public.cancel_booking((select id from b where label = 'owner')), 'cancelled'::public.booking_status, 'the owner cancels a pending booking without a reason');
-select is(public.cancel_booking((select id from b where label = 'submitted')), 'cancelled'::public.booking_status, 'the owner cancels a payment_submitted booking');
-select is(public.cancel_booking((select id from b where label = 'confirmed')), 'cancelled'::public.booking_status, 'the owner cancels a confirmed booking');
+select is(pg_temp.hint_of($$ select public.cancel_booking((select id from b where label = 'submitted')) $$), 'payment_sent', 'the owner cannot cancel a payment_submitted booking: payment_sent');
+select is(pg_temp.hint_of($$ select public.cancel_booking((select id from b where label = 'confirmed')) $$), 'payment_sent', 'the owner cannot cancel a confirmed booking: payment_sent');
+select is(pg_temp.val($$ select public.cancel_booking((select id from b where label = 'started_hold'))::text $$),
+  'cancelled', 'the owner cancels a live hold even after its start (the hold''s expiry is the limit)');
 select is(pg_temp.hint_of($$ select public.cancel_booking((select id from b where label = 'confirmed'), p_reference_code => (select ref from b where label = 'confirmed'), p_token => 'nope') $$),
   'not_found', 'with both a token and an id, the guest path wins (a wrong token is not_found)');
 select is(public.cancel_booking((select id from b where label = 'both_x'), p_reference_code => (select ref from b where label = 'both_y'), p_token => 'tok-y'),
@@ -121,9 +145,11 @@ select is(pg_temp.hint_of($$ select public.cancel_booking((select id from b wher
 select is(pg_temp.hint_of($$ select public.cancel_booking((select id from b where label = 'expired')) $$), 'not_cancellable', 'expired cannot be cancelled');
 select is(pg_temp.hint_of($$ select public.cancel_booking((select id from b where label = 'rejected')) $$), 'not_cancellable', 'rejected cannot be cancelled');
 
--- Cutoff boundary (cancel_cutoff_hours = 1)
-select is(public.cancel_booking((select id from b where label = 'at_cutoff')), 'cancelled'::public.booking_status, 'exactly at the cutoff is still allowed');
-select is(pg_temp.hint_of($$ select public.cancel_booking((select id from b where label = 'past_cutoff')) $$), 'cutoff_passed', 'one second past the cutoff is refused');
+-- No cutoff for a live unpaid hold, whatever cancel_cutoff_hours says (1 here)
+select is(pg_temp.val($$ select public.cancel_booking((select id from b where label = 'at_cutoff'))::text $$),
+  'cancelled', 'a hold starting in exactly 1 hour is cancelled');
+select is(pg_temp.val($$ select public.cancel_booking((select id from b where label = 'past_cutoff'))::text $$),
+  'cancelled', 'a hold starting in 1 hour minus a second is cancelled too (no cutoff_passed)');
 select is(pg_temp.hint_of($$ select public.cancel_booking((select id from b where label = 'owner'), p_reason => repeat('x', 501)) $$), 'invalid_input', 'reasons are limited to 500 characters');
 
 reset role;
@@ -133,12 +159,24 @@ select results_eq(
   'owner cancel records the owner and is not by the venue');
 select results_eq(
   $$ select label, bk.status::text from public.bookings bk join b using (id) where label in ('both_x', 'both_y') order by label $$,
-  $$ values ('both_x', 'confirmed'), ('both_y', 'cancelled') $$,
+  $$ values ('both_x', 'pending_payment'), ('both_y', 'cancelled') $$,
   'with both arguments only the token''s booking was cancelled, the id was ignored');
 select results_eq(
   $$ select p.review_status::text, p.storage_path is not null from public.payments p where p.booking_id = (select id from b where label = 'submitted') $$,
   $$ values ('pending', true) $$,
-  'cancelling leaves the payment rows untouched (no refunds)');
+  'a refused cancel leaves the payment rows untouched');
+select results_eq(
+  $$ select label, bk.status::text, bk.cancelled_at is null from public.bookings bk join b using (id) where label in ('submitted', 'confirmed', 'guest_late', 'guest_sub') order by label $$,
+  $$ values ('confirmed', 'confirmed', true), ('guest_late', 'confirmed', true), ('guest_sub', 'payment_submitted', true), ('submitted', 'payment_submitted', true) $$,
+  'payment_sent changes nothing: the bookings keep their status and no cancelled_at');
+update public.venue_settings set cancel_cutoff_hours = 48;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub": "11111111-1111-1111-1111-111111111111", "role": "authenticated"}', true);
+select is(pg_temp.val($$ select public.cancel_booking((select id from b where label = 'big_hold'))::text $$),
+  'cancelled',
+  'a 48-hour cancel_cutoff_hours no longer blocks an unpaid hold starting in 2 hours');
+reset role;
+update public.venue_settings set cancel_cutoff_hours = 1;
 
 -- ---------------------------------------------------------------------------
 -- Admin
@@ -147,14 +185,14 @@ set local role authenticated;
 select set_config('request.jwt.claims', '{"sub": "22222222-2222-2222-2222-222222222222", "role": "authenticated"}', true);
 select is(pg_temp.hint_of($$ select public.cancel_booking((select id from b where label = 'admin_late')) $$), 'reason_required', 'admins must give a reason');
 select is(pg_temp.hint_of($$ select public.cancel_booking((select id from b where label = 'admin_own')) $$), 'reason_required', 'an admin cancelling their own booking still needs a reason');
-select is(public.cancel_booking((select id from b where label = 'admin_late'), p_reason => 'Court maintenance'), 'cancelled'::public.booking_status, 'admins can cancel after the player cutoff');
+select is(public.cancel_booking((select id from b where label = 'admin_late'), p_reason => 'Court maintenance'), 'cancelled'::public.booking_status, 'admins can cancel a booking about to start (staff path unchanged)');
 select is(public.cancel_booking((select id from b where label = 'in_progress'), p_reason => 'Power outage'), 'cancelled'::public.booking_status, 'admins can cancel a booking in progress');
 select is(pg_temp.hint_of($$ select public.cancel_booking((select id from b where label = 'ended'), p_reason => 'Too late') $$), 'booking_ended', 'admins cannot cancel a booking that has ended');
 select is(public.cancel_booking((select id from b where label = 'walk_in'), p_reason => 'Customer left'), 'cancelled'::public.booking_status, 'admins can cancel a walk-in');
 
 -- A signed-in admin opening a guest link gets guest rights only
 select is(pg_temp.hint_of($$ select public.cancel_booking(p_reference_code => (select ref from b where label = 'guest_late'), p_token => 'tok-late', p_reason => 'x') $$),
-  'cutoff_passed', 'the guest path never gives admin rights, even to an admin');
+  'payment_sent', 'the guest path never gives admin rights, even to an admin (an admin would have cancelled the confirmed booking)');
 select is(public.cancel_booking(p_reference_code => (select ref from b where label = 'admin_guest'), p_token => 'tok-admin-guest'),
   'cancelled'::public.booking_status, 'an admin may use a guest link like any guest');
 

@@ -2,7 +2,7 @@
 -- "Rescheduling design"; RESEARCH M10). Fixtures are inserted directly, so they can sit in the hour in progress.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(78);
+select plan(79);
 
 create function pg_temp.hint_of(p_sql text) returns text language plpgsql as $$
 declare h text;
@@ -424,8 +424,13 @@ select pg_temp.mk('guestcont_root', tstzrange(pg_temp.t(18, 7), pg_temp.t(18, 9)
 select pg_temp.mk('guestcont', tstzrange(pg_temp.t(19, 7), pg_temp.t(19, 9)), 'confirmed', 'moved', 'guestcont_root', p_token => 'tok-gc', p_email => 'gc@example.com');
 set local role anon;
 select set_config('request.jwt.claims', '{"role": "anon"}', true);
-select is(public.cancel_booking(p_reference_code => (select ref from b where label = 'guestcont'), p_token => 'tok-gc'),
-  'cancelled'::public.booking_status, 'a guest cancels a continuation with the link');
+select is(pg_temp.hint_of($$ select public.cancel_booking(p_reference_code => (select ref from b where label = 'guestcont'), p_token => 'tok-gc') $$),
+  'payment_sent', 'T55.1: a guest cannot cancel a confirmed continuation online (payment_sent)');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub": "22222222-2222-2222-2222-222222222222", "role": "authenticated"}', true);
+select is(pg_temp.hint_of($$ select public.cancel_booking((select id from b where label = 'guestcont'), p_reason => 'Closed') $$),
+  null, 'staff cancel the continuation');
 reset role;
 select is((select status::text from public.bookings where id = (select id from b where label = 'guestcont_root')),
   'confirmed', 'cancelling a continuation leaves its parent confirmed');

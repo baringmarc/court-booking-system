@@ -7,7 +7,7 @@
 --     record_paymongo_payment (SPEC §4's four outcomes for the group as a whole); issue_guest_link; get_guest_booking.booking_group
 --   * cancel_booking on a grouped booking: the player cancels the whole group; staff cancel one court of a confirmed group
 --   * ungrouped create_booking, cancel_booking, review_payment, PayMongo stay as before (regression checks)
--- Fixtures: venue A (active, hold 45 minutes, cutoff 1 hour, 2 rejections, courts A1..A8 at 100..800 an hour, A8 archived), venue B (another
+-- Fixtures: venue A (active, hold 45 minutes, cancel_cutoff_hours 1 (no longer applies to players), 2 rejections, courts A1..A8 at 100..800 an hour, A8 archived), venue B (another
 -- venue's admin), venue S (suspended). The booking fee is set to 10 (the local one is 0) while the groups are created through the RPCs, and back
 -- to 0 before the direct-insert fixtures. Groups made by create_booking_group use fresh (day, hour) cells so nothing collides.
 -- Everything that touches an object this task adds goes through dynamic SQL or a catching helper (pg_temp.r, pg_temp.e, pg_temp.cg, ...),
@@ -16,7 +16,7 @@
 -- Assertions that read state after a role-switched call keep the call's answer with pg_temp.rec and read it back as postgres.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(254);
+select plan(257);
 
 -- ---------------------------------------------------------------------------
 -- Temp tables
@@ -1196,6 +1196,7 @@ select is(pg_temp.pst('pl_main') || ' ' || pg_temp.pays('pl_main') || ' ' || pg_
 -- ---------------------------------------------------------------------------
 update public.platform_pricing set booking_fee = 0;
 
+-- T55.1: a player or guest cancels only a live unpaid hold, whatever the cutoff; a paid group is payment_sent.
 -- A guest group: two confirmed courts paid 300 and 500.
 select pg_temp.newg('pc_g');
 select pg_temp.mkb('pcg1', 'confirmed', now() + interval '2 days', p_token => 'tok-pcg', p_group => 'pc_g');
@@ -1215,27 +1216,27 @@ select pg_temp.pay('pcs1', 'gcash', 300, 'pending', null, null, null, 'proof.png
 select pg_temp.pay('pcs2', 'gcash', 500, 'pending', null, null, null, 'proof.png');
 select pg_temp.mkgroup('pc_s', 'pcs1', 'pcs2');
 select pg_temp.newg('pc_mixed');
-select pg_temp.mkb('pcm1', 'confirmed', now() + interval '2 days', p_user => '11111111-1111-1111-1111-111111111111', p_group => 'pc_mixed');
-select pg_temp.mkb('pcm2', 'confirmed', now() + interval '2 days 2 hours', p_user => '11111111-1111-1111-1111-111111111111', p_group => 'pc_mixed');
+select pg_temp.mkb('pcm1', 'pending_payment', now() + interval '2 days', p_user => '11111111-1111-1111-1111-111111111111', p_group => 'pc_mixed');
+select pg_temp.mkb('pcm2', 'pending_payment', now() + interval '2 days 2 hours', p_user => '11111111-1111-1111-1111-111111111111', p_group => 'pc_mixed');
 select pg_temp.mkb('pcm3', 'cancelled', now() + interval '2 days 4 hours', p_user => '11111111-1111-1111-1111-111111111111', p_by_venue => true, p_reason => 'Court flooded', p_group => 'pc_mixed');
 select pg_temp.mkgroup('pc_mixed', 'pcm1', 'pcm2', 'pcm3');
--- The cutoff (1 hour) is measured at the group's earliest active start.
+-- No cutoff (the venue's is 48 hours below): unpaid holds are cancelled however close the earliest active start is.
 select pg_temp.newg('pc_cut1');
-select pg_temp.mkb('pcc1', 'confirmed', now() + interval '30 minutes', p_token => 'tok-cut1', p_group => 'pc_cut1');
-select pg_temp.mkb('pcc2', 'confirmed', now() + interval '3 hours', p_token => 'tok-cut1', p_group => 'pc_cut1');
+select pg_temp.mkb('pcc1', 'pending_payment', now() + interval '30 minutes', p_token => 'tok-cut1', p_group => 'pc_cut1');
+select pg_temp.mkb('pcc2', 'pending_payment', now() + interval '3 hours', p_token => 'tok-cut1', p_group => 'pc_cut1');
 select pg_temp.mkgroup('pc_cut1', 'pcc1', 'pcc2');
 select pg_temp.newg('pc_cut2');
 select pg_temp.mkb('pcd1', 'cancelled', now() + interval '30 minutes', p_token => 'tok-cut2', p_by_venue => true, p_reason => 'Dropped', p_group => 'pc_cut2');
-select pg_temp.mkb('pcd2', 'confirmed', now() + interval '3 hours', p_token => 'tok-cut2', p_group => 'pc_cut2');
-select pg_temp.mkb('pcd3', 'confirmed', now() + interval '4 hours', p_token => 'tok-cut2', p_group => 'pc_cut2');
+select pg_temp.mkb('pcd2', 'pending_payment', now() + interval '3 hours', p_token => 'tok-cut2', p_group => 'pc_cut2');
+select pg_temp.mkb('pcd3', 'pending_payment', now() + interval '4 hours', p_token => 'tok-cut2', p_group => 'pc_cut2');
 select pg_temp.mkgroup('pc_cut2', 'pcd2', 'pcd1', 'pcd3');
 select pg_temp.newg('pc_edge_ok');
-select pg_temp.mkb('pce1', 'confirmed', now() + interval '1 hour', p_token => 'tok-edge1', p_group => 'pc_edge_ok');
-select pg_temp.mkb('pce2', 'confirmed', now() + interval '5 hours', p_token => 'tok-edge1', p_group => 'pc_edge_ok');
+select pg_temp.mkb('pce1', 'pending_payment', now() + interval '1 hour', p_token => 'tok-edge1', p_group => 'pc_edge_ok');
+select pg_temp.mkb('pce2', 'pending_payment', now() + interval '5 hours', p_token => 'tok-edge1', p_group => 'pc_edge_ok');
 select pg_temp.mkgroup('pc_edge_ok', 'pce1', 'pce2');
 select pg_temp.newg('pc_edge_no');
-select pg_temp.mkb('pcf1', 'confirmed', now() + interval '1 hour' - interval '1 second', p_token => 'tok-edge2', p_group => 'pc_edge_no');
-select pg_temp.mkb('pcf2', 'confirmed', now() + interval '5 hours', p_token => 'tok-edge2', p_group => 'pc_edge_no');
+select pg_temp.mkb('pcf1', 'pending_payment', now() + interval '1 hour' - interval '1 second', p_token => 'tok-edge2', p_group => 'pc_edge_no');
+select pg_temp.mkb('pcf2', 'pending_payment', now() + interval '5 hours', p_token => 'tok-edge2', p_group => 'pc_edge_no');
 select pg_temp.mkgroup('pc_edge_no', 'pcf1', 'pcf2');
 select pg_temp.newg('pc_dead');
 select pg_temp.mkb('pcx1', 'expired', now() + interval '2 days', p_token => 'tok-dead', p_expires => now() - interval '2 hours', p_group => 'pc_dead');
@@ -1249,9 +1250,21 @@ select pg_temp.newg('pc_priv');
 select pg_temp.mkb('ppv1', 'confirmed', now() + interval '2 days', p_user => '11111111-1111-1111-1111-111111111111', p_token => 'tok-ppv', p_group => 'pc_priv');
 select pg_temp.mkb('ppv2', 'confirmed', now() + interval '2 days 2 hours', p_user => '11111111-1111-1111-1111-111111111111', p_token => 'tok-ppv', p_group => 'pc_priv');
 select pg_temp.mkgroup('pc_priv', 'ppv1', 'ppv2');
+-- A live hold whose first court already started, and a half-paid group (one live hold, one confirmed court).
+select pg_temp.newg('pc_started');
+select pg_temp.mkb('pcst1', 'pending_payment', now() - interval '30 minutes', p_token => 'tok-pcst', p_group => 'pc_started');
+select pg_temp.mkb('pcst2', 'pending_payment', now() + interval '2 hours', p_token => 'tok-pcst', p_group => 'pc_started');
+select pg_temp.mkgroup('pc_started', 'pcst1', 'pcst2');
+select pg_temp.newg('pc_part');
+select pg_temp.mkb('pcq1', 'pending_payment', now() + interval '2 days', p_user => '11111111-1111-1111-1111-111111111111', p_group => 'pc_part');
+select pg_temp.mkb('pcq2', 'confirmed', now() + interval '2 days 2 hours', p_user => '11111111-1111-1111-1111-111111111111', p_group => 'pc_part');
+select pg_temp.mkgroup('pc_part', 'pcq1', 'pcq2');
 select is((select count(*)::int from gr where booking_group_id is not null
-  and label in ('pc_g', 'pc_u', 'pc_s', 'pc_mixed', 'pc_cut1', 'pc_cut2', 'pc_edge_ok', 'pc_edge_no', 'pc_dead', 'pc_stale', 'pc_priv')), 24,
-  'setup: the 11 player-cancel fixture groups (24 bookings) are written as booking groups');
+  and label in ('pc_g', 'pc_u', 'pc_s', 'pc_mixed', 'pc_cut1', 'pc_cut2', 'pc_edge_ok', 'pc_edge_no', 'pc_dead', 'pc_stale', 'pc_priv', 'pc_started', 'pc_part')), 28,
+  'setup: the 13 player-cancel fixture groups (28 bookings) are written as booking groups');
+
+-- T55.1: the venue's cancel_cutoff_hours (48 here) must not matter any more.
+update public.venue_settings set cancel_cutoff_hours = 48 where venue_id = 'a0000000-0000-0000-0000-0000000092a1';
 
 -- Player and guest cancel (anon, then the player, then people who must not cancel)
 set local role anon;
@@ -1263,6 +1276,7 @@ select pg_temp.rec('c_edge_ok', format($f$ select public.cancel_booking(p_refere
 select pg_temp.rec('c_edge_no', format($f$ select public.cancel_booking(p_reference_code => %L, p_token => 'tok-edge2')::text $f$, pg_temp.ref('pc_edge_no', 2)));
 select pg_temp.rec('c_dead', format($f$ select public.cancel_booking(p_reference_code => %L, p_token => 'tok-dead')::text $f$, pg_temp.ref('pc_dead', 1)));
 select pg_temp.rec('c_stale', format($f$ select public.cancel_booking(p_reference_code => %L, p_token => 'tok-stale')::text $f$, pg_temp.ref('pc_stale', 1)));
+select pg_temp.rec('c_started', format($f$ select public.cancel_booking(p_reference_code => %L, p_token => 'tok-pcst')::text $f$, pg_temp.ref('pc_started', 2)));
 select pg_temp.rec('c_priv_tok', format($f$ select public.cancel_booking(p_reference_code => %L, p_token => 'wrong')::text $f$, pg_temp.ref('pc_priv', 1)));
 select pg_temp.rec('c_priv_other', format($f$ select public.cancel_booking(p_reference_code => %L, p_token => 'tok-edge2')::text $f$, pg_temp.ref('pc_priv', 1)));
 reset role;
@@ -1271,6 +1285,7 @@ select pg_temp.as_p1();
 select pg_temp.rec('c_pc_u', format($f$ select public.cancel_booking(%L)::text $f$, pg_temp.nth('pc_u', 1)));
 select pg_temp.rec('c_pc_s', format($f$ select public.cancel_booking(%L)::text $f$, pg_temp.nth('pc_s', 2)));
 select pg_temp.rec('c_pc_mixed', format($f$ select public.cancel_booking(%L)::text $f$, pg_temp.nth('pc_mixed', 1)));
+select pg_temp.rec('c_pc_part', format($f$ select public.cancel_booking(%L)::text $f$, pg_temp.nth('pc_part', 1)));
 select pg_temp.as_p2();
 select pg_temp.rec('c_priv_p2', format($f$ select public.cancel_booking(%L)::text $f$, pg_temp.nth('pc_priv', 1)));
 select pg_temp.as_staff_b();
@@ -1278,18 +1293,20 @@ select pg_temp.rec('c_priv_b', format($f$ select public.cancel_booking(%L, p_rea
 reset role;
 
 select is((select v from res where label = 'c_pc_g') || ' ' || pg_temp.gm('pc_g') || ' ' || pg_temp.pst('pc_g') || ' ' || pg_temp.cx('pc_g'),
-  'cancelled 2 cancelled,cancelled cancelled|false|-|Rain;cancelled|false|-|Rain',
-  'a guest cancels from the second court''s reference with the shared token: EVERY booking of the group is cancelled, not by the venue, with no user, the reason on each');
-select is(pg_temp.rfs('pc_g'), '2|800.00|1,2', 'a confirmed 2-court group cancelled: two owed refunds summing to the paid 800');
-select is((select v from res where label = 'c_cut1') || ' ' || pg_temp.gm('pc_cut1') || ' ' || pg_temp.pst('pc_cut1'), 'ERR cutoff_passed 2 confirmed,confirmed',
-  'cutoff_passed: the earliest active start (30 minutes away) is inside the 1-hour cutoff even though the booking asked for starts in 3 hours; NOTHING is cancelled');
+  'ERR payment_sent 2 confirmed,confirmed confirmed|false|-|-;confirmed|false|-|-',
+  'a guest cannot cancel a paid group (confirmed courts), even from the second court''s reference with the shared token: payment_sent, nothing changes');
+select is(pg_temp.rfs('pc_g'), '0|0|-', 'the refused cancel of a paid group creates no refund');
+select is((select v from res where label = 'c_cut1') || ' ' || pg_temp.gm('pc_cut1') || ' ' || pg_temp.pst('pc_cut1'), 'cancelled 2 cancelled,cancelled',
+  'no cutoff: an unpaid group whose earliest active start is 30 minutes away is cancelled whole (the venue''s cancel_cutoff_hours is 48)');
 select is((select v from res where label = 'c_cut2') || ' ' || pg_temp.gm('pc_cut2') || ' ' || pg_temp.pst('pc_cut2') || ' ' || pg_temp.cx('pc_cut2'),
   'cancelled 3 cancelled,cancelled,cancelled cancelled|false|-|-;cancelled|true|-|Dropped;cancelled|false|-|-',
-  'a court already cancelled does not count: the cutoff is measured at the earliest ACTIVE start; the active courts are cancelled, the dropped one keeps its cancellation (by venue, with its reason)');
+  'a court the venue already cancelled is not touched: the active unpaid courts are cancelled, the dropped one keeps its cancellation (by venue, with its reason)');
 select is((select v from res where label = 'c_edge_ok') || ' ' || (select v from res where label = 'c_edge_no') || ' ' || pg_temp.gm('pc_edge_ok') || ' ' || pg_temp.gm('pc_edge_no')
   || ' ' || pg_temp.pst('pc_edge_ok') || ' ' || pg_temp.pst('pc_edge_no'),
-  'cancelled ERR cutoff_passed 2 2 cancelled,cancelled confirmed,confirmed',
-  'exactly at the cutoff (earliest start in 1 hour) the group can still be cancelled; one second inside it is cutoff_passed');
+  'cancelled cancelled 2 2 cancelled,cancelled cancelled,cancelled',
+  'unpaid groups starting in 1 hour and in 1 hour minus a second are both cancelled (no cutoff, no cutoff_passed)');
+select is((select v from res where label = 'c_started') || ' ' || pg_temp.gm('pc_started') || ' ' || pg_temp.pst('pc_started'), 'cancelled 2 cancelled,cancelled',
+  'an unpaid group whose first court already started is still cancelled whole while its holds are live');
 select is((select v from res where label = 'c_dead') || ',' || (select v from res where label = 'c_stale') || ' ' || pg_temp.gm('pc_dead') || '/' || pg_temp.gm('pc_stale')
   || ' ' || pg_temp.pst('pc_dead') || ' ' || pg_temp.pst('pc_stale'),
   'ERR not_cancellable,ERR not_cancellable 2/2 expired,rejected pending_payment,pending_payment',
@@ -1297,11 +1314,13 @@ select is((select v from res where label = 'c_dead') || ',' || (select v from re
 select is((select v from res where label = 'c_pc_u') || ' ' || pg_temp.gm('pc_u') || ' ' || pg_temp.cx('pc_u'), 'cancelled 2 cancelled|false|1111|-;cancelled|false|1111|-',
   'a player cancels a group still waiting for payment (from the lead): every booking cancelled by the player (cancelled_by = uid), not by the venue');
 select is((select v from res where label = 'c_pc_s') || ' ' || pg_temp.gm('pc_s') || ' ' || pg_temp.pst('pc_s') || ' ' || pg_temp.pays('pc_s') || ' ' || pg_temp.rfs('pc_s'),
-  'cancelled 2 cancelled,cancelled gcash/pending,gcash/pending 0|0|-',
-  'a player cancels a group with a proof waiting: every booking cancelled, the proof stays pending, no refund (nothing approved)');
+  'ERR payment_sent 2 payment_submitted,payment_submitted gcash/pending,gcash/pending 0|0|-',
+  'a player cannot cancel a group with a proof waiting: payment_sent, nothing changes, the proofs stay pending');
+select is((select v from res where label = 'c_pc_part') || ' ' || pg_temp.gm('pc_part') || ' ' || pg_temp.pst('pc_part'), 'ERR payment_sent 2 pending_payment,confirmed',
+  'a half-paid group (one live hold, one confirmed court) is payment_sent: nothing is cancelled');
 select is((select v from res where label = 'c_pc_mixed') || ' ' || pg_temp.gm('pc_mixed') || ' ' || pg_temp.cx('pc_mixed'),
   'cancelled 3 cancelled|false|1111|-;cancelled|false|1111|-;cancelled|true|-|Court flooded',
-  'a player cancels a group that already lost one court: a court the venue cancelled earlier is not touched');
+  'a player cancels an unpaid group that already lost one court: a court the venue cancelled earlier is not touched');
 select is((select v from res where label = 'c_priv_tok') || ',' || (select v from res where label = 'c_priv_other') || ',' || (select v from res where label = 'c_priv_p2')
   || ',' || (select v from res where label = 'c_priv_b') || ' ' || pg_temp.gm('pc_priv') || ' ' || pg_temp.pst('pc_priv'),
   'ERR not_found,ERR not_found,ERR not_found,ERR not_found 2 confirmed,confirmed',
@@ -1384,31 +1403,35 @@ select is((select v from res where label = 'b_lead') || ' ' || pg_temp.pst('bl_l
 select is((select v from res where label = 'b_non') || ' ' || pg_temp.pst('bl_non') || ' ' || pg_temp.bills('bl_non') || ' ' || pg_temp.rfs('bl_non'),
   'cancelled confirmed,cancelled 1|lead:booking_fee:10.00 1|200.00|2', 'a staff cancel of a non-lead court creates no adjustment');
 select is((select v from res where label = 'b_ply') || ' ' || pg_temp.pst('bl_ply') || ' ' || pg_temp.bills('bl_ply') || ' ' || pg_temp.rfs('bl_ply'),
-  'cancelled cancelled,cancelled 1|lead:booking_fee:10.00 2|310.00|1,2', 'a player cancel creates no adjustment, and refunds both courts');
+  'ERR payment_sent confirmed,confirmed 1|lead:booking_fee:10.00 0|0|-', 'a guest cannot cancel a confirmed group: payment_sent, no adjustment, no refund');
 
 -- Ungrouped cancels are unchanged
-select pg_temp.mkb('u_pl', 'confirmed', now() + interval '2 days', p_token => 'tok-upl');
+select pg_temp.mkb('u_pl', 'pending_payment', now() + interval '2 days', p_token => 'tok-upl');
 select pg_temp.mkb('u_st', 'confirmed', now() + interval '2 days');
-select pg_temp.mkb('u_late', 'confirmed', now() + interval '30 minutes', p_token => 'tok-ulate');
-select pg_temp.pay('u_pl', 'gcash', 300);
+select pg_temp.mkb('u_late', 'pending_payment', now() + interval '30 minutes', p_token => 'tok-ulate');
+select pg_temp.mkb('u_paid', 'confirmed', now() + interval '2 days', p_token => 'tok-upaid');
+select pg_temp.pay('u_paid', 'gcash', 300);
 select pg_temp.pay('u_st', 'gcash', 400);
 select pg_temp.reg('u_pl', 'u_pl');
 select pg_temp.reg('u_st', 'u_st');
 select pg_temp.reg('u_late', 'u_late');
+select pg_temp.reg('u_paid', 'u_paid');
 set local role anon;
 select pg_temp.as_anon();
 select is(pg_temp.r(format($f$ select public.cancel_booking(p_reference_code => %L, p_token => 'tok-upl', p_reason => 'Rain')::text $f$, pg_temp.bref('u_pl'))), 'cancelled',
   'an ungrouped guest cancel is unchanged');
-select is(pg_temp.r(format($f$ select public.cancel_booking(p_reference_code => %L, p_token => 'tok-ulate')::text $f$, pg_temp.bref('u_late'))), 'ERR cutoff_passed',
-  'an ungrouped booking inside the cutoff is still cutoff_passed');
+select is(pg_temp.r(format($f$ select public.cancel_booking(p_reference_code => %L, p_token => 'tok-ulate')::text $f$, pg_temp.bref('u_late'))), 'cancelled',
+  'an ungrouped unpaid hold starting in 30 minutes is cancelled (no cutoff, venue cutoff 48 hours)');
+select is(pg_temp.r(format($f$ select public.cancel_booking(p_reference_code => %L, p_token => 'tok-upaid')::text $f$, pg_temp.bref('u_paid'))), 'ERR payment_sent',
+  'an ungrouped confirmed booking is payment_sent for its guest');
 reset role;
 set local role authenticated;
 select pg_temp.as_staff_a();
 select is(pg_temp.r(format($f$ select public.cancel_booking(%L, p_reason => 'Court flooded')::text $f$, pg_temp.bid('u_st'))), 'cancelled', 'an ungrouped staff cancel is unchanged');
 reset role;
-select is(pg_temp.cx('u_pl') || ' ' || pg_temp.rfs('u_pl'), 'cancelled|false|-|Rain 1|300.00|1', 'ungrouped: cancelled by the player, one refund');
+select is(pg_temp.cx('u_pl') || ' ' || pg_temp.rfs('u_pl'), 'cancelled|false|-|Rain 0|0|-', 'ungrouped: an unpaid hold cancelled by the guest, no refund');
 select is(pg_temp.cx('u_st') || ' ' || pg_temp.rfs('u_st'), 'cancelled|true|2222|Court flooded 1|400.00|1', 'ungrouped: cancelled by the venue, one refund');
-select is(pg_temp.pst('u_late'), 'confirmed', 'ungrouped: a refused cancel changes nothing');
+select is(pg_temp.pst('u_paid'), 'confirmed', 'ungrouped: a refused cancel (payment_sent) changes nothing');
 
 -- ---------------------------------------------------------------------------
 -- get_guest_booking.booking_group: effective status, cancelled courts, refunds, ordering
