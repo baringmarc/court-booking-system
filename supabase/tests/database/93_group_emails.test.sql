@@ -13,7 +13,7 @@
 -- so the file holds at any weekday and hour. Asia/Manila is UTC+8: 06:00 local is 22:00 UTC the day before.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(112);
+select plan(115);
 
 -- ---------------------------------------------------------------------------
 -- Temp tables
@@ -372,12 +372,21 @@ reset role;
 set local role anon;
 select pg_temp.as_anon();
 select is(pg_temp.r(format($f$ select public.cancel_booking(p_reference_code => %L, p_token => %L, p_reason => 'Rain')::text $f$, pg_temp.ref('gc', 2), pg_temp.tok('gc'))),
-  'cancelled', 'gc: the guest cancels the whole group with the shared token');
+  'ERR payment_sent', 'gc: T55.1: a guest cannot cancel a paid group (payment_sent)');
 reset role;
-select is(pg_temp.pst('gc'), 'cancelled,cancelled', 'gc: both courts are cancelled');
-select is(pg_temp.ob('gc', 'booking_cancelled') || '|' || pg_temp.obl('gc', 'booking_cancelled'), '1|1', 'a guest''s cancel of the group queues ONE booking_cancelled, on the lead');
-select is(pg_temp.cn(pg_temp.od('gc', 'booking_cancelled')), 'GE A1,GE A2', 'it lists every court cancelled');
-select is((pg_temp.od('gc', 'booking_cancelled') ->> 'cancelled_by_venue') || '|' || (pg_temp.od('gc', 'booking_cancelled') ->> 'reason'), 'false|Rain',
+select is(pg_temp.pst('gc'), 'confirmed,confirmed', 'gc: both courts stay confirmed');
+select is(pg_temp.ob('gc', 'booking_cancelled') || '|' || pg_temp.obl('gc', 'booking_cancelled'), '0|0', 'a refused cancel queues no booking_cancelled');
+
+-- gcu: a guest cancels an unpaid group from the second court's reference.
+set local role anon;
+select pg_temp.as_anon();
+select is(pg_temp.cg('gcu', jsonb_build_array(pg_temp.it('A1', 16, 6), pg_temp.it('A2', 16, 8))), 'done', 'gcu: a guest books two courts and has not paid');
+select is(pg_temp.r(format($f$ select public.cancel_booking(p_reference_code => %L, p_token => %L, p_reason => 'Rain')::text $f$, pg_temp.ref('gcu', 2), pg_temp.tok('gcu'))),
+  'cancelled', 'gcu: the guest cancels the whole unpaid group with the shared token');
+reset role;
+select is(pg_temp.ob('gcu', 'booking_cancelled') || '|' || pg_temp.obl('gcu', 'booking_cancelled'), '1|1', 'a guest''s cancel of the group queues ONE booking_cancelled, on the lead');
+select is(pg_temp.cn(pg_temp.od('gcu', 'booking_cancelled')), 'GE A1,GE A2', 'it lists every court cancelled');
+select is((pg_temp.od('gcu', 'booking_cancelled') ->> 'cancelled_by_venue') || '|' || (pg_temp.od('gcu', 'booking_cancelled') ->> 'reason'), 'false|Rain',
   'cancelled_by_venue is false and the reason is the guest''s, as today');
 
 -- gp (from above, still waiting for payment): the signed-in player cancels from the second court.

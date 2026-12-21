@@ -68,15 +68,30 @@ const own: Pick<BookingDetail, 'expires_at'> = { expires_at: '2030-01-06T23:30:0
 describe('groupCancelInput', () => {
   const early = groupCourt({ reference_code: 'CB-EARLY1', slot_start: '2030-01-06T23:00:00.000Z', slot_end: '2030-01-07T00:00:00.000Z', status: 'pending_payment' })
   const late = groupCourt({ reference_code: 'CB-LATE02', court_name: 'Tennis Court', slot_start: '2030-01-07T15:00:00.000Z', slot_end: '2030-01-07T17:00:00.000Z', status: 'payment_submitted' })
+  const latePending = groupCourt({ reference_code: 'CB-LATE03', slot_start: '2030-01-07T15:00:00.000Z', slot_end: '2030-01-07T17:00:00.000Z', status: 'pending_payment' })
 
-  it('counts the active courts, from the earliest start to the latest end, with the first active court’s status and the booking’s expires_at', () => {
-    expect(groupCancelInput(own, [early, late], NOW)).toEqual({
+  it('is pending_payment only when every active court is pending: the span, the active count and the booking’s expires_at', () => {
+    expect(groupCancelInput(own, [early, latePending], NOW)).toEqual({
       status: 'pending_payment',
       expires_at: own.expires_at,
       slot_start: '2030-01-06T23:00:00.000Z',
       slot_end: '2030-01-07T17:00:00.000Z',
       courts: 2,
     })
+  })
+
+  it('takes the status of a court past pending when any is: a pending court beside a payment_submitted one is not cancellable', () => {
+    const input = groupCancelInput(own, [early, late], NOW)
+    expect(input.status).toBe('payment_submitted')
+    expect(input.slot_start).toBe('2030-01-06T23:00:00.000Z')
+    expect(input.slot_end).toBe('2030-01-07T17:00:00.000Z')
+    expect(input.courts).toBe(2)
+    expect(playerCancel(input, NOW)).toEqual({ kind: 'payment_sent' })
+  })
+
+  it('a confirmed court beside a pending one is also payment_sent', () => {
+    const confirmed = groupCourt({ reference_code: 'CB-CONF05', status: 'confirmed', slot_start: '2030-01-07T15:00:00.000Z', slot_end: '2030-01-07T17:00:00.000Z' })
+    expect(playerCancel(groupCancelInput(own, [early, confirmed], NOW), NOW)).toEqual({ kind: 'payment_sent' })
   })
 
   it('leaves out a cancelled court and one that has ended', () => {
@@ -103,13 +118,14 @@ describe('groupCancelInput', () => {
     })
   })
 
-  it('feeds playerCancel: the deadline is measured at the earliest active start, and a closed group has none', () => {
-    // Earliest active start 7 AM Manila (23:00Z); the venue's cutoff is 1 hour.
-    const check = playerCancel(groupCancelInput(own, [early, late], NOW), 1, NOW)
-    expect(check).toEqual({ kind: 'allowed', deadline: new Date('2030-01-06T22:00:00.000Z') })
-    // Inside the cutoff of the earliest court: closed for the whole group, even though the later court is far off.
-    expect(playerCancel(groupCancelInput(own, [early, late], new Date('2030-01-06T22:30:00.000Z')), 1, new Date('2030-01-06T22:30:00.000Z')))
-      .toEqual({ kind: 'closed', deadline: new Date('2030-01-06T22:00:00.000Z') })
-    expect(playerCancel(groupCancelInput(own, [groupCourt({ status: 'cancelled' })], NOW), 1, NOW)).toEqual({ kind: 'not_active' })
+  it('feeds playerCancel: a live all-pending group is allowed whatever its start; an expired hold or a cancelled group is not_active', () => {
+    expect(playerCancel(groupCancelInput(own, [early, latePending], NOW), NOW)).toEqual({ kind: 'allowed' })
+    // Inside what used to be the cutoff of the earliest court (22:30Z, start 23:00Z): still allowed, the hold is live.
+    const later = new Date('2030-01-06T22:30:00.000Z')
+    expect(playerCancel(groupCancelInput(own, [early, latePending], later), later)).toEqual({ kind: 'allowed' })
+    // Past the hold (expires_at 23:30Z).
+    const expired = new Date('2030-01-06T23:30:00.000Z')
+    expect(playerCancel(groupCancelInput(own, [early, latePending], expired), expired)).toEqual({ kind: 'not_active' })
+    expect(playerCancel(groupCancelInput(own, [groupCourt({ status: 'cancelled' })], NOW), NOW)).toEqual({ kind: 'not_active' })
   })
 })

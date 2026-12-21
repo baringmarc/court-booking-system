@@ -10,7 +10,7 @@
 -- timezone or hours gives the wrong answer.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(127);
+select plan(128);
 
 -- ---------------------------------------------------------------- helpers
 -- The HINT raised by a statement, or null when it succeeds.
@@ -380,36 +380,40 @@ declare
   v_id  uuid;
 begin
   insert into public.bookings (reference_code, court_id, user_id, guest_name, guest_email, during, total_amount,
-                               status, source, guest_token_hash, rejection_count)
+                               status, source, guest_token_hash, rejection_count, expires_at)
   values (v_ref, p_court, p_user, 'Test ' || p_label, 'guest@test.local', tstzrange(p_from, p_from + interval '1 hour'), 500,
-          p_status, 'online', case when p_token is null then null else sha256(convert_to(p_token, 'UTF8')) end, p_rej)
+          p_status, 'online', case when p_token is null then null else sha256(convert_to(p_token, 'UTF8')) end, p_rej,
+          case when p_status = 'pending_payment' then now() + interval '1 hour' end)
   returning id into v_id;
   insert into b values (p_label, v_id, v_ref);
 end $$;
 
-select pg_temp.mk('cA_own_ok',   'c0000000-0000-0000-0000-0000000000a3', '11111111-1111-1111-1111-111111111111', 'confirmed', now() + interval '2 hours');
-select pg_temp.mk('cA_sb_own',   'c0000000-0000-0000-0000-0000000000a3', '77777777-7777-7777-7777-777777777777', 'confirmed', now() + interval '4 hours');
-select pg_temp.mk('cA_guest',    'c0000000-0000-0000-0000-0000000000a3', null, 'confirmed', now() + interval '10 hours', 'tok-a');
+select pg_temp.mk('cA_own_ok',   'c0000000-0000-0000-0000-0000000000a3', '11111111-1111-1111-1111-111111111111', 'pending_payment', now() + interval '2 hours');
+select pg_temp.mk('cA_sb_own',   'c0000000-0000-0000-0000-0000000000a3', '77777777-7777-7777-7777-777777777777', 'pending_payment', now() + interval '4 hours');
+select pg_temp.mk('cA_guest',    'c0000000-0000-0000-0000-0000000000a3', null, 'pending_payment', now() + interval '10 hours', 'tok-a');
 select pg_temp.mk('cA_sa',       'c0000000-0000-0000-0000-0000000000a3', '11111111-1111-1111-1111-111111111111', 'confirmed', now() + interval '5 days');
 select pg_temp.mk('cA_noreason', 'c0000000-0000-0000-0000-0000000000a3', '11111111-1111-1111-1111-111111111111', 'confirmed', now() + interval '6 days');
 select pg_temp.mk('cA_sbadmin',  'c0000000-0000-0000-0000-0000000000a3', '11111111-1111-1111-1111-111111111111', 'confirmed', now() + interval '7 days');
 select pg_temp.mk('cA_pa',       'c0000000-0000-0000-0000-0000000000a3', '11111111-1111-1111-1111-111111111111', 'confirmed', now() + interval '8 days');
-select pg_temp.mk('cB_own_late', 'c0000000-0000-0000-0000-0000000000b3', '11111111-1111-1111-1111-111111111111', 'confirmed', now() + interval '2 hours');
-select pg_temp.mk('cB_own_ok',   'c0000000-0000-0000-0000-0000000000b3', '11111111-1111-1111-1111-111111111111', 'confirmed', now() + interval '60 hours');
-select pg_temp.mk('cB_guest',    'c0000000-0000-0000-0000-0000000000b3', null, 'confirmed', now() + interval '10 hours', 'tok-b');
+select pg_temp.mk('cB_own_late', 'c0000000-0000-0000-0000-0000000000b3', '11111111-1111-1111-1111-111111111111', 'pending_payment', now() + interval '2 hours');
+select pg_temp.mk('cB_own_ok',   'c0000000-0000-0000-0000-0000000000b3', '11111111-1111-1111-1111-111111111111', 'pending_payment', now() + interval '60 hours');
+select pg_temp.mk('cB_guest',    'c0000000-0000-0000-0000-0000000000b3', null, 'pending_payment', now() + interval '10 hours', 'tok-b');
 select pg_temp.mk('cB_sa',       'c0000000-0000-0000-0000-0000000000b3', '11111111-1111-1111-1111-111111111111', 'confirmed', now() + interval '5 days');
 select pg_temp.mk('cB_sb',       'c0000000-0000-0000-0000-0000000000b3', '11111111-1111-1111-1111-111111111111', 'confirmed', now() + interval '10 minutes');
+select pg_temp.mk('cB_paid',     'c0000000-0000-0000-0000-0000000000b3', '11111111-1111-1111-1111-111111111111', 'confirmed', now() + interval '20 hours');
 select pg_temp.mk('cB_pa',       'c0000000-0000-0000-0000-0000000000b3', '11111111-1111-1111-1111-111111111111', 'confirmed', now() + interval '6 days');
 
--- player P1: A's cutoff is 1 hour, B's is 48 hours
+-- player P1 (T55.1: no cutoff for a live unpaid hold, whatever the venue's cancel_cutoff_hours: A's is 1 hour, B's is 48)
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub": "11111111-1111-1111-1111-111111111111", "role": "authenticated"}', true);
 select is(pg_temp.val($$ select public.cancel_booking(p_booking_id => (select id from b where label = 'cA_own_ok'))::text $$), 'cancelled',
-  'A: a player cancels 2 hours ahead (A''s cutoff is 1 hour)');
-select is(pg_temp.hint_of($$ select public.cancel_booking(p_booking_id => (select id from b where label = 'cB_own_late')) $$), 'cutoff_passed',
-  'B: the same 2 hours ahead is past B''s 48-hour cutoff');
+  'A: a player cancels an unpaid hold 2 hours ahead');
+select is(pg_temp.val($$ select public.cancel_booking(p_booking_id => (select id from b where label = 'cB_own_late'))::text $$), 'cancelled',
+  'B: an unpaid hold 2 hours ahead is cancelled although B''s cancel_cutoff_hours is 48');
+select is(pg_temp.hint_of($$ select public.cancel_booking(p_booking_id => (select id from b where label = 'cB_paid')) $$), 'payment_sent',
+  'B: a confirmed booking is payment_sent for its player');
 select is(pg_temp.val($$ select public.cancel_booking(p_booking_id => (select id from b where label = 'cB_own_ok'))::text $$), 'cancelled',
-  'B: a player cancels 60 hours ahead (past B''s 48-hour cutoff)');
+  'B: a player cancels an unpaid hold 60 hours ahead');
 
 -- staff B: a normal player at venue A, an admin at venue B
 set local role authenticated;
@@ -419,7 +423,7 @@ select is(pg_temp.hint_of($$ select public.cancel_booking(p_booking_id => (selec
 select is(pg_temp.val($$ select public.cancel_booking(p_booking_id => (select id from b where label = 'cA_sb_own'))::text $$), 'cancelled',
   'staff of B cancel their own venue A booking as a player, without a reason');
 select is(pg_temp.val($$ select public.cancel_booking(p_booking_id => (select id from b where label = 'cB_sb'), p_reason => 'Court flooded')::text $$), 'cancelled',
-  'staff of B cancel a venue B booking 10 minutes before it starts (admins skip the cutoff)');
+  'staff of B cancel a venue B booking 10 minutes before it starts (admins have no cutoff)');
 
 -- staff A
 select set_config('request.jwt.claims', '{"sub": "22222222-2222-2222-2222-222222222222", "role": "authenticated"}', true);
@@ -437,13 +441,13 @@ select is(pg_temp.val($$ select public.cancel_booking(p_booking_id => (select id
 select is(pg_temp.val($$ select public.cancel_booking(p_booking_id => (select id from b where label = 'cB_pa'), p_reason => 'Platform')::text $$), 'cancelled',
   'a platform admin cancels a venue B booking');
 
--- guests with a token: the cutoff is the booking's venue's
+-- guests with a token: no cutoff either
 set local role anon;
 select set_config('request.jwt.claims', '{"role": "anon"}', true);
-select is(pg_temp.hint_of($$ select public.cancel_booking(p_reference_code => (select ref from b where label = 'cB_guest'), p_token => 'tok-b') $$), 'cutoff_passed',
-  'B: a guest 10 hours ahead is inside B''s 48-hour cutoff');
+select is(pg_temp.val($$ select public.cancel_booking(p_reference_code => (select ref from b where label = 'cB_guest'), p_token => 'tok-b')::text $$), 'cancelled',
+  'B: a guest cancels an unpaid hold 10 hours ahead although B''s cancel_cutoff_hours is 48');
 select is(pg_temp.val($$ select public.cancel_booking(p_reference_code => (select ref from b where label = 'cA_guest'), p_token => 'tok-a')::text $$), 'cancelled',
-  'A: a guest 10 hours ahead is outside A''s 1-hour cutoff');
+  'A: a guest cancels an unpaid hold 10 hours ahead');
 
 reset role;
 select is((select cancelled_by_venue::text from public.bookings where id = (select id from b where label = 'cA_sa')), 'true',

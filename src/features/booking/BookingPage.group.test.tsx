@@ -9,7 +9,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { authState } from '../../test/authState'
 import { AuthContext } from '../auth/AuthContext'
-import { fetchPaymentAccounts } from '../venue/api'
+import { fetchPaymentAccounts, fetchSocialLinks } from '../venue/api'
 import { fetchVenueSettings, type VenueSettings } from '../catalog/api'
 import { cancelBooking, fetchGuestBooking, fetchOwnBooking, type BookingDetail, type BookingGroup } from './api'
 import { BookingPage } from './BookingPage'
@@ -21,7 +21,7 @@ vi.mock('./api', async (importOriginal) => ({
   cancelBooking: vi.fn(),
 }))
 vi.mock('../catalog/api', async (importOriginal) => ({ ...(await importOriginal<object>()), fetchVenueSettings: vi.fn() }))
-vi.mock('../venue/api', async (importOriginal) => ({ ...(await importOriginal<object>()), fetchPaymentAccounts: vi.fn() }))
+vi.mock('../venue/api', async (importOriginal) => ({ ...(await importOriginal<object>()), fetchPaymentAccounts: vi.fn(), fetchSocialLinks: vi.fn() }))
 
 const REF = 'CB-PART02'
 const TOKEN = 'secret-token'
@@ -72,6 +72,7 @@ beforeEach(() => {
   vi.mocked(fetchPaymentAccounts).mockReset().mockResolvedValue([
     { id: 'a1', label: 'GCash', account_name: 'Claudex Courts', account_number: '0917 000 0000', qr_path: null, position: 0 },
   ])
+  vi.mocked(fetchSocialLinks).mockReset().mockResolvedValue([])
   vi.mocked(fetchGuestBooking).mockReset().mockResolvedValue(opened())
   vi.mocked(fetchOwnBooking).mockReset().mockResolvedValue(opened())
   vi.mocked(cancelBooking).mockReset().mockResolvedValue(undefined)
@@ -101,12 +102,12 @@ describe('BookingPage for a group', () => {
     expect(await screen.findByLabelText('Amount paid')).toHaveValue(1060)
   })
 
-  it('says "Cancel all bookings", with the deadline at the earliest active start (6 AM Jan 7 = 1 hour before 7 AM)', async () => {
+  it('says "Cancel all bookings" and "until you send payment", with no deadline (T55.2)', async () => {
     renderPage()
     expect(await screen.findByRole('button', { name: 'Cancel all bookings' })).toBeInTheDocument()
     expect(screen.getByText('This cancels all 2 bookings.')).toBeInTheDocument()
-    // The opened court starts at 11 PM; measuring from it would say 10:00 PM.
-    expect(screen.getByText(/You can cancel online until Mon, Jan 7, 6:00 AM/)).toBeInTheDocument()
+    expect(screen.getByText('You can cancel online until you send payment.')).toBeInTheDocument()
+    expect(screen.queryByText(/cancel online until Mon/)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Cancel booking' })).not.toBeInTheDocument()
   })
 
@@ -122,14 +123,39 @@ describe('BookingPage for a group', () => {
 
   it('counts only the courts still active: one court left reads as a single cancel', async () => {
     vi.mocked(fetchGuestBooking).mockResolvedValue(opened({
-      status: 'confirmed', expires_at: null,
-      group: { ...group, bookings: [{ ...group.bookings[0], status: 'cancelled' }, { ...group.bookings[1], status: 'confirmed' }] },
+      group: { ...group, bookings: [{ ...group.bookings[0], status: 'cancelled' }, { ...group.bookings[1], status: 'pending_payment' }] },
     }))
     renderPage()
     expect(await screen.findByRole('heading', { name: 'Your courts' })).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: 'Cancel booking' })).toBeInTheDocument()
     expect(screen.queryByText(/This cancels all/)).not.toBeInTheDocument()
-    expect(screen.getByText(/You can cancel online until Mon, Jan 7, 10:00 PM/)).toBeInTheDocument()
+    expect(screen.getByText('You can cancel online until you send payment.')).toBeInTheDocument()
+  })
+
+  it('a group with one court past pending (proof sent) offers no cancel, but the change-time note while it has not started (T55.2)', async () => {
+    vi.mocked(fetchGuestBooking).mockResolvedValue(opened({
+      status: 'payment_submitted',
+      group: { ...group, bookings: [{ ...group.bookings[0], status: 'pending_payment' }, { ...group.bookings[1], status: 'payment_submitted' }] },
+    }))
+    renderPage()
+    expect(await screen.findByRole('heading', { name: 'Need to change your time?' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Cancel (all )?bookings?$/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Need to cancel?' })).not.toBeInTheDocument()
+  })
+
+  it('a paid group whose earliest active court has started shows neither card (T55.2)', async () => {
+    const started = '2020-01-01T00:00:00.000Z'
+    vi.mocked(fetchGuestBooking).mockResolvedValue(opened({
+      status: 'confirmed', expires_at: null,
+      group: { ...group, bookings: [
+        { ...group.bookings[0], status: 'confirmed', slot_start: started, slot_end: '2099-01-01T00:00:00.000Z' },
+        { ...group.bookings[1], status: 'confirmed' },
+      ] },
+    }))
+    renderPage()
+    expect(await screen.findByRole('heading', { name: 'Your courts' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Need to change your time?' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Need to cancel?' })).not.toBeInTheDocument()
   })
 
   it('reads the signed-in owner’s group through the owner path too', async () => {

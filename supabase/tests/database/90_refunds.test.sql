@@ -13,7 +13,7 @@
 -- its own assertion instead of aborting the transaction.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(157);
+select plan(160);
 
 -- ---------------------------------------------------------------------------
 -- Helpers
@@ -268,21 +268,26 @@ select pg_temp.pay('c_1', 'gcash', 800);
 -- ---------------------------------------------------------------------------
 set local role anon;
 select set_config('request.jwt.claims', '{"role": "anon"}', true);
-select is(public.cancel_booking(p_reference_code => (select ref from b where label = 'g_tok'), p_token => 'tok-g_tok', p_reason => 'Rain'),
-  'cancelled'::public.booking_status, 'a player cancels with the guest token');
+-- T55.1: a player or guest can no longer cancel a paid booking (payment_sent), so the refunds below come from staff cancels.
+select is(pg_temp.hint_of($$ select public.cancel_booking(p_reference_code => (select ref from b where label = 'g_tok'), p_token => 'tok-g_tok', p_reason => 'Rain') $$),
+  'payment_sent', 'a guest with the token cannot cancel a paid booking');
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub": "11111111-1111-1111-1111-111111111111", "role": "authenticated"}', true);
-select is(public.cancel_booking((select id from b where label = 'g_acct')), 'cancelled'::public.booking_status, 'a player cancels with their account');
-select is(public.cancel_booking((select id from b where label = 'g_pend')), 'cancelled'::public.booking_status, 'a player cancels a booking with a pending proof');
-select is(public.cancel_booking((select id from b where label = 'g_none')), 'cancelled'::public.booking_status, 'a player cancels a booking with no payment');
-select is(public.cancel_booking((select id from b where label = 'g_del')), 'cancelled'::public.booking_status, 'a player cancels the booking that is deleted later');
-select is(pg_temp.hint_of($$ select public.cancel_booking((select id from b where label = 'g_acct')) $$), 'not_cancellable', 'cancelling twice is refused');
+select is(pg_temp.hint_of($$ select public.cancel_booking((select id from b where label = 'g_acct')) $$), 'payment_sent', 'a player cannot cancel a booking with an approved payment');
+select is(pg_temp.hint_of($$ select public.cancel_booking((select id from b where label = 'g_pend')) $$), 'payment_sent', 'a player cannot cancel a booking with a pending proof');
 
 select set_config('request.jwt.claims', '{"sub": "22222222-2222-2222-2222-222222222222", "role": "authenticated"}', true);
+select is(pg_temp.q($$ select public.cancel_booking((select id from b where label = 'g_tok'), p_reason => 'Rain')::text $$), 'cancelled', 'staff cancel the guest''s booking with an approved payment');
+select is(pg_temp.q($$ select public.cancel_booking((select id from b where label = 'g_acct'), p_reason => 'Rain')::text $$), 'cancelled', 'staff cancel a player''s booking with an approved payment');
+select is(pg_temp.q($$ select public.cancel_booking((select id from b where label = 'g_pend'), p_reason => 'Rain')::text $$), 'cancelled', 'staff cancel a booking with a pending proof');
+select is(pg_temp.q($$ select public.cancel_booking((select id from b where label = 'g_none'), p_reason => 'Rain')::text $$), 'cancelled', 'staff cancel a booking with no payment');
+select is(pg_temp.q($$ select public.cancel_booking((select id from b where label = 'g_del'), p_reason => 'Rain')::text $$), 'cancelled', 'staff cancel the booking that is deleted later');
 select is(public.cancel_booking((select id from b where label = 'g_staff'), p_reason => 'Court flooded'), 'cancelled'::public.booking_status, 'staff cancel a booking with a reason');
 select is(public.cancel_booking((select id from b where label = 'g_pm'), p_reason => 'Court flooded'), 'cancelled'::public.booking_status, 'staff cancel an online-paid booking');
 select is(public.cancel_booking((select id from b where label = 'g_zero'), p_reason => 'Court flooded'), 'cancelled'::public.booking_status, 'staff cancel a booking whose payment was 0');
+select set_config('request.jwt.claims', '{"sub": "11111111-1111-1111-1111-111111111111", "role": "authenticated"}', true);
+select is(pg_temp.hint_of($$ select public.cancel_booking((select id from b where label = 'g_acct')) $$), 'not_cancellable', 'cancelling twice is refused');
 select set_config('request.jwt.claims', '{"sub": "77777777-7777-7777-7777-777777777777", "role": "authenticated"}', true);
 select is((select count(*)::int from (select public.cancel_booking(id, p_reason => 'Closed') from b where label in ('b_1', 'b_2', 'b_3')) x), 3,
   'staff of venue B cancel their three bookings');
@@ -290,13 +295,13 @@ select set_config('request.jwt.claims', '{"sub": "88888888-8888-8888-8888-888888
 select is(public.cancel_booking((select id from b where label = 'c_1'), p_reason => 'Closed'), 'cancelled'::public.booking_status, 'staff of venue C cancel their booking');
 reset role;
 
-select is(pg_temp.rf('g_tok'), 'owed|500.00|-|-|-|-|-', 'guest-token cancel: one owed refund of the approved payment (no staff user yet)');
+select is(pg_temp.rf('g_tok'), 'owed|500.00|-|-|-|-|-', 'staff cancel of a guest booking: one owed refund of the approved payment (no staff user yet)');
 select is(pg_temp.q($$ select (r.venue_id = 'a0000000-0000-0000-0000-0000000090a1' and r.booking_id = b.id and r.payment_id = p.id
       and r.created_at is not null and r.updated_at is not null)::text
     from public.refunds r join b on b.id = r.booking_id join public.payments p on p.id = r.payment_id
     where b.label = 'g_tok' and p.review_status = 'approved' $$),
   'true', 'the refund points at the venue, the booking and the approved payment');
-select is(pg_temp.rf('g_acct'), 'owed|300.00|-|-|-|-|-', 'account cancel: one owed refund');
+select is(pg_temp.rf('g_acct'), 'owed|300.00|-|-|-|-|-', 'staff cancel of a player booking: one owed refund');
 select is(pg_temp.rf('g_staff'), 'owed|400.00|-|-|-|-|-', 'staff cancel: one owed refund');
 select is(pg_temp.rf('g_pm'), 'owed|500.00|-|-|-|-|-', 'an approved PayMongo payment is refunded on cancel too');
 select is(pg_temp.nref('g_zero'), '0', 'a payment of 0 gets no refund');

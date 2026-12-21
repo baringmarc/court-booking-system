@@ -211,7 +211,7 @@ Rules:
   - A wrong token, an unknown id and another player's booking must all raise the same `not_found`, as `get_guest_booking` does.
   - The guest path (ref + token) must never count as admin, even if the caller happens to be a signed-in admin. Only the session path checks `private.is_admin()`.
   - Admins can cancel "any time" (SPEC §4), but cancelling a booking that has already ended would rewrite history. Limit admins to bookings that haven't ended.
-- **Recommendation:** see the DB plan below. Players and guests can cancel active bookings until the cutoff, admins until the booking ends, and admins must give a reason because the player sees it. Payment rows are never touched, and the admin view shows "cancelled after payment" so staff know to settle any refund outside the app.
+- **Recommendation:** see the DB plan below. Players and guests can cancel active bookings until the cutoff _(superseded 2026-12-21, M55: only while unpaid, no cutoff)_, admins until the booking ends, and admins must give a reason because the player sees it. Payment rows are never touched, and the admin view shows "cancelled after payment" so staff know to settle any refund outside the app.
 
 ### Claiming guest bookings (verified email)
 - **Status:** Decided (SPEC §10, 2026-10-17)
@@ -277,7 +277,7 @@ All functions are `security definer`, `set search_path = ''`, and follow RPC con
      - **Guest path** (`p_token` given): match ref + `sha256(token)`, the same way `get_guest_booking` does. It never counts as admin.
      - **Session path** (`p_booking_id`): admin, or `user_id = auth.uid()`. Anything else is `not_found`.
      - Lock the row `for update`. The effective status must be active, otherwise `not_cancellable`.
-     - Player or guest: `now() <= lower(during) - cutoff`, otherwise `cutoff_passed`. Admin: `now() < upper(during)`, otherwise `booking_ended`, and a reason is required (`reason_required`).
+     - Player or guest: `now() <= lower(during) - cutoff`, otherwise `cutoff_passed` _(superseded 2026-12-21, M55 T55.1: no cutoff; only a live unpaid hold, otherwise `payment_sent`; SPEC §4)_. Admin: `now() < upper(during)`, otherwise `booking_ended`, and a reason is required (`reason_required`).
      - Sets `status = 'cancelled'`, `cancelled_at = now()`, `cancel_reason`, `cancelled_by` and `cancelled_by_venue` as above. Payment rows aren't touched.
      - When both `p_token` and `p_booking_id` are given, the guest path wins. When neither is, it's `not_found`. An admin cancelling through the session path always needs a reason, even for their own player booking.
 2. **Migration `claim_guest_bookings`** (T5.4)

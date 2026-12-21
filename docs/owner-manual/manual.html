@@ -49,7 +49,7 @@
 <li><b>Your normal hourly price</b> for each court, plus any peak or off-peak prices and the hours they apply.</li>
 <li><b>Your weekly opening hours</b>, including regular breaks such as lunch or maintenance.</li>
 <li><b>Where players should pay:</b> the GCash, Maya or bank account name and number you check every day, and a QR code screenshot if you have one.</li>
-<li><b>Your rules:</b> how far ahead players may book, how long they have to pay, and how late they may cancel.</li>
+<li><b>Your rules:</b> how far ahead players may book and how long they have to pay.</li>
 <li>Optional: <b>photos</b> of each court and a wide <b>banner</b> photo of the venue, your address and a Google Maps link, and your Facebook or Instagram page.</li>
 </ul>
 <div class="tip"><b>Use a computer for setup if you can</b>Everything works on a phone, but setting hours and prices is quicker on a larger screen. Daily tasks are easy on a phone.</div>
@@ -91,7 +91,8 @@
 </table>
 <div class="tip"><b>What happens next</b>Check that ₱410 reached your account before approving the proof. The ₱10 fee appears in Reports and is included in the venue’s monthly statement.</div>
 <h3>If a confirmed booking is cancelled</h3>
-<table><tr><th>Who cancels</th><th>Booking fee</th><th>Refund</th></tr><tr><td>Venue</td><td>Credited on your statement</td><td>Recorded as owed; you pay it back, then mark it refunded (page <span data-ref="refunds"></span>)</td></tr><tr><td>Player</td><td>Still owed to Plotline</td><td>Recorded as owed; you decide, then mark it refunded or not refunded (page <span data-ref="refunds"></span>)</td></tr></table>
+<p>Players can cancel online only before they send payment. Once they have paid, they contact you, and you move the booking or cancel it.</p>
+<table><tr><th>Who cancels</th><th>Booking fee</th><th>Refund</th></tr><tr><td>Venue</td><td>Credited on your statement</td><td>Recorded as owed; you pay it back, then mark it refunded (page <span data-ref="refunds"></span>)</td></tr></table>
 <p class="next">Next: <a href="#access">Sign in to your venue →</a></p>
 </article>
 
@@ -104,7 +105,7 @@
 <li>On <b>Set your password</b>, type a new password (at least 8 characters) in both boxes and select <b>Set password</b>. The Dashboard opens.</li>
 <li>Bookmark the page. Next time, sign in at your venue’s address ending in <b>/admin/login</b> with your email and this password.</li>
 </ol>
-<figure style="--h:150px"><img src="screens/set-password.jpg" alt="Set your password form with New password, Confirm password, Set password and Skip for now"><figcaption>Avoid <b>Skip for now</b>: without a password you will need to use <b>Forgot your password?</b> on the sign-in page to get back in.</figcaption></figure>
+<figure style="--h:138px"><img src="screens/set-password.jpg" alt="Set your password form with New password, Confirm password, Set password and Skip for now"><figcaption>Avoid <b>Skip for now</b>: without a password you will need to use <b>Forgot your password?</b> on the sign-in page to get back in.</figcaption></figure>
 <h3>Already have a password</h3>
 <p>Go to your venue’s admin address and sign in with your usual email and password. Until the venue is published, the page is titled <b>Staff sign in</b>.</p>
 <p>Forgot your password, or never set one (for example, you signed up with Google)? Select <b>Forgot your password?</b> under the form, enter your email and select <b>Email me a reset link</b>. In the email, select <b>Reset password</b>, then <b>Continue to reset your password</b>, and choose a new password.</p>
@@ -243,16 +244,16 @@
 
 <article id="rules" data-section="Set up and publish">
 <h2>Booking rules</h2>
-<p class="lede"><b>Settings → Booking Rules</b> decides how far ahead players book, how long they have to pay and when they can cancel.</p>
-<figure style="--h:250px"><img src="screens/rules.jpg" alt="Booking rules form showing the defaults: 30 days, 60 minutes, 1 hour and 2 rejections"></figure>
+<p class="lede"><b>Settings → Booking Rules</b> decides how far ahead players book, how long they have to pay and how many proofs you can reject.</p>
+<figure style="--h:232px"><img src="screens/rules.jpg" alt="Booking rules form showing the defaults: 30 days, 60 minutes and 2 rejections"></figure>
 <table>
 <tr><th>Rule</th><th>Allowed</th><th>What it means</th></tr>
 <tr><td><b>Booking window</b></td><td>1–365 days</td><td>30 = today plus the next 30 days.</td></tr>
 <tr><td><b>Payment hold</b></td><td>5–1,440 min</td><td>Time to upload proof before the booking expires and the slot reopens.</td></tr>
-<tr><td><b>Cancellation cutoff</b></td><td>0–168 h</td><td>After this, players must contact you to cancel. You can always cancel.</td></tr>
 <tr><td><b>Proof rejections allowed</b></td><td>1–10</td><td>Rejections before the booking is rejected for good. Until then, each rejection gives the player a fresh hold to try again.</td></tr>
 </table>
 <div class="tip"><b>Choosing a payment hold</b>Allow enough time for a transfer and a screenshot, but not so long that unpaid holds block your busiest hours. 30–60 minutes suits most venues.</div>
+<p>Players can cancel online only while a booking is unpaid. Once they send payment, they contact you to change their time, and you move or cancel the booking (page <span data-ref="bookings"></span>).</p>
 </article>
 
 <article id="dashboard" data-section="Every day">
@@ -315,9 +316,9 @@
 <p>Open the booking before it ends. Under <b>Cancel booking</b>, write a reason and select <b>Cancel booking</b>. The player sees the reason and the time becomes free. Cancel any moved part separately.</p>
 <table>
 <tr><th>Who cancels</th><th>Booking fee</th><th>Refund to player</th></tr>
-<tr><td>You (the venue)</td><td>Credited back to you on your statement</td><td rowspan="2">Recorded as owed; you pay it back and mark it refunded (page <span data-ref="refunds"></span>)</td></tr>
-<tr><td>The player</td><td>Still owed to Plotline</td></tr>
+<tr><td>You (the venue)</td><td>Credited back to you on your statement</td><td>Recorded as owed; you pay it back and mark it refunded (page <span data-ref="refunds"></span>)</td></tr>
 </table>
+<p>Players can't cancel a paid booking themselves: they contact you, and you move it or cancel it here.</p>
 </article>
 
 <article id="walk-ins" data-section="Every day">

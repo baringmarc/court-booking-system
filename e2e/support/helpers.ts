@@ -273,9 +273,12 @@ export async function openFullDayTimeline(dayView: Locator) {
 }
 
 /**
- * H33: call before opening the walk-in form that picks `walkInNowSlot`. In the hour's last 2 minutes it waits until
- * the next hour has begun (plus 1 s), extending the test's timeout by the wait, so the walk-in is never submitted
- * as its hour ends (`slot_started`).
+ * H33, H35: call before opening the walk-in form that picks `walkInNowSlot`. In an hour's last 2 minutes or first 30 s
+ * it waits until 30 s past the top of the hour (plus 1 s), extending the test's timeout by the wait. So the walk-in is
+ * never submitted as its hour ends, and the form's "now", which follows the dashboard's 30 s clock
+ * (`DASHBOARD_CLOCK_MS`), has left the ended hour (`slot_started`, "That time has already started").
+ * When it doesn't wait, the walk-in must still be submitted before the 2-minute margin runs out, so a caller's test
+ * timeout must stay at most 2 minutes (the callers use the 60 s default or 120 s); a longer one needs a wider margin.
  */
 export async function waitOutHourEnd(): Promise<void> {
   const wait = hourEndWaitMs(new Date())

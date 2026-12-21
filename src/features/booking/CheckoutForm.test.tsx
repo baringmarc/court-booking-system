@@ -94,29 +94,24 @@ describe('CheckoutForm', () => {
     expect(screen.queryByRole('button', { name: 'Confirm booking' })).not.toBeInTheDocument()
   })
 
-  it.each([
-    [24, 'Free online cancellation until 24 hours before your start time'],
-    [1, 'Free online cancellation until 1 hour before your start time'],
-    [0, 'Free online cancellation until your start time'],
-  ])('discloses the cancellation cutoff for %i hours', (hours, text) => {
-    render(<CheckoutForm initial={empty} isGuest pending={false} onSubmit={vi.fn()} cancelCutoffHours={hours} />)
-    expect(screen.getByText(text, { exact: false })).toBeInTheDocument()
-    expect(screen.getByText('Refunds for paid bookings are arranged with the venue.', { exact: false })).toBeInTheDocument()
+  const DISCLOSURE = 'You can cancel online until you send payment. After that, contact the venue to change your time.'
+
+  it('always shows the cancellation disclosure above the submit button (T55.2)', () => {
+    render(<CheckoutForm initial={empty} isGuest pending={false} onSubmit={vi.fn()} />)
+    const note = screen.getByText(DISCLOSURE)
+    const submit = screen.getByRole('button', { name: 'Reserve and continue to payment' })
+    expect(note.compareDocumentPosition(submit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('does not say "1 hours" for a one-hour cutoff', () => {
-    render(<CheckoutForm initial={empty} isGuest pending={false} onSubmit={vi.fn()} cancelCutoffHours={1} />)
-    expect(screen.queryByText(/1 hours/)).not.toBeInTheDocument()
-  })
-
-  it('shows no cancellation disclosure when the cutoff is not given', () => {
+  it('has dropped the cutoff and refund sentences', () => {
     render(<CheckoutForm initial={empty} isGuest pending={false} onSubmit={vi.fn()} />)
     expect(screen.queryByText(/Free online cancellation/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Refunds for paid bookings/)).not.toBeInTheDocument()
   })
 
   it('keeps "Reserving…" on the pending button with the disclosure shown', () => {
-    render(<CheckoutForm initial={empty} isGuest pending onSubmit={vi.fn()} cancelCutoffHours={24} />)
+    render(<CheckoutForm initial={empty} isGuest pending onSubmit={vi.fn()} />)
     expect(screen.getByRole('button', { name: 'Reserving…' })).toBeDisabled()
-    expect(screen.getByText(/Free online cancellation until 24 hours/)).toBeInTheDocument()
+    expect(screen.getByText(DISCLOSURE)).toBeInTheDocument()
   })
 })

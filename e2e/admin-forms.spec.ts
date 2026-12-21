@@ -24,14 +24,14 @@ test('the booking rules fields sit one per row at every width without stretched 
   const admin = await createAdmin()
   await logInAdmin(page, admin.email, admin.password, '/admin/settings/booking')
   await expect(page.getByRole('heading', { name: 'Booking rules', exact: true })).toBeVisible()
-  const labels = ['Booking window', 'Payment hold', 'Cancellation cutoff', 'Proof rejections allowed']
+  const labels = ['Booking window', 'Payment hold', 'Proof rejections allowed']
 
   for (const width of [360, 820, 1280]) {
     await page.setViewportSize({ width, height: 900 })
     await expect.poll(async () => {
       const boxes = await Promise.all(labels.map((label) => page.getByLabel(label, { exact: true }).boundingBox()))
       const tops = boxes.map((box) => Math.round(box?.y ?? -1))
-      return new Set(tops).size === 4 && tops.every((top, i) => i === 0 || top > tops[i - 1])
+      return new Set(tops).size === 3 && tops.every((top, i) => i === 0 || top > tops[i - 1])
     }, `${width}px one per row`).toBe(true)
   }
   await page.setViewportSize({ width: 1280, height: 900 })

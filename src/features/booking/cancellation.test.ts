@@ -8,37 +8,37 @@ const booking = (overrides: Partial<{ status: 'pending_payment' | 'payment_submi
 })
 const at = (iso: string) => new Date(iso)
 
-describe('playerCancel', () => {
-  it('allows cancelling before the cutoff and returns the deadline', () => {
-    expect(playerCancel(booking(), 1, at('2030-01-07T08:00:00.000Z'))).toEqual({ kind: 'allowed', deadline: at('2030-01-07T09:00:00.000Z') })
+describe('playerCancel (T55.2: players cancel only a live unpaid hold)', () => {
+  const hold = (expires_at = '2030-01-07T08:30:00.000Z') => booking({ status: 'pending_payment', expires_at })
+
+  it('allows a live hold', () => {
+    expect(playerCancel(hold(), at('2030-01-07T08:00:00.000Z'))).toEqual({ kind: 'allowed' })
   })
 
-  it('still allows it exactly at the deadline', () => {
-    expect(playerCancel(booking(), 1, at('2030-01-07T09:00:00.000Z')).kind).toBe('allowed')
+  it('allows a live hold whatever its start: even inside the old cutoff and after the start', () => {
+    expect(playerCancel(hold('2030-01-07T09:45:00.000Z'), at('2030-01-07T09:30:00.000Z'))).toEqual({ kind: 'allowed' })
+    expect(playerCancel(hold('2030-01-07T10:30:00.000Z'), at('2030-01-07T10:15:00.000Z'))).toEqual({ kind: 'allowed' })
   })
 
-  it('closes one millisecond after the deadline', () => {
-    expect(playerCancel(booking(), 1, at('2030-01-07T09:00:00.001Z'))).toEqual({ kind: 'closed', deadline: at('2030-01-07T09:00:00.000Z') })
+  it('a hold is live up to, not at, expires_at', () => {
+    expect(playerCancel(hold('2030-01-07T08:00:00.001Z'), at('2030-01-07T08:00:00.000Z')).kind).toBe('allowed')
+    expect(playerCancel(hold('2030-01-07T08:00:00.000Z'), at('2030-01-07T08:00:00.000Z')).kind).toBe('not_active')
   })
 
-  it('uses the venue cutoff setting', () => {
-    expect(playerCancel(booking(), 0, at('2030-01-07T09:59:59.000Z')).kind).toBe('allowed')
-    expect(playerCancel(booking(), 24, at('2030-01-06T10:00:01.000Z')).kind).toBe('closed')
-  })
-
-  it('treats a live hold and a submitted proof as cancellable', () => {
-    const now = at('2030-01-07T08:00:00.000Z')
-    expect(playerCancel(booking({ status: 'pending_payment', expires_at: '2030-01-07T08:30:00.000Z' }), 1, now).kind).toBe('allowed')
-    expect(playerCancel(booking({ status: 'payment_submitted' }), 1, now).kind).toBe('allowed')
+  it('a submitted proof and a confirmed booking that has not ended are payment_sent, early or late', () => {
+    for (const now of ['2030-01-06T20:00:00.000Z', '2030-01-07T09:59:00.000Z', '2030-01-07T11:59:59.000Z']) {
+      expect(playerCancel(booking({ status: 'payment_submitted' }), at(now))).toEqual({ kind: 'payment_sent' })
+      expect(playerCancel(booking(), at(now))).toEqual({ kind: 'payment_sent' })
+    }
   })
 
   it('offers nothing for bookings that no longer hold the slot', () => {
     const now = at('2030-01-07T08:00:00.000Z')
-    expect(playerCancel(booking({ status: 'pending_payment', expires_at: '2030-01-07T07:59:00.000Z' }), 1, now).kind).toBe('not_active')
+    expect(playerCancel(booking({ status: 'pending_payment', expires_at: '2030-01-07T07:59:00.000Z' }), now)).toEqual({ kind: 'not_active' })
     for (const status of ['cancelled', 'expired', 'rejected'] as const) {
-      expect(playerCancel(booking({ status }), 1, now).kind).toBe('not_active')
+      expect(playerCancel(booking({ status }), now)).toEqual({ kind: 'not_active' })
     }
-    expect(playerCancel(booking(), 1, at('2030-01-07T12:00:00.000Z')).kind).toBe('not_active') // completed
+    expect(playerCancel(booking(), at('2030-01-07T12:00:00.000Z'))).toEqual({ kind: 'not_active' }) // completed
   })
 })
 

@@ -16,10 +16,9 @@ Send this over Messenger or email. A message with photos is fine; we type it in.
 2. **Courts:** each court's name and sport.
 3. **Opening hours** for each day, and any breaks or closed days.
 4. **Rates** per court, with peak and off-peak hours and prices if they differ.
-5. **Booking rules** (the four fields under Settings → Booking Rules):
+5. **Booking rules** (the three fields under Settings → Booking Rules):
    - **Booking window**: how many days ahead players can book.
    - **Payment hold**: how many minutes a player has to pay and upload proof.
-   - **Cancellation cutoff**: how many hours before the start a player can still cancel.
    - **Proof rejections allowed**: how many times a proof can be rejected before the booking is released.
 6. **Where players pay:** each payment account's label (GCash, Maya, BPI…), account name, account or mobile number, and the QR image if they have one; plus anything the venue wants added to the **payment instructions** players see after booking (every venue starts with Plotline’s default, T51.1).
 7. **Owner email**, and the email of each staff member who needs their own admin account.
@@ -38,7 +37,7 @@ Start the stopwatch; log minutes per stage.
    - **Courts** → **Add court**: **Name**, **Sport**, **Default hourly rate**.
    - **Schedule** → **Opening hours**, then **Prices** for peak and off-peak rates.
    - **Settings** → **Payment Setup** → **Add an account** (**Label**, **Account name**, **Account or mobile number**, **QR code**); the **Payment instructions** start as Plotline’s default, so edit them only if the venue asked for changes.
-   - **Settings** → **Booking Rules**: the four fields from the intake.
+   - **Settings** → **Booking Rules**: the three fields from the intake.
    - **Settings** → **Venue Profile** for the name, location and contact details; **Website Appearance** for the **Venue logo** and **Home page banner**; court **Photos** on each court's page.
 5. **Publish:** when the checklist shows every required item done, **Publish venue**.
 6. **Keep it private:** don't share the link. In the console's venue panel, **Showcase** stays **Not approved** (don't press **Approve showcase**). Players can book once the venue is published, so the link stays between us and the owner until the launch.
@@ -65,7 +64,7 @@ A 20–30 minute call or visit. Staff invites first: in the console's venue pane
 
 Then:
 
-1. Cancel the test booking.
+1. Cancel the test booking in **Bookings** (players can cancel online only while a booking is unpaid, so a confirmed one is cancelled by staff).
 2. Announce the booking link with the owner (their page, and the booking QR card in the admin sidebar).
 3. If the owner wants to appear on Plotline's public site, **Approve showcase** in the console's venue panel (only active, approved venues are listed).
 
