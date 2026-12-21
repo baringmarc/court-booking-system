@@ -8,9 +8,13 @@
 //      with backoff, `failed` after 5 attempts)
 //   4. Resend's daily or monthly quota (429) -> finish_email deferred for that row and the rest of the batch (pending
 //      again after the next UTC midnight, the attempt not spent), and the run stops claiming (T30.3)
+//   5. then the owner alerts (M56, T56.2): claim_owner_alerts -> "N payments waiting for confirmation" to each owner, from
+//      Plotline, finished through finish_owner_alert with the same rules (a count of 0 is skipped); none are claimed once
+//      the quota stopped the booking emails (_shared/ownerAlerts.ts)
 import { withSupabase } from 'npm:@supabase/server@1'
 import { emailAction, emailTransport, fromFor, sendEmail, sendOrder, workerAuthorized, workerSecret } from '../_shared/email.ts'
 import { renderEmail, type BookingStatus, type EmailData, type EmailKind } from '../_shared/emailTemplates.ts'
+import { ownerAlertFrom, sendOwnerAlerts, type ClaimedOwnerAlert, type OwnerAlertRun } from '../_shared/ownerAlerts.ts'
 import { bookingCalendarFile } from '../_shared/calendarFile.ts'
 import { venueSiteBase } from '../_shared/venueSite.ts'
 import * as Sentry from 'npm:@sentry/deno@10.76.2'
@@ -119,6 +123,36 @@ export default {
       if (rows.length < BATCH) break
     }
 
-    return json({ transport, ...counts })
+    // The owner alerts go after the booking emails, and not at all once Resend's quota stopped those.
+    let alerts: OwnerAlertRun
+    try {
+      alerts = await sendOwnerAlerts({
+        transport,
+        quotaError,
+        batch: BATCH,
+        maxBatches: MAX_BATCHES,
+        claim: async (limit) => {
+          const { data, error } = await admin.rpc('claim_owner_alerts', { p_limit: limit })
+          if (error) throw new Error(error.message)
+          return (data ?? []) as ClaimedOwnerAlert[]
+        },
+        finish: async (id, outcome, error) => {
+          const { error: finishError } = await admin.rpc('finish_owner_alert', { p_id: id, p_outcome: outcome, p_error: error ?? null })
+          if (finishError) console.error('send-emails: finish_owner_alert failed', id, finishError.message)
+        },
+        // A disabled transport never reaches send: sendOwnerAlerts skips those alerts first.
+        send: (email, key) =>
+          transport === 'disabled'
+            ? Promise.resolve({ ok: false as const, error: 'Email is turned off (EMAIL_TRANSPORT=disabled).' })
+            : sendEmail(fetch, transport, { from: ownerAlertFrom(Deno.env.get('EMAIL_FROM')), resendKey, mailpitUrl }, email, key),
+        siteFor: (slug) => venueSiteBase({ slug, origin: null, ...siteOptions }),
+      })
+    } catch (e) {
+      console.error('send-emails: owner alert claim failed', e instanceof Error ? e.message : String(e))
+      return json({ code: 'server_error', ...counts }, 500)
+    }
+    if (alerts.quotaError && !quotaError) console.error('send-emails: quota reached while sending owner alerts', alerts.quotaError)
+
+    return json({ transport, ...counts, alerts: { sent: alerts.sent, skipped: alerts.skipped, failed: alerts.failed, deferred: alerts.deferred } })
   }, Sentry)),
 }

@@ -371,19 +371,24 @@ function content(input: RenderInput): { subject: string; block: Block } {
 
 export function renderEmail(input: RenderInput): RenderedEmail {
   const { subject, block } = content(input)
-  const greeting = `Hi ${firstName(input.data.name)},`
   const venue = input.data.venue_name
+  return { subject, ...layout({ heading: venue, greeting: `Hi ${firstName(input.data.name)},`, block, signOff: venue }) }
+}
 
+/**
+ * The HTML and plain text every email from this module shares: the card with a heading (the venue name), the greeting,
+ * the block, and "— <signOff>". The facts table is left out when there are none (the owner alert).
+ */
+function layout({ heading, greeting, block, signOff }: { heading: string; greeting: string; block: Block; signOff: string }): Omit<RenderedEmail, 'subject'> {
   const text = [
     greeting,
     '',
     ...block.paragraphs.flatMap((p) => [p, '']),
-    ...block.facts.map(([k, v]) => `${k}: ${v}`),
-    '',
+    ...(block.facts.length ? [...block.facts.map(([k, v]) => `${k}: ${v}`), ''] : []),
     ...(block.link ? [`${block.link.label}: ${block.link.href}`, ''] : []),
     ...(block.links?.length ? [...block.links.map((l) => `${l.label}: ${l.href}`), ''] : []),
     ...block.footer.flatMap((p) => [p, '']),
-    `— ${venue}`,
+    `— ${signOff}`,
   ].join('\n')
 
   const e = escapeHtml
@@ -391,22 +396,60 @@ export function renderEmail(input: RenderInput): RenderedEmail {
   // edge. Web fonts don't load reliably in mail apps, so DM Sans and Fraunces fall back to system and Georgia.
   const sans = `'DM Sans',system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif`
   const serif = `'Fraunces',Georgia,'Times New Roman',serif`
+  const facts = block.facts.length
+    ? `<table style="border-collapse:collapse;margin:0 0 16px;width:100%;background:#e5ebdd;border-radius:12px">${block.facts
+        .map(([k, v]) => `<tr><td style="padding:4px 16px 4px 12px;color:#5a4a42">${e(k)}</td><td style="padding:4px 12px 4px 0;font-weight:700">${e(v)}</td></tr>`)
+        .join('')}</table>`
+    : ''
   const html = `<!doctype html>
 <html><body style="margin:0;padding:24px;background:#f5efe6;font-family:${sans};color:#3b2f2a">
 <div style="max-width:520px;margin:0 auto;background:#fffcf7;border:1px solid #e6d9c6;border-radius:18px;padding:24px">
-<p style="margin:0 0 16px;font-family:${serif};font-size:20px;font-weight:700">${e(venue)}</p>
+<p style="margin:0 0 16px;font-family:${serif};font-size:20px;font-weight:700">${e(heading)}</p>
 <p style="margin:0 0 16px">${e(greeting)}</p>
 ${block.paragraphs.map((p) => `<p style="margin:0 0 16px">${e(p)}</p>`).join('\n')}
-<table style="border-collapse:collapse;margin:0 0 16px;width:100%;background:#e5ebdd;border-radius:12px">${block.facts
-    .map(([k, v]) => `<tr><td style="padding:4px 16px 4px 12px;color:#5a4a42">${e(k)}</td><td style="padding:4px 12px 4px 0;font-weight:700">${e(v)}</td></tr>`)
-    .join('')}</table>
+${facts}
 ${block.link ? `<p style="margin:0 0 16px"><a href="${e(block.link.href)}" style="${BUTTON_STYLE}">${e(block.link.label)}</a></p>` : ''}
 ${block.links?.length ? `<p style="margin:0 0 16px">${block.links.map((l) => `<a href="${e(l.href)}" style="${LINK_STYLE}">${e(l.label)}</a>`).join(' &middot; ')}</p>` : ''}
 ${block.footer.map((p) => `<p style="margin:0 0 16px;color:#5a4a42;font-size:14px">${e(p)}</p>`).join('\n')}
-<p style="margin:0;color:#5a4a42">— ${e(venue)}</p>
+<p style="margin:0;color:#5a4a42">— ${e(signOff)}</p>
 </div>
 <p style="max-width:520px;margin:12px auto 0;text-align:center;color:#5a4a42;font-size:12px">Powered by Plotline</p>
 </body></html>`
 
-  return { subject, html, text }
+  return { html, text }
+}
+
+/** What the owner alert needs (T56.2): the counts come from claim_owner_alerts at send time, never booking data. */
+export type OwnerAlertInput = { venueName: string; site: string; proofsWaiting: number; refundsOwed: number }
+
+/** The venue admin's Bookings page, which opens on the payments waiting for review (bookingFilters.ts DEFAULT_FILTERS). */
+export function ownerAlertLink(site: string): string {
+  return `${site.replace(/\/+$/, '')}/admin/bookings`
+}
+
+/**
+ * The owner alert (M56, SPEC §8): "You have N payments waiting for confirmation at <venue>", sent by send-emails to each
+ * owner at most once an hour while the venue is open. No player names, amounts or references.
+ */
+export function renderOwnerAlert(input: OwnerAlertInput): RenderedEmail {
+  const venue = input.venueName.replace(/\s+/g, ' ').trim()
+  const n = input.proofsWaiting
+  const r = input.refundsOwed
+  const block: Block = {
+    paragraphs: [
+      n === 1
+        ? "1 payment is waiting for confirmation. Until someone reviews the proof of payment, that player's booking stays unconfirmed."
+        : `${n} payments are waiting for confirmation. Until someone reviews the proof of payment, those players' bookings stay unconfirmed.`,
+      ...(r > 0 ? [r === 1 ? '1 refund owed.' : `${r} refunds owed.`] : []),
+    ],
+    facts: [],
+    link: { href: ownerAlertLink(input.site), label: 'Review payments' },
+    footer: [
+      `You're getting this because you're an owner of ${venue}. We send it at most once an hour, during your opening hours, when a new payment comes in.`,
+    ],
+  }
+  return {
+    subject: `You have ${n} ${n === 1 ? 'payment' : 'payments'} waiting for confirmation at ${venue}`,
+    ...layout({ heading: venue, greeting: 'Hi there,', block, signOff: 'Plotline' }),
+  }
 }
