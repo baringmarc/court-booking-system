@@ -36,6 +36,7 @@ npm run test:e2e  # Playwright flows against the LOCAL stack (needs `npx supabas
 npm run check:e2e-collisions [-- <ref>]   # loose e2e selectors that the copy/elements added under src/ could now also match (a list, exits 0; /implement step 6)
 npm run check:removed-names [-- <ref>|<A>..<B>]   # doc lines (SPEC, TASKS, docs/ but not the archive, e2e/, scripts/) still naming a constant, env var, export or RPC the diff removed under src/, supabase/ or scripts/ (a list, exits 0; /implement step 6)
 npm run check:tests [-- <file…>]   # mechanical checks on test files before the build: guard path, direct-dependency imports, jest-dom literals, import.meta.url, ESLint; lists type errors and loose e2e names (exit 1 on an error; /implement step 4)
+node docs/owner-manual/build.mjs --check   # owner manual layout: every page that runs into its footer and every link with no destination (exit 1 if any, writes no PDF); run it whenever manual.html, manual.css, a screenshot or capture.mjs changes
 npm run brief:table -- <table…>   # triggers, check constraints, defaults and generated columns of public tables (LOCAL db, read-only; /implement step 4 briefs)
 npm run smoke:proof  # Edge Function smoke test against the local stack
 npm run preflight:release -- --project-ref <ref>   # before a production release: fails if a migration or Edge Function at HEAD is missing on <ref> (read-only)
