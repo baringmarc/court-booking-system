@@ -88,3 +88,13 @@ select private.activate_schedule_v2(s.venue_id)
 from public.venue_schedule_state s
 join public.venues v on v.id = s.venue_id
 where v.slug = 'claudex-courts' and not s.schedule_v2_active;
+
+-- M55 (T55.3): the demo venue's starter "Cancellation and refund policy" (migration 20261022151141) promised a player
+-- cancel until the cutoff, and checkout links it under "You can cancel online until you send payment". Rewrite it only
+-- while it still holds the starter text, so an edited policy is left alone. Idempotent.
+update public.venue_info_sections s
+set body = E'You can cancel a booking from your booking page until you send payment. Once you have paid, contact the venue to change your time: the venue can move your booking or cancel it.\n\n**Payments aren''t refunded through the app.** If the venue cancels your booking, or a payment can''t be applied, the venue arranges the refund with you.'
+from public.venues v
+where v.id = s.venue_id and v.slug = 'claudex-courts'
+  and s.title = 'Cancellation and refund policy'
+  and s.body = E'You can cancel a booking from your booking page until the cancellation cutoff shown there. After that, the booking can''t be cancelled online.\n\n**Payments aren''t refunded through the app.** If the venue cancels your booking, or a payment can''t be applied, the venue arranges the refund with you.';
