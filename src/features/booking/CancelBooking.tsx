@@ -1,13 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { formatDateTimeInZone } from '../../lib/time'
-import type { PlayerCancel } from './cancellation'
 import { bookingErrorMessage } from './errors'
 
 type Props = {
-  check: PlayerCancel
-  timeZone: string
-  /** A payment was already approved: cancelling records a refund owed, which the venue settles (SPEC §4, T30.5). */
-  paid: boolean
   pending: boolean
   error: unknown
   onCancel: (reason: string) => void
@@ -15,8 +9,11 @@ type Props = {
   courts?: number
 }
 
-/** Cancel button with a confirmation step for guests and owners, or the "too late" note after the cutoff. */
-export function CancelBooking({ check, timeZone, paid, pending, error, onCancel, courts = 1 }: Props) {
+/**
+ * Cancel button with a confirmation step for guests and owners. Shown only while the booking is unpaid (T55.2): once
+ * payment is sent the page shows ChangeTimeNote instead.
+ */
+export function CancelBooking({ pending, error, onCancel, courts = 1 }: Props) {
   const [confirming, setConfirming] = useState(false)
   const [reason, setReason] = useState('')
   const reasonField = useRef<HTMLTextAreaElement>(null)
@@ -26,16 +23,6 @@ export function CancelBooking({ check, timeZone, paid, pending, error, onCancel,
   }, [confirming])
 
   const all = courts > 1
-  if (check.kind === 'not_active') return null
-  const deadline = formatDateTimeInZone(check.deadline.toISOString(), timeZone)
-
-  if (check.kind === 'closed') {
-    return (
-      <p className="muted small">
-        Online cancellation closed at {deadline}. Contact the venue if you can't make it.
-      </p>
-    )
-  }
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -45,14 +32,13 @@ export function CancelBooking({ check, timeZone, paid, pending, error, onCancel,
   return (
     <section className="card stack" aria-labelledby="cancel-heading">
       <h2 id="cancel-heading" className="card-head">Need to cancel?</h2>
-      <p className="small muted">You can cancel online until {deadline}.</p>
+      <p className="small muted">You can cancel online until you send payment.</p>
       {all && <p className="small">This cancels all {courts} bookings.</p>}
       {error != null && <div className="alert alert-error" role="alert"><p>{bookingErrorMessage(error)}</p></div>}
       {confirming ? (
         <form className="stack" onSubmit={handleSubmit}>
           <p className="small">
             {all ? `Cancel all ${courts} bookings?` : 'Cancel this booking?'} The times will be released for others to book.
-            {paid && ' Payments are not refunded online: contact the venue about a refund.'}
           </p>
           <div className="field">
             <label htmlFor="cancel-reason">Reason (optional)</label>

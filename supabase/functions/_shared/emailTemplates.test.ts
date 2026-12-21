@@ -54,6 +54,15 @@ describe('renderEmail', () => {
     }
   })
 
+  it('the guest-link footer says anyone with the link can see and manage the booking (T55.2)', () => {
+    const { text, html } = renderEmail({ kind: 'booking_created', data, site, forGuest: true, guestToken: TOKEN })
+    const sentence = 'This link is your private access to the booking. Keep it safe: anyone with it can see and manage the booking.'
+    expect(text).toContain(sentence)
+    expect(html).toContain(sentence)
+    expect(text).not.toContain('see and cancel')
+    expect(html).not.toContain('see and cancel')
+  })
+
   it("puts the guest's private link only in their booking_created email", () => {
     const created = renderEmail({ kind: 'booking_created', data, site, forGuest: true, guestToken: TOKEN })
     expect(created.text).toContain(`https://claudex.example/booking/CB-7KQ2XD#token=${TOKEN}`)

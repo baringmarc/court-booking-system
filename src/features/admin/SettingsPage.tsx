@@ -14,7 +14,7 @@ export function SettingsPage() {
         {[
           ['venue', 'Venue Profile', 'Name, location, contact details and city.'],
           ['payments', 'Payment Setup', 'Payment accounts, instructions and payment status.'],
-          ['booking', 'Booking Rules', 'Booking window, payment hold and cancellation rules.'],
+          ['booking', 'Booking Rules', 'Booking window, payment hold and proof rejections.'],
           ['appearance', 'Website Appearance', 'Colors, banner, amenities and page content.'],
           ['policies', 'Policies & Waivers', 'The waiver players review before booking.'],
         ].map(([path, title, description]) => <Link className="card settings-category-card" key={path} to={`/admin/settings/${path}`}>
@@ -30,8 +30,6 @@ const NUMBER_FIELDS = [
     hint: "Players can book from today up to this many days ahead. For example, 30 means today plus the next 30 days. Walk-ins you add yourself aren't limited." },
   { key: 'payment_hold_minutes', label: 'Payment hold', unit: 'minutes', min: 5, max: 1440,
     hint: "How long an online booking keeps its slot while the player pays. If they don't upload proof of payment in time, the booking expires and the slot opens up again." },
-  { key: 'cancel_cutoff_hours', label: 'Cancellation cutoff', unit: 'hours before start', min: 0, max: 168,
-    hint: 'Players can cancel online until this many hours before their start time; after that they have to contact you. 0 lets them cancel right up to the start. You can still cancel any booking yourself.' },
   { key: 'max_rejections', label: 'Proof rejections allowed', unit: 'rejections', min: 1, max: 10,
     hint: "How many times you can reject a player's proof of payment before the booking is rejected and its slot opens up. Until then, each rejection gives the player a new payment hold to send a better proof. With 1, the first rejection rejects the booking." },
 ] as const

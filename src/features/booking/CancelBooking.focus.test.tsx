@@ -4,9 +4,8 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { CancelBooking } from './CancelBooking'
 
-const check = { kind: 'allowed' as const, deadline: new Date('2030-01-07T08:00:00.000Z') }
 const ui = (courts?: number) => (
-  <CancelBooking check={check} timeZone="Asia/Manila" paid={false} pending={false} error={null} onCancel={vi.fn()} courts={courts} />
+  <CancelBooking pending={false} error={null} onCancel={vi.fn()} courts={courts} />
 )
 
 describe('CancelBooking focus (T46.3)', () => {

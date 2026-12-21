@@ -8,6 +8,7 @@ import { VenueLocation } from '../venue/VenueInfo'
 import { PaymentAccountList } from './PaymentAccountList'
 import { BookingSummary } from './BookingSummary'
 import { CancelBooking } from './CancelBooking'
+import { ChangeTimeNote } from './ChangeTimeNote'
 import { playerCancel } from './cancellation'
 import { groupCancelInput } from './group'
 import { bookingErrorCode } from './errors'
@@ -113,8 +114,7 @@ export function BookingPage() {
             saveLink={token !== null && !['cancelled', 'expired'].includes(displayStatus(booking.data, now)) ? <SaveLinkCard url={window.location.origin + location.pathname + location.hash} /> : undefined}
             venueLocation={<VenueLocation address={settings.data.address} mapsUrl={settings.data.maps_url} />}
             cancelSection={
-              <CancelSection booking={booking.data} token={token} timeZone={settings.data.timezone}
-                cutoffHours={settings.data.cancel_cutoff_hours} now={now} />
+              <CancelSection booking={booking.data} token={token} venueName={settings.data.name} now={now} />
             }
           />
         </div>
@@ -154,11 +154,10 @@ function PayOnlineButton({ reference, token }: { reference: string; token: strin
   return <PayOnline state={state} error={checkout.isError ? checkout.error : null} onPay={() => checkout.mutate()} />
 }
 
-function CancelSection({ booking, token, timeZone, cutoffHours, now }: {
+function CancelSection({ booking, token, venueName, now }: {
   booking: BookingDetail
   token: string | null
-  timeZone: string
-  cutoffHours: number
+  venueName: string
   now: Date
 }) {
   const { isAdmin } = useAuth()
@@ -167,19 +166,26 @@ function CancelSection({ booking, token, timeZone, cutoffHours, now }: {
   if (isAdmin && token === null) {
     return <p className="muted small">Staff: cancel this booking from <Link to="/admin/bookings?status=all">Admin → Bookings</Link>.</p>
   }
-  // A group (T33.4): cancel_booking cancels every active court, with the cutoff at the earliest active start.
+  // A group (T33.4): cancel_booking cancels every active court, and only while every one is unpaid (T55.1).
   const target = booking.group ? groupCancelInput(booking, booking.group.bookings, now) : null
-  return (
-    <CancelBooking
-      check={playerCancel(target ?? booking, cutoffHours, now)}
-      courts={target?.courts}
-      timeZone={timeZone}
-      paid={booking.payments.some((p) => p.review_status === 'approved')}
-      pending={cancel.isPending}
-      error={cancel.isError ? cancel.error : null}
-      onCancel={(reason) => cancel.mutate({ bookingId: booking.id, reason })}
-    />
-  )
+  const check = playerCancel(target ?? booking, now)
+  if (check.kind === 'allowed') {
+    return (
+      <CancelBooking
+        courts={target?.courts}
+        pending={cancel.isPending}
+        error={cancel.isError ? cancel.error : null}
+        onCancel={(reason) => cancel.mutate({ bookingId: booking.id, reason })}
+      />
+    )
+  }
+  // Payment sent (T55.2): the venue moves or cancels it. Not once play has begun (a group: its earliest active start),
+  // nor on a moved part, whose payment is covered by the booking it came from (`source = 'moved'`).
+  const started = now.getTime() >= Date.parse((target ?? booking).slot_start)
+  if (check.kind === 'payment_sent' && !started && booking.parent_reference_code === null) {
+    return <ChangeTimeNote venueName={venueName} />
+  }
+  return null
 }
 
 /** Guests have no account: this private link is the only way back to the booking. */

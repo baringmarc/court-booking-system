@@ -31,7 +31,7 @@ type Props = {
   payOnline?: ReactNode
   /** The PayMongo return message, shown under the booking details. */
   paymentNotice?: ReactNode
-  /** The cancel card (the page owns the cancel mutation); it renders nothing once the booking is inactive. */
+  /** The cancel card while unpaid, or the change-time note once payment is sent (T55.2; the page owns the cancel mutation and decides which); nothing once neither applies. */
   cancelSection?: ReactNode
   /** A guest's "Save this link" bar, shown right under the steps line (T46.2). */
   saveLink?: ReactNode

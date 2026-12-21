@@ -217,7 +217,7 @@ function content(input: RenderInput): { subject: string; block: Block } {
     : undefined
   const footer: string[] = []
   if (token) {
-    footer.push('This link is your private access to the booking. Keep it safe: anyone with it can see and cancel the booking.')
+    footer.push('This link is your private access to the booking. Keep it safe: anyone with it can see and manage the booking.')
   } else if (forGuest) {
     footer.push(
       'To see this booking, open the private link from your booking confirmation, or sign up or log in with this email address to find it in My bookings.',

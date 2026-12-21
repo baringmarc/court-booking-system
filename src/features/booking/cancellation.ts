@@ -4,10 +4,11 @@ import { displayStatus, type BookingStatus } from './status'
 
 type Cancellable = { status: BookingStatus; expires_at: string | null; slot_start: string; slot_end: string }
 
-export type PlayerCancel =
-  | { kind: 'allowed'; deadline: Date }
-  | { kind: 'closed'; deadline: Date }
-  | { kind: 'not_active' }
+/**
+ * What a player or guest can do (T55.1, T55.2): cancel a live unpaid hold; once payment is sent (a proof under review,
+ * or confirmed and not ended) the venue moves or cancels it; anything else holds no slot.
+ */
+export type PlayerCancel = { kind: 'allowed' } | { kind: 'payment_sent' } | { kind: 'not_active' }
 
 /** Holds a slot right now: a live hold, a submitted proof, or a confirmed booking that hasn't ended. */
 export function isActive(booking: Cancellable, now: Date) {
@@ -15,11 +16,15 @@ export function isActive(booking: Cancellable, now: Date) {
   return status === 'pending_payment' || status === 'payment_submitted' || status === 'confirmed'
 }
 
-/** Players and guests can cancel until `cutoffHours` before the start (exactly at the deadline still counts). */
-export function playerCancel(booking: Cancellable, cutoffHours: number, now: Date): PlayerCancel {
-  if (!isActive(booking, now)) return { kind: 'not_active' }
-  const deadline = new Date(Date.parse(booking.slot_start) - cutoffHours * 3_600_000)
-  return now.getTime() <= deadline.getTime() ? { kind: 'allowed', deadline } : { kind: 'closed', deadline }
+/**
+ * Players and guests cancel only a live `pending_payment` hold, with no cutoff: the hold's own expiry is the limit, so a
+ * hold that outlasts its start can still be released, as the RPC allows (SPEC §4).
+ */
+export function playerCancel(booking: Cancellable, now: Date): PlayerCancel {
+  const status = displayStatus(booking, now)
+  if (status === 'pending_payment') return { kind: 'allowed' }
+  if (status === 'payment_submitted' || status === 'confirmed') return { kind: 'payment_sent' }
+  return { kind: 'not_active' }
 }
 
 /** Admins can cancel any active booking until it ends. */

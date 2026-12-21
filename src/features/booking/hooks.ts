@@ -136,7 +136,7 @@ export function useCancelBooking(ref: string, token: string | null) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (input: Omit<Cancellation, 'referenceCode' | 'token'>) => cancelBooking({ ...input, referenceCode: ref, token }),
-    // Success frees the slot; a cutoff or state error also means the page is out of date.
+    // Success frees the slot; a state error (payment sent meanwhile, the hold lapsed) also means the page is out of date.
     onSettled: () => Promise.all([
       qc.invalidateQueries({ queryKey: bookingKeys.detail(ref, token) }),
       qc.invalidateQueries({ queryKey: bookingKeys.allAvailability() }),

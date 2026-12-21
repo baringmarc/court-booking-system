@@ -20,8 +20,10 @@ export function groupDisplayStatus(courts: GroupCourt[], now: Date): DisplayStat
 }
 
 /**
- * What a player's cancel covers (cancel_booking cancels every active court): the active courts' span, for
- * playerCancel's deadline at the earliest active start. With no active court, the first court's values and 0.
+ * What a player's cancel covers (cancel_booking cancels every active court), for playerCancel: `pending_payment` only
+ * while every active court is (T55.1: the RPC refuses once any is paid), else an active court's status past pending;
+ * the active courts' span (the earliest active start says whether the group has started) and their count. With no
+ * active court, the first court's values and 0.
  */
 export function groupCancelInput(own: Pick<BookingDetail, 'expires_at'>, courts: BookingGroupCourt[], now: Date) {
   const withHold = courts.map((c) => ({ ...c, expires_at: own.expires_at }))
@@ -31,8 +33,9 @@ export function groupCancelInput(own: Pick<BookingDetail, 'expires_at'>, courts:
   const byTime = (a: string, b: string) => Date.parse(a) - Date.parse(b)
   const starts = pool.map((c) => c.slot_start).sort(byTime)
   const ends = pool.map((c) => c.slot_end).sort(byTime)
+  const paid = pool.find((c) => c.status !== 'pending_payment')
   return {
-    status: pool[0].status,
+    status: (paid ?? pool[0]).status,
     expires_at: own.expires_at,
     slot_start: starts[0],
     slot_end: ends[ends.length - 1],

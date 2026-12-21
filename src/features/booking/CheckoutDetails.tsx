@@ -29,7 +29,7 @@ export function CheckoutDetails({ settings, pending, onSubmit }: {
         </p>
       )}
       <CheckoutForm key={user?.id ?? 'guest'} initial={initial} isGuest={isGuest} pending={pending}
-        waiverText={settings.waiver_text} cancelCutoffHours={settings.cancel_cutoff_hours}
+        waiverText={settings.waiver_text}
         onSubmit={(contact, waiverAccepted) => onSubmit(isGuest ? contact : { name: contact.name, phone: contact.phone }, waiverAccepted)} />
       <CancellationPolicyLink />
     </section>

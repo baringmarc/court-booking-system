@@ -118,7 +118,7 @@ describe('T17.4 settings category pages', () => {
     const window = await screen.findByLabelText('Booking window', { exact: true })
     expect(window).toHaveValue(30)
     expect(screen.getByLabelText('Payment hold', { exact: true })).toHaveValue(60)
-    expect(screen.getByLabelText('Cancellation cutoff', { exact: true })).toHaveValue(1)
+    expect(screen.queryByLabelText('Cancellation cutoff')).not.toBeInTheDocument()
     expect(screen.getByLabelText('Proof rejections allowed', { exact: true })).toHaveValue(2)
     await userEvent.clear(window)
     await userEvent.type(window, '45')
@@ -131,7 +131,7 @@ describe('T17.4 settings category pages', () => {
     expect(screen.getByRole('button', { name: /Saving/ })).toBeDisabled()
     await act(async () => { resolve(stored) })
     expect(await screen.findByText('Saved')).toBeInTheDocument()
-    expect(updateVenueSettings).toHaveBeenCalledWith({ booking_window_days: 45, payment_hold_minutes: 60, cancel_cutoff_hours: 1, max_rejections: 2 })
+    expect(updateVenueSettings).toHaveBeenCalledWith({ booking_window_days: 45, payment_hold_minutes: 60, max_rejections: 2 })
     await userEvent.click(screen.getByRole('link', { name: /Back to Settings/ }))
     await userEvent.click(await screen.findByRole('link', { name: /Booking Rules/ }))
     expect(await screen.findByLabelText('Booking window', { exact: true })).toHaveValue(45)
@@ -140,7 +140,6 @@ describe('T17.4 settings category pages', () => {
   const RULES = [
     ['Booking window', 'booking_window_days', '1', '365', 'days ahead', "Players can book from today up to this many days ahead. For example, 30 means today plus the next 30 days. Walk-ins you add yourself aren't limited."],
     ['Payment hold', 'payment_hold_minutes', '5', '1440', 'minutes', "How long an online booking keeps its slot while the player pays. If they don't upload proof of payment in time, the booking expires and the slot opens up again."],
-    ['Cancellation cutoff', 'cancel_cutoff_hours', '0', '168', 'hours before start', 'Players can cancel online until this many hours before their start time; after that they have to contact you. 0 lets them cancel right up to the start. You can still cancel any booking yourself.'],
     ['Proof rejections allowed', 'max_rejections', '1', '10', 'rejections', "How many times you can reject a player's proof of payment before the booking is rejected and its slot opens up. Until then, each rejection gives the player a new payment hold to send a better proof. With 1, the first rejection rejects the booking."],
   ] as const
 
@@ -162,8 +161,22 @@ describe('T17.4 settings category pages', () => {
     mount('/admin/settings/booking')
     await screen.findByLabelText('Booking window', { exact: true })
     const inputs = within(screen.getByRole('form', { name: 'Booking rules' })).getAllByRole('spinbutton')
-    expect(inputs.map((i) => i.getAttribute('max'))).toEqual(['365', '1440', '168', '10'])
+    expect(inputs.map((i) => i.getAttribute('max'))).toEqual(['365', '1440', '10'])
     expect(screen.queryByLabelText('Payment hold (minutes)')).not.toBeInTheDocument()
+  })
+
+  it('booking rules: Cancellation cutoff is gone from the form and the landing card describes the three rules (T55.2)', async () => {
+    mount('/admin/settings/booking')
+    await screen.findByLabelText('Booking window', { exact: true })
+    expect(within(screen.getByRole('form', { name: 'Booking rules' })).getAllByRole('spinbutton')).toHaveLength(3)
+    expect(screen.queryByText('Cancellation cutoff')).not.toBeInTheDocument()
+    expect(screen.queryByText(/cancel online until this many hours/)).not.toBeInTheDocument()
+  })
+
+  it('the Settings landing card for Booking Rules reads "Booking window, payment hold and proof rejections." (T55.2)', async () => {
+    mount('/admin/settings')
+    expect(await screen.findByText('Booking window, payment hold and proof rejections.')).toBeInTheDocument()
+    expect(screen.queryByText(/and cancellation rules/)).not.toBeInTheDocument()
   })
 
   it('retains dirty name after another group saves and settings refetches', async () => {
