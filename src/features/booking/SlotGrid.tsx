@@ -37,6 +37,8 @@ type Props = {
   currency: string
   /** Marks a free slot as the hour in progress (the walk-in grid, T49.2): its label ends ", now". */
   isNow?: (slot: Slot) => boolean
+  /** The current time: a court with none free whose last slot has started reads "Closed", not "Full" (T57.4a). */
+  now?: Date
 }
 
 /**
@@ -44,7 +46,7 @@ type Props = {
  * disabled. The hours of one booking, open play session or blackout are one cell (T10.5), spanning neighbouring
  * courts when they share it exactly; free slots stay one per hour.
  */
-export function SlotGrid({ courts, times, slotsByCourt, selection, onToggle, onOpenPlay, timeZone, currency, date, isNow }: Props) {
+export function SlotGrid({ courts, times, slotsByCourt, selection, onToggle, onOpenPlay, timeZone, currency, date, isNow, now }: Props) {
   const slotAt = (row: number, col: number) => slotsByCourt.get(courts[col].id)?.find((s) => s.slot_start === times[row])
   const grid = groupBlocks(times.length, courts.length, (row, col) => slotAt(row, col)?.block_key ?? null)
   const hour = (iso: string) => formatHour(hourInZone(iso, timeZone))
@@ -59,7 +61,9 @@ export function SlotGrid({ courts, times, slotsByCourt, selection, onToggle, onO
   /** A court's free slots, picked ones included, so the courts add up to the day's count; nothing without slots that day. */
   const countText = (courtId: string) => {
     const slots = slotsByCourt.get(courtId) ?? []
-    return slots.length > 0 ? slotCountText(slots.filter((s) => s.status === 'free').length) : ''
+    if (slots.length === 0) return ''
+    const over = !!now && slots.every((s) => Date.parse(s.slot_start) <= now.getTime())
+    return slotCountText(slots.filter((s) => s.status === 'free').length, over)
   }
 
   // Today's grid opens at the row holding the current time (T39.1), once per day and sport shown: a refetch, a pick

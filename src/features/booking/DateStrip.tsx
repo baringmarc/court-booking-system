@@ -18,13 +18,15 @@ type Props = {
   days: string[]
   /** Free slots by day for the chosen sport (T57.4). A day without an entry shows no count. */
   freeSlots?: Map<string, number>
+  /** Today's last slot has started: with none free, today reads "Closed" instead of "Full" (T57.4a). */
+  todayOver?: boolean
 }
 
 /**
  * The /book day picker (T11.4a): a heading with the day, previous/next chevrons one day at a time (T23.1), "Jump to date" (the calendar), and a
  * strip of up to 10 days that slides to keep the chosen day in view, each with its free slots under it (T57.4).
  */
-export function DateStrip({ value, onChange, today, lastDay, closedDays, days, freeSlots }: Props) {
+export function DateStrip({ value, onChange, today, lastDay, closedDays, days, freeSlots, todayOver = false }: Props) {
   const [jumping, setJumping] = useState(false)
   const stripRef = useRef<HTMLDivElement>(null)
   const labelId = useId()
@@ -67,7 +69,7 @@ export function DateStrip({ value, onChange, today, lastDay, closedDays, days, f
           const { weekday, day, name } = tileParts(d)
           const closed = closedDays.includes(weekdayOf(d))
           const free = closed ? undefined : freeSlots?.get(d)
-          const count = free === undefined ? '' : slotCountText(free)
+          const count = free === undefined ? '' : slotCountText(free, d === today && todayOver)
           return (
             <button key={d} type="button" className={`date-tile${d === today ? ' is-today' : ''}`} aria-pressed={d === value}
               disabled={closed} onClick={() => onChange(d)}>

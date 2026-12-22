@@ -105,7 +105,7 @@ test('an admin adds a timed closure with the pickers, and a guest picking that d
   const guestContext = await browser.newContext({ ...test.info().project.use })
   const guest = await guestContext.newPage()
   await guest.goto('/book?sport=badminton')
-  await expect(guest.getByRole('group', { name: 'Date' }).getByRole('button', { name: /, today(, \d+ slots?|, full)?$/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect(guest.getByRole('group', { name: 'Date' }).getByRole('button', { name: /, today(, \d+ slots?|, full|, closed)?$/ })).toHaveAttribute('aria-pressed', 'true')
   await pickDate(guest, guest, 'Date', date)
   await expect(guest).toHaveURL(new RegExp(`date=${date}`))
   // One merged cell for the whole closure (T10.5); players see only "Closed", never the staff reason.

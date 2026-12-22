@@ -18,6 +18,7 @@ import {
 import { SelectionBar } from './SelectionBar'
 import { SlotGrid } from './SlotGrid'
 import { DateStrip } from './DateStrip'
+import { useNow } from './useNow'
 import { useStripDays } from './useStripDays'
 
 /** The booking part of the venue page (T57.3), under its "Book a court" heading: sport, day, times and the selection. */
@@ -80,8 +81,12 @@ function BookingBoard({ settings, courts, hours }: { settings: VenueSettings; co
   const stripDays = useStripDays(date, today, lastDay)
   const counts = useFreeSlotCounts(stripDays[0], stripDays[stripDays.length - 1], availability.dataUpdatedAt)
   // A day this sport's courts have no hours is 0 in the counts, but the grid says "closed" there, not full.
-  const openDays = new Set(hours.filter((h) => courts.some((c) => c.sport === sport && c.id === h.court_id)).map((h) => h.operating_date))
+  const sportHours = hours.filter((h) => courts.some((c) => c.sport === sport && c.id === h.court_id))
+  const openDays = new Set(sportHours.map((h) => h.operating_date))
   const freeSlots = new Map((counts.data ?? []).filter((c) => c.sport === sport && openDays.has(c.operating_date)).map((c) => [c.operating_date, c.free_slots]))
+  // Today's last slot of this sport starts an hour before its courts' hours end (T57.4a).
+  const now = useNow(30_000)
+  const todayOver = sportHours.filter((h) => h.operating_date === today).every((h) => Date.parse(h.period_end) - 3_600_000 <= now.getTime())
   const platformFee = usePlatformFee()
   // Session details are only fetched once the day has open play slots.
   const openPlay = useUpcomingOpenPlay({ enabled: !!availability.data?.some((s) => s.status === 'open_play') })
@@ -154,7 +159,7 @@ function BookingBoard({ settings, courts, hours }: { settings: VenueSettings; co
       )}
 
       <DateStrip value={date} today={today} lastDay={lastDay} closedDays={Array.from({ length: 7 }, (_, d) => d).filter((d) => !hours.some((h) => new Date(`${h.operating_date}T12:00:00Z`).getUTCDay() === d))}
-        days={stripDays} freeSlots={freeSlots} onChange={(d) => update({ date: clampDate(d, today, lastDay) })} />
+        days={stripDays} freeSlots={freeSlots} todayOver={todayOver} onChange={(d) => update({ date: clampDate(d, today, lastDay) })} />
       <div className="book-notes">
         <CourtNotes courts={sportCourts} />
         <p className="muted small">
@@ -190,6 +195,7 @@ function BookingBoard({ settings, courts, hours }: { settings: VenueSettings; co
           timeZone={tz}
           currency={settings.currency}
           date={date}
+          now={now}
         />
       )}
 

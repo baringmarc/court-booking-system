@@ -65,8 +65,14 @@ export function tileParts(date: string) {
   }
 }
 
-/** Free slots in words, under a day and under a court's name: "12 slots", "1 slot", "Full" (T57.4). */
-export const slotCountText = (n: number) => (n === 0 ? 'Full' : n === 1 ? '1 slot' : `${n} slots`)
+/**
+ * Free slots in words, under a day and under a court's name: "12 slots", "1 slot", "Full" (T57.4). With none free and
+ * the last slot already started (`over`) it says "Closed": there is nothing left to be full of (T57.4a).
+ */
+export function slotCountText(n: number, over = false) {
+  if (n === 0) return over ? 'Closed' : 'Full'
+  return n === 1 ? '1 slot' : `${n} slots`
+}
 
 /** Day of the week, 0 = Sunday, for the closed-day rule. */
 export const weekdayOf = (date: string) => new Date(`${date}T12:00Z`).getUTCDay()
