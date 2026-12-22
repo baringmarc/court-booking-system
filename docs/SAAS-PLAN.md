@@ -116,7 +116,7 @@ Every charge is collected on the venue's monthly invoice.
 | Online booking paid through PayMongo | ₱10 | When it's confirmed (webhook) |
 | Online booking paid by manual proof | ₱10 | When staff approve the proof |
 | Confirmed, then refunded while it stays confirmed, or cancelled by the player before M55 | Still ₱10 (the fee is non-refundable) | Already charged |
-| Confirmed, then cancelled by staff at the player's request (since M55 players can't cancel a paid booking online, so staff do it; open question for the user, T55.3 Follow-ups) | Not billable today: it is a venue cancel (`cancelled_by_venue`), so it follows the next row | As the next row |
+| Confirmed, then cancelled by staff at the player's request (since M55 players can't cancel a paid booking online, so staff do it; the user kept this rule on 2026-12-21, SPEC §10) | Not billable: it is a venue cancel (`cancelled_by_venue`), so it follows the next row | As the next row |
 | Confirmed, then cancelled by the venue | Not billable; the player gets the fee back | An adjustment cancels the charge, on a later invoice if it was already invoiced |
 | Rescheduled, or a `moved` continuation | Nothing new: still one transaction | |
 | Proof rejected, hold expired, never confirmed | Not billable | |
@@ -130,7 +130,7 @@ Every charge is collected on the venue's monthly invoice.
   - Taking offline customers without recording them, which brings back double bookings.
   - Holding a court for an offline customer with a blackout, which hides the slot from players.
   - Rejecting a proof after collecting the money, which reopens the slot.
-  - Cancelling "as the venue" to skip the fee, which shows on the booking and in the venue's statement, so we can spot a pattern.
+  - Cancelling "as the venue" to skip the fee, which shows on the booking and in the venue's statement, so we can spot a pattern. Since M55 every cancel a player asks for after paying is a venue cancel too (SPEC §10 2026-12-21), so only an unusual rate stands out, not the count.
 - **PayMongo's fees and refunds are between the venue and PayMongo.** PayMongo's percentage applies to the whole total, fee included, and the venue absorbs it.
 
 **Data:**

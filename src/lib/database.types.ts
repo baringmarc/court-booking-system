@@ -2059,6 +2059,19 @@ export type Database = {
           to_email: string
         }[]
       }
+      claim_owner_alerts: {
+        Args: { p_limit?: number }
+        Returns: {
+          attempts: number
+          id: string
+          proofs_waiting: number
+          refunds_owed: number
+          to_email: string
+          venue_id: string
+          venue_name: string
+          venue_slug: string
+        }[]
+      }
       claim_venue_file_cleanup: { Args: { p_limit: number }; Returns: Json }
       create_booking: {
         Args: {
@@ -2159,6 +2172,10 @@ export type Database = {
         Returns: Json
       }
       finish_email: {
+        Args: { p_error?: string; p_id: string; p_outcome: string }
+        Returns: Database["public"]["Enums"]["email_status"]
+      }
+      finish_owner_alert: {
         Args: { p_error?: string; p_id: string; p_outcome: string }
         Returns: Database["public"]["Enums"]["email_status"]
       }
