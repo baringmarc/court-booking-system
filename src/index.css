@@ -156,7 +156,8 @@ img, svg { display: block; }
 .nav a.active { color: var(--btn-text); background: var(--btn); box-shadow: inset 0 0 0 1.5px var(--accent); font-weight: 700; }
 /* T47.1 (F2): the player's current page is underlined, not a filled pill that reads as a button. */
 .player .nav a.active { color: var(--text); background: transparent; box-shadow: inset 0 -2px 0 var(--accent); border-radius: 0; }
-.venue-name { font-family: var(--serif); font-size: 1.15rem; letter-spacing: -0.01em; }
+.venue-name { font-family: var(--serif); font-size: 1.15rem; letter-spacing: -0.01em; gap: 10px; min-width: 0; overflow-wrap: anywhere; }
+.venue-logo { flex-shrink: 0; width: 36px; height: 36px; object-fit: cover; border-radius: 8px; }
 .auth-area { margin-left: auto; display: flex; align-items: center; gap: 8px; min-width: 0; }
 .user-name { color: var(--muted); font-size: 0.875rem; max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -1096,7 +1097,8 @@ details[open]::details-content { block-size: auto; }
   background: var(--surface); color: var(--text); font: inherit; cursor: pointer;
   transition: background-color var(--dur-fast) ease-out, border-color var(--dur-fast) ease-out, color var(--dur-fast) ease-out;
 }
-.date-tile:hover:not(:disabled) { background: var(--accent-soft); }
+/* Not on the chosen day (T57.1): hover sticks after a tap on a phone, and this fill would leave its light text unreadable. */
+.date-tile:hover:not(:disabled, [aria-pressed='true']) { background: var(--accent-soft); }
 .date-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .date-tile-weekday { font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .date-tile-day { font-size: 1.35rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
