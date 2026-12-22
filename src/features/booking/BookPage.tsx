@@ -11,13 +11,14 @@ import { useUpcomingOpenPlay } from '../openPlay/hooks'
 import { OpenPlayDialog } from '../openPlay/OpenPlayDialog'
 import { joinNames } from './blocks'
 import { toRunsSearch } from './checkoutParams'
-import { useAvailability, usePlatformFee } from './hooks'
+import { useAvailability, useFreeSlotCounts, usePlatformFee } from './hooks'
 import {
   reconcileSelection, removeRun, selectionRuns, summarizeSelection, toggleSlot, TOO_MANY_RUNS_MESSAGE, type Selection, type Slot,
 } from './selection'
 import { SelectionBar } from './SelectionBar'
 import { SlotGrid } from './SlotGrid'
 import { DateStrip } from './DateStrip'
+import { useStripDays } from './useStripDays'
 
 /** The booking part of the venue page (T57.3), under its "Book a court" heading: sport, day, times and the selection. */
 export function BookPage() {
@@ -76,6 +77,11 @@ function BookingBoard({ settings, courts, hours }: { settings: VenueSettings; co
   const sportCourts = courts.filter((c) => c.sport === sport)
 
   const availability = useAvailability(date)
+  const stripDays = useStripDays(date, today, lastDay)
+  const counts = useFreeSlotCounts(stripDays[0], stripDays[stripDays.length - 1], availability.dataUpdatedAt)
+  // A day this sport's courts have no hours is 0 in the counts, but the grid says "closed" there, not full.
+  const openDays = new Set(hours.filter((h) => courts.some((c) => c.sport === sport && c.id === h.court_id)).map((h) => h.operating_date))
+  const freeSlots = new Map((counts.data ?? []).filter((c) => c.sport === sport && openDays.has(c.operating_date)).map((c) => [c.operating_date, c.free_slots]))
   const platformFee = usePlatformFee()
   // Session details are only fetched once the day has open play slots.
   const openPlay = useUpcomingOpenPlay({ enabled: !!availability.data?.some((s) => s.status === 'open_play') })
@@ -148,7 +154,7 @@ function BookingBoard({ settings, courts, hours }: { settings: VenueSettings; co
       )}
 
       <DateStrip value={date} today={today} lastDay={lastDay} closedDays={Array.from({ length: 7 }, (_, d) => d).filter((d) => !hours.some((h) => new Date(`${h.operating_date}T12:00:00Z`).getUTCDay() === d))}
-        onChange={(d) => update({ date: clampDate(d, today, lastDay) })} />
+        days={stripDays} freeSlots={freeSlots} onChange={(d) => update({ date: clampDate(d, today, lastDay) })} />
       <div className="book-notes">
         <CourtNotes courts={sportCourts} />
         <p className="muted small">

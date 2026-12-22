@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect } from 'react'
 import { accountKeys } from '../account/hooks'
 import { bookingErrorCode } from './errors'
 import { goToCheckout, rememberCheckoutStart, rememberGuestToken } from './paymongoReturn'
@@ -7,6 +8,7 @@ import {
   createBooking,
   createBookingGroup,
   fetchAvailability,
+  fetchFreeSlotCounts,
   fetchGuestBooking,
   fetchOwnBooking,
   fetchPlatformFee,
@@ -26,6 +28,8 @@ export const bookingKeys = {
   // Availability is venue data, so its keys start with the venue id; bookings are found by reference code.
   allAvailability: () => [currentVenueId(), 'availability'] as const,
   availability: (date: string) => [currentVenueId(), 'availability', date] as const,
+  // Under allAvailability, so whatever reloads the grids reloads the counts too.
+  freeSlotCounts: (from: string, to: string) => [currentVenueId(), 'availability', 'free-slots', from, to] as const,
   allDetails: ['booking'] as const,
   detail: (ref: string, token: string | null) => ['booking', ref.toUpperCase(), token] as const,
   platformFee: ['platform-fee'] as const,
@@ -41,15 +45,40 @@ export function usePlatformFee() {
   return useQuery({ queryKey: bookingKeys.platformFee, queryFn: fetchPlatformFee, staleTime: 5 * 60_000 })
 }
 
+/** How old availability may get before a new look at it asks again. */
+const AVAILABILITY_STALE_MS = 15_000
+
 /** The public availability grid for one date. `enabled: false` skips it, as on a draft venue's dashboard (T35.1). */
 export function useAvailability(date: string, { enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: bookingKeys.availability(date),
     queryFn: () => fetchAvailability(date),
-    staleTime: 15_000,
+    staleTime: AVAILABILITY_STALE_MS,
     refetchInterval: 60_000,
     enabled,
   })
+}
+
+/**
+ * The free slots under the date strip's days (T57.4). It costs far more than one day's grid (T57.2), so it waits for the
+ * grid and follows its refreshes: `gridUpdatedAt` is the availability query's `dataUpdatedAt`, 0 until it has data.
+ * When the strip moves, the days it still shows keep their counts until the new ones arrive.
+ */
+export function useFreeSlotCounts(from: string, to: string, gridUpdatedAt: number) {
+  const counts = useQuery({
+    queryKey: bookingKeys.freeSlotCounts(from, to),
+    queryFn: () => fetchFreeSlotCounts(from, to),
+    staleTime: AVAILABILITY_STALE_MS,
+    enabled: gridUpdatedAt > 0,
+    placeholderData: keepPreviousData,
+  })
+  const { refetch } = counts
+  // The last answer for these days, a failed one included; 0 while the first is on its way.
+  const answeredAt = Math.max(counts.dataUpdatedAt, counts.errorUpdatedAt)
+  useEffect(() => {
+    if (answeredAt > 0 && gridUpdatedAt - answeredAt >= AVAILABILITY_STALE_MS) void refetch({ cancelRefetch: false })
+  }, [gridUpdatedAt, answeredAt, refetch])
+  return counts
 }
 
 export function useCreateBooking() {

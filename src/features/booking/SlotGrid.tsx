@@ -5,6 +5,7 @@ import { hourInZone } from '../../lib/time'
 import { isAfterMidnight } from '../catalog/hours'
 import { groupBlocks, joinNames } from './blocks'
 import type { Selection, Slot, SlotStatus } from './selection'
+import { slotCountText } from './stripWindow'
 
 /** What a slot looks like: its availability, or `selected` for a free slot in the current pick. */
 export type SlotLook = SlotStatus | 'selected'
@@ -18,7 +19,8 @@ const SLOT_LOOK_LABEL: Record<SlotLook, string> = {
   open_play: 'Open play',
   past: 'Past',
 }
-const LEGEND: SlotLook[] = ['free', 'selected', 'booked', 'blackout', 'open_play', 'past']
+/** The key's order; Promo and Selected follow. */
+const LEGEND: SlotLook[] = ['free', 'booked', 'blackout', 'open_play', 'past']
 const VISIBLE_LABEL: Partial<Record<SlotLook, string>> = { past: '—' }
 
 type Props = {
@@ -47,8 +49,18 @@ export function SlotGrid({ courts, times, slotsByCourt, selection, onToggle, onO
   const grid = groupBlocks(times.length, courts.length, (row, col) => slotAt(row, col)?.block_key ?? null)
   const hour = (iso: string) => formatHour(hourInZone(iso, timeZone))
   const nextDayOf = (iso: string) => !!date && isAfterMidnight(iso, date, timeZone)
-  // The key lists Promo only on days that have a free promo slot.
-  const hasPromo = [...slotsByCourt.values()].some((slots) => slots.some((s) => s.status === 'free' && s.promo_label))
+  const lookOf = (slot: Slot): SlotLook =>
+    slot.status === 'free' && selection.some((p) => p.courtId === slot.court_id && p.start === slot.slot_start) ? 'selected' : slot.status
+  // The key lists only what the courts shown look like now (T57.4).
+  const shown = courts.flatMap((c) => slotsByCourt.get(c.id) ?? [])
+  const looks = new Set(shown.map(lookOf))
+  const hasPromo = shown.some((s) => s.promo_label && lookOf(s) === 'free')
+  const hasPick = looks.has('selected')
+  /** A court's free slots, picked ones included, so the courts add up to the day's count; nothing without slots that day. */
+  const countText = (courtId: string) => {
+    const slots = slotsByCourt.get(courtId) ?? []
+    return slots.length > 0 ? slotCountText(slots.filter((s) => s.status === 'free').length) : ''
+  }
 
   // Today's grid opens at the row holding the current time (T39.1), once per day and sport shown: a refetch, a pick
   // or the player's own scrolling never moves it. Only the region scrolls (not the page), instantly.
@@ -96,9 +108,9 @@ export function SlotGrid({ courts, times, slotsByCourt, selection, onToggle, onO
   return (
     <div>
       <ul className="slot-legend" aria-label="Slot key">
-        {LEGEND.map((look) => (
+        {LEGEND.filter((look) => looks.has(look)).map((look) => (
           <li key={look}>
-            <span className={`slot-swatch slot-${look}`} aria-hidden="true">{look === 'selected' ? '✓' : null}</span>
+            <span className={`slot-swatch slot-${look}`} aria-hidden="true" />
             {SLOT_LOOK_LABEL[look]}
           </li>
         ))}
@@ -108,6 +120,11 @@ export function SlotGrid({ courts, times, slotsByCourt, selection, onToggle, onO
             Promo
           </li>
         )}
+        {/* Last, and its space is kept while nothing is picked, so the first tap can't wrap the key and move the grid. */}
+        <li className={hasPick ? undefined : 'slot-key-held'} aria-hidden={hasPick ? undefined : true}>
+          <span className="slot-swatch slot-selected" aria-hidden="true">✓</span>
+          {SLOT_LOOK_LABEL.selected}
+        </li>
       </ul>
       {/* Keyboard-reachable even when every slot is past or taken (axe scrollable-region-focusable, T27.6), like DayView. */}
       {moreRight && <p className="slot-grid-cue">Swipe for more courts</p>}
@@ -117,7 +134,7 @@ export function SlotGrid({ courts, times, slotsByCourt, selection, onToggle, onO
             <thead>
               <tr>
                 <th scope="col"><span className="sr-only">Time</span></th>
-                {courts.map((c) => <th key={c.id} scope="col">{c.name}</th>)}
+                {courts.map((c) => <th key={c.id} scope="col">{c.name}{' '}<span className="slot-count">{countText(c.id)}</span></th>)}
               </tr>
             </thead>
             <tbody>
@@ -129,7 +146,7 @@ export function SlotGrid({ courts, times, slotsByCourt, selection, onToggle, onO
                 return (
                   <tr key={time}>
                     <th scope="row">
-                      {/* On phones the end drops to a second line, so the time column stays narrow (T47.4). */}
+                      {/* The end sits on a second line, so the time column stays narrow (T47.4 on phones, T57.4 everywhere). */}
                       <span className="slot-time">{hour(time)}</span>
                       {end && <>{' '}<span className="slot-time slot-time-end">– {hour(end)}</span></>}
                       {nextDay && <>{' '}<span className="slot-next-day">(next day)</span></>}
@@ -146,8 +163,8 @@ export function SlotGrid({ courts, times, slotsByCourt, selection, onToggle, onO
                       const where = joinNames(cell.columns.map((c) => courts[c].name))
                       const when = `${blockRange}${nextDayOf(times[cell.lastRow]) ? ' (next day)' : ''}`
                       const free = slot.status === 'free'
-                      const selected = free && selection.some((p) => p.courtId === court.id && p.start === time)
-                      const look: SlotLook = selected ? 'selected' : slot.status
+                      const look = lookOf(slot)
+                      const selected = look === 'selected'
                       const sessionId = slot.status === 'open_play' && onOpenPlay ? slot.open_play_session_id : null
                       // Booked slots name the booker by first name only (T9.8; the server never sends more).
                       const booker = slot.status === 'booked' ? slot.booker_first_name : null

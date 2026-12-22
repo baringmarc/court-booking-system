@@ -21,7 +21,9 @@ vi.mock('../catalog/api', async (importOriginal) => ({
   fetchPublicSchedule: vi.fn(),
   fetchVenueSettings: vi.fn(),
 }))
-vi.mock('./api', async (importOriginal) => ({ ...(await importOriginal<object>()), fetchAvailability: vi.fn(), fetchPlatformFee: vi.fn() }))
+vi.mock('./api', async (importOriginal) => ({
+  ...(await importOriginal<object>()), fetchAvailability: vi.fn(), fetchPlatformFee: vi.fn(), fetchFreeSlotCounts: vi.fn(async () => []),
+}))
 
 const TZ = 'Asia/Manila'
 const mk = (id: string, name: string, sport: string) =>

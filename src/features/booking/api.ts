@@ -3,7 +3,7 @@ import { supabase } from '../../lib/supabase'
 import { ApiError, unwrap } from '../../lib/queryClient'
 import { parseTstzRange } from '../../lib/time'
 import { currentVenue, currentVenueId } from '../../lib/currentVenue'
-import type { Enums, Json, Tables } from '../../lib/database.types'
+import type { Database, Enums, Json, Tables } from '../../lib/database.types'
 import type { Slot, SlotStatus } from './selection'
 import type { BookingStatus } from './status'
 import { parsePlayerRefund, type PlayerRefund } from './refund'
@@ -121,6 +121,14 @@ function toChanges(value: unknown): BookingChange[] {
       changed_at: String(c.changed_at),
     }))
     .sort((a, b) => a.changed_at.localeCompare(b.changed_at))
+}
+
+/** Free slots on one operating date for one sport (T57.2); 0 on a full or closed day. */
+export type FreeSlotCount = Database['public']['Functions']['get_free_slot_counts']['Returns'][number]
+
+/** The free slots of each sport on 1 to 10 dates, both ends included ("YYYY-MM-DD"). It counts what fetchAvailability calls free. */
+export async function fetchFreeSlotCounts(from: string, to: string): Promise<FreeSlotCount[]> {
+  return unwrap(await supabase.rpc('get_free_slot_counts', { p_from: from, p_to: to, p_venue_slug: currentVenue().slug }))
 }
 
 const SLOT_STATUSES = new Set<string>(['free', 'booked', 'blackout', 'open_play', 'past'])

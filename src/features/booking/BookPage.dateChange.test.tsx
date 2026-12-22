@@ -15,7 +15,9 @@ import { BookPage } from './BookPage'
 vi.mock('../catalog/api', async (importOriginal) => ({
   ...(await importOriginal<object>()), fetchCourts: vi.fn(), fetchPublicSchedule: vi.fn(), fetchVenueSettings: vi.fn(),
 }))
-vi.mock('./api', async (importOriginal) => ({ ...(await importOriginal<object>()), fetchAvailability: vi.fn(), fetchPlatformFee: vi.fn() }))
+vi.mock('./api', async (importOriginal) => ({
+  ...(await importOriginal<object>()), fetchAvailability: vi.fn(), fetchPlatformFee: vi.fn(), fetchFreeSlotCounts: vi.fn(async () => []),
+}))
 
 const TZ = 'Asia/Manila'
 const today = todayInZone(TZ)

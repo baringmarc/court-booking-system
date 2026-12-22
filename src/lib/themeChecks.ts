@@ -58,7 +58,7 @@ export function themeChecks(t: Tokens): Check[] {
     ['Pending badge', contrast(t.text, over(t.pendingBg, t.surface)), 4.5],
     ['Warning text on page', contrast(t.highlight, t.bg), 4.5],
     ['Error alert text', contrast(t.danger, tint(t.danger, 0.1, t.bg)), 4.5],
-    ['Booked-slot text', contrast(t.text, mix(t.text, t.surface, 0.16)), 4.5],
+    ['Booked-slot text', contrast(t.muted, mix(t.text, t.surface, 0.08)), 4.5],
     ['Open-play slot text', contrast(t.text, mix(t.openPlay, t.surface, 0.26)), 4.5],
     ['Open-play slot hover text', contrast(t.text, mix(t.openPlay, t.surface, 0.32)), 4.5],
     ['Free-slot text', contrast(t.text, mix(t.accent, t.surface, 0.08)), 4.5],

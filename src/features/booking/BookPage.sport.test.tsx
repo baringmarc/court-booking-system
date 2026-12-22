@@ -15,7 +15,9 @@ vi.mock('../catalog/api', async (importOriginal) => ({
   fetchPublicSchedule: vi.fn(),
   fetchVenueSettings: vi.fn(),
 }))
-vi.mock('./api', async (importOriginal) => ({ ...(await importOriginal<object>()), fetchAvailability: vi.fn() }))
+vi.mock('./api', async (importOriginal) => ({
+  ...(await importOriginal<object>()), fetchAvailability: vi.fn(), fetchFreeSlotCounts: vi.fn(async () => []),
+}))
 
 const mk = (id: string, name: string, sport: string) =>
   ({ id, name, sport, description: '', is_active: true, court_photos: [] }) as unknown as CourtWithPhotos

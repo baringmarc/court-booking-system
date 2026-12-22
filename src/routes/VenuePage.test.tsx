@@ -23,6 +23,7 @@ vi.mock('../features/booking/api', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   fetchAvailability: vi.fn(),
   fetchPlatformFee: vi.fn(),
+  fetchFreeSlotCounts: vi.fn(async () => []),
 }))
 vi.mock('../features/venue/api', async (importOriginal) => ({
   ...(await importOriginal<object>()),

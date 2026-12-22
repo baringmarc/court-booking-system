@@ -19,7 +19,7 @@ test('a guest picks days from the strip, steps with the arrows and jumps to a da
 
   await page.goto('/book')
   const strip = page.getByRole('group', { name: 'Date' })
-  await expect(strip.getByRole('button', { name: /, today(, closed)?$/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect(strip.getByRole('button', { name: /, today(, closed|, \d+ slots?|, full)?$/ })).toHaveAttribute('aria-pressed', 'true')
   const tiles = strip.locator('.date-tile')
   await expect(tiles).toHaveCount(10)
 
@@ -87,7 +87,7 @@ test('a chosen day stays filled and readable under the pointer; an unchosen day 
       return {
         hovered: el.matches(':hover'),
         background: rgba(getComputedStyle(el).backgroundColor),
-        texts: [...el.querySelectorAll('.date-tile-weekday, .date-tile-day')].map((t) => rgba(getComputedStyle(t).color)),
+        texts: [...el.querySelectorAll('.date-tile-weekday, .date-tile-day, .date-tile-count')].map((t) => rgba(getComputedStyle(t).color)),
       }
     })()`)
   const luminance = ([r, g, b]: number[]) => {
@@ -98,6 +98,9 @@ test('a chosen day stays filled and readable under the pointer; an unchosen day 
     const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
     return (hi + 0.05) / (lo + 0.05)
   }
+
+  // The day's count is there before its colour is read (T57.4).
+  await expect(tiles.nth(pick).locator('.date-tile-count')).toHaveText(/^(\d+ slots?|Full)$/)
 
   // Tap the day; the pointer stays on it, as a finger's hover does on a phone.
   await tiles.nth(pick).click()
@@ -111,7 +114,7 @@ test('a chosen day stays filled and readable under the pointer; an unchosen day 
   expect(resting.background[3], 'the chosen day is filled').toBe(255)
 
   expect(hovered.background, 'hover must not repaint the chosen day').toEqual(resting.background)
-  expect(hovered.texts).toHaveLength(2)
+  expect(hovered.texts).toHaveLength(3)
   for (const text of hovered.texts) {
     expect(contrast(text, hovered.background), 'chosen day text contrast under the pointer').toBeGreaterThanOrEqual(4.5)
   }
