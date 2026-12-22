@@ -2202,6 +2202,14 @@ export type Database = {
         Args: { p_from: string; p_to: string; p_venue_id?: string }
         Returns: Json
       }
+      get_free_slot_counts: {
+        Args: { p_from: string; p_to: string; p_venue_slug: string }
+        Returns: {
+          free_slots: number
+          operating_date: string
+          sport: Database["public"]["Enums"]["sport"]
+        }[]
+      }
       get_guest_booking: {
         Args: { p_reference_code: string; p_token: string }
         Returns: {
