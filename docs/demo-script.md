@@ -12,13 +12,13 @@ A walkthrough of Claudex Courts, about 4 to 5 minutes. Record it at 1080p, with 
 
 ## 1. The venue (0:00 to 0:30), phone
 
-**On screen:** the home page. Scroll past the hours, the amenity chips and the courts. Point at the address with its pin (it opens Google Maps) and the quick facts under the venue name, and open a "Good to know" panel.
+**On screen:** the venue page. Swipe the photos at the top. Point at the address with its pin (it opens Google Maps), "Open now until 10 PM" and the amenities, then scroll to "Good to know" and open "Opening hours".
 
 **Narration:** "Claudex Courts is a booking app for a single multi-sport venue. Players see the courts, the amenities, where the venue is and its policies, all set by the staff in the admin area, in the venue's own color preset."
 
 ## 2. Picking a time (0:30 to 1:05), phone
 
-**On screen:** Book now, then open the date calendar, pick the day 3 days ahead, and switch to Pickleball. Point at the legend and at the open play session, which is one block over its two hours. Tap an "Open play" slot to show the details dialog with the RSVP link, then close it. Tap 1 PM, then 2 PM, to extend the selection. Show the selection bar with the total.
+**On screen:** press Book in the header to jump to the times, then open the date calendar, pick the day 3 days ahead, and switch to Pickleball. Point at the legend and at the open play session, which is one block over its two hours. Tap an "Open play" slot to show the details dialog with the RSVP link, then close it. Tap 1 PM, then 2 PM, to extend the selection. Show the floating selection bar with its chip and total.
 
 **Narration:** "The grid is live. Each slot shows its time range and price. Booked, closed and open play slots look different in more than colour. Open play can't be booked here; it shows the session's details and links instead. Prices come from the server, by day and hour."
 

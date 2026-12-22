@@ -1,7 +1,12 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent, type TouchEvent } from 'react'
 
-export type ViewerPhoto = { src: string; alt: string }
+export type ViewerPhoto = {
+  src: string
+  alt: string
+  /** What the photo shows, under it (the court's name, T57.3). */
+  caption?: string | null
+}
 
 type Props = {
   photos: ViewerPhoto[]
@@ -9,7 +14,7 @@ type Props = {
   start: number
   /** The dialog's accessible name, e.g. "Photos of Court 1". */
   label: string
-  /** Called with the photo on screen when the viewer closes (a gallery can scroll to it). */
+  /** Called with the photo on screen when the viewer closes. */
   onClose: (index: number) => void
 }
 
@@ -84,6 +89,7 @@ export function PhotoViewer({ photos, start, label, onClose }: Props) {
             onError={() => setFailed(photo.src)} />
         )}
       </div>
+      {photo.caption && <p className="viewer-caption">{photo.caption}</p>}
       {total > 1 && (
         <div className="viewer-nav">
           <button type="button" className="viewer-btn" aria-label="Previous photo" disabled={current === 0} onClick={() => press(current - 1)}>

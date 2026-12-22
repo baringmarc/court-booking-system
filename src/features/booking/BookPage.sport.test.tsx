@@ -29,9 +29,11 @@ function renderPage(search: string) {
   )
 }
 
+/** The sports of the pressed buttons: each button also carries its court count and starting price (T57.3). */
 async function pressed() {
   const group = await screen.findByRole('group', { name: 'Sport' })
-  return within(group).getAllByRole('button').filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent)
+  return within(group).getAllByRole('button').filter((b) => b.getAttribute('aria-pressed') === 'true')
+    .map((b) => b.textContent?.match(/^(Badminton|Pickleball|Basketball|Tennis)/)?.[0])
 }
 
 describe('BookPage sport param', () => {
@@ -45,7 +47,30 @@ describe('BookPage sport param', () => {
   it('?sport=<second sport> opens that tab', async () => {
     renderPage('?sport=pickleball')
     expect(await pressed()).toEqual(['Pickleball'])
-    expect(screen.getByText('About the pickleball courts')).toBeInTheDocument()
+  })
+
+  it('each sport button says how many courts it has and the lowest starting price, with no photos (T57.3)', async () => {
+    const photos = [{ id: 'p', path: 'courts/A/x.webp', sort_order: 0 }]
+    const court = (id: string, name: string, sport: string, rate: number) =>
+      ({ ...mk(id, name, sport), default_hourly_rate: rate, court_photos: photos }) as CourtWithPhotos
+    vi.mocked(fetchCourts).mockResolvedValue([
+      court('A', 'Badminton 1', 'badminton', 500), court('B', 'Badminton 2', 'badminton', 400), court('C', 'Pickleball 1', 'pickleball', 350.5),
+    ])
+    renderPage('')
+    const group = await screen.findByRole('group', { name: 'Sport' })
+    const [badminton, pickleball] = within(group).getAllByRole('button')
+    expect(badminton).toHaveTextContent(/^Badminton\s*2 courts, from ₱400$/)
+    expect(pickleball).toHaveTextContent(/^Pickleball\s*1 court, from ₱350\.50$/)
+    expect(within(group).getByRole('button', { name: /^Badminton\s*2 courts, from ₱400$/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(group.querySelector('img')).toBeNull()
+    expect(within(group).queryByRole('img')).not.toBeInTheDocument()
+  })
+
+  it('one sport: no sport picker', async () => {
+    vi.mocked(fetchCourts).mockResolvedValue([mk('A', 'Badminton 1', 'badminton')])
+    renderPage('')
+    await screen.findByRole('group', { name: 'Date' })
+    expect(screen.queryByRole('group', { name: 'Sport' })).not.toBeInTheDocument()
   })
 
   it('an unknown sport value falls back to the first sport', async () => {

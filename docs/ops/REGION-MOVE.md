@@ -582,7 +582,7 @@ Note down how long Steps 4.1–4.5 took. That's roughly how long moving day's co
    npm run dev
    ```
 3. Open http://localhost:5173/?venue=claudex-courts and tick each one:
-   - [ ] The home page and **Book** page load, with court photos and the banner.
+   - [ ] The venue page (`/` and `/book`) loads, with court photos and the banner.
    - [ ] **Sign in with Google** (your platform-admin account) works, and the console lists every venue.
    - [ ] In a venue's admin area, a booking with a payment proof opens its proof image.
    - [ ] A booking page shows the payment QR codes.

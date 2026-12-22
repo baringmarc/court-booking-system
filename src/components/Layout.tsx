@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../features/auth/useAuth";
 import { useMainFocus } from "./useMainFocus";
 import { StayConnected } from "../features/venue/VenueInfo";
@@ -22,6 +22,9 @@ export function Layout() {
   const venueName = settings?.name ?? "";
   const displayName = profile?.full_name || user?.email;
   const { mainRef, skipToMain } = useMainFocus();
+  // "/" and "/book" are one page (T57.3): its links there keep the day and sport being chosen, and so the picks.
+  const { pathname, search } = useLocation();
+  const chosen = pathname === "/" || pathname === "/book" ? search : "";
 
   return (
     <div className="app player">
@@ -30,14 +33,14 @@ export function Layout() {
       </a>
       <header className="site-header">
         <div className="container header-inner">
-          <Link to="/" className="brand venue-name">
+          <Link to={{ pathname: "/", search: chosen }} className="brand venue-name">
             {settings?.logo_path && <VenueLogo key={settings.logo_path} path={settings.logo_path} />}
             {/* Until the name loads (or if it can't), the link still needs a name. */}
             {venueName || <span className="sr-only">Home</span>}
           </Link>
 
           <nav className="nav" aria-label="Main">
-            <NavLink to="/book">Book</NavLink>
+            <NavLink to={{ pathname: "/book", search: chosen }}>Book</NavLink>
             {user && <NavLink to="/me/bookings">My bookings</NavLink>}
           </nav>
 

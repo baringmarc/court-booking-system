@@ -125,7 +125,7 @@ export function CourtPhotosSection({ court }: { court: CourtWithPhotos }) {
           disabled={busy || reordering || free <= 0} aria-describedby={describedBy} onChange={handleFiles} />
         <p id="court-photos-hint" className="muted small">
           {free > 0
-            ? `Up to 6 photos (${free} more ${free === 1 ? 'fits' : 'fit'}). JPG, PNG or WEBP, up to 15 MB each, resized to ${COURT_PHOTO_MAX_WIDTH} px wide. The first photo is the cover on court cards.`
+            ? `Up to 6 photos (${free} more ${free === 1 ? 'fits' : 'fit'}). JPG, PNG or WEBP, up to 15 MB each, resized to ${COURT_PHOTO_MAX_WIDTH} px wide. The first photo is the cover, shown at the top of your booking site.`
             : 'This court has 6 photos, the most allowed. Remove one to add another.'}
         </p>
         {problems.length > 0 && (

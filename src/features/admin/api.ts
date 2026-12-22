@@ -679,7 +679,7 @@ async function updateLogo(logo_path: string | null) {
 /** The image must already be cropped to a square (cropSquareImage). */
 export type LogoInput = { image: Blob }
 
-/** Sets the venue logo shown on live stacks (T29.6): uploads under `{venue_id}/logo/` and replaces any old logo. */
+/** Sets the venue logo shown in the public header (T57.1) and on live stacks (T29.6): uploads under `{venue_id}/logo/` and replaces any old logo. */
 export async function saveLogo(settings: Pick<VenueSettings, 'logo_path'>, { image }: LogoInput) {
   return replaceStoredMedia({
     oldPath: settings.logo_path,

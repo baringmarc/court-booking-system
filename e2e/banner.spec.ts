@@ -1,8 +1,8 @@
-// An admin sets and removes the home page banner, which players see on / and nowhere else. Runs the real
-// browser downscale, the venue-media storage policies and the venue_settings banner CHECKs end to end.
+// An admin sets and removes the banner, which leads the photos at the top of the venue page (/ and /book, T57.3). Runs
+// the real browser downscale, the venue-media storage policies and the venue_settings banner CHECKs end to end.
 import { expect, test, type Page } from '@playwright/test'
 import { guardLeaks } from './support/leaks.ts'
-import { createAdmin, logInAdmin, serviceClient, venueId } from './support/helpers.ts'
+import { createAdmin, E2E_PREFIX, logInAdmin, serviceClient, venueId } from './support/helpers.ts'
 
 // A valid 1×1 PNG. The browser decodes it and re-encodes it before upload.
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
@@ -13,7 +13,7 @@ async function storedBanners() {
   return (data ?? []).map((f) => f.name)
 }
 
-test('an admin sets the banner, players see it on / only, and removing it hides it', async ({ page }) => {
+test('an admin sets the banner, players see it on the venue page, and removing it hides it', async ({ page }) => {
   const { data: before } = await serviceClient().from('venue_settings').select('banner_path').single()
   // The banner is venue-wide; never overwrite one someone set on their local stack.
   test.skip(!!before?.banner_path, 'A banner is already set locally.')
@@ -57,17 +57,26 @@ async function runFlow(page: Page, alt: string) {
   await expect(preview).toHaveJSProperty('naturalWidth', 1)
   expect(await storedBanners()).toHaveLength(1)
 
-  // Players see it on the home page, just below the header and before the page content…
+  // Players see it on the venue page, just below the header and before the venue's name…
   await page.goto('/')
   const banner = page.getByRole('img', { name: alt })
   await expect(banner).toBeVisible()
   await expect(banner).toHaveJSProperty('naturalWidth', 1)
   const heading = page.getByRole('heading', { level: 1 })
   expect((await banner.boundingBox())!.y).toBeLessThan((await heading.boundingBox())!.y)
-  // …and nowhere else.
+  await page.getByRole('button', { name: `View full screen: ${alt}`, exact: true }).click()
+  await expect(page.getByRole('dialog', { name: /^Photos of / }).getByRole('img', { name: alt })).toBeVisible()
+  await page.keyboard.press('Escape')
+  // …and /book is the same page, opened at its booking part.
   await page.goto('/book')
-  await expect(page.getByRole('heading', { name: 'Book a court' })).toBeVisible()
-  await expect(page.getByRole('img', { name: alt })).toHaveCount(0)
+  await expect(page.getByRole('heading', { level: 2, name: 'Book a court', exact: true })).toBeInViewport()
+  await expect(page.getByRole('img', { name: alt })).toBeAttached()
+
+  // It's the only photo (no seed court has one): beside the name on a wide screen, above it on a phone.
+  await checkOnlyPhoto(page, alt)
+
+  // With a court photo to put beside it, the banner fills about half the width on a wide screen.
+  if (test.info().project.name === 'desktop') await checkHalfWidth(page, alt)
 
   // Remove
   await page.goto('/admin/settings/appearance')
@@ -78,10 +87,59 @@ async function runFlow(page: Page, alt: string) {
   const { data: after } = await serviceClient().from('venue_settings').select('banner_path, banner_alt').single()
   expect(after).toEqual({ banner_path: null, banner_alt: null })
 
-  // The home page shows no banner (and leaves no empty space for one).
+  // The venue page shows no banner.
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-  await expect(page.locator('.home-banner')).toHaveCount(0)
+  await expect(page.getByRole('img', { name: alt })).toHaveCount(0)
+}
+
+async function checkOnlyPhoto(page: Page, alt: string) {
+  const desktop = test.info().project.name === 'desktop'
+  if (desktop) await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: /^View full screen: / })).toHaveCount(1)
+  const photo = (await page.getByRole('button', { name: `View full screen: ${alt}`, exact: true }).boundingBox())!
+  const name = (await page.getByRole('heading', { level: 1 }).boundingBox())!
+  if (desktop) {
+    const apart = photo.x + photo.width <= name.x || name.x + name.width <= photo.x
+    expect(apart, 'the photo and the name are side by side').toBe(true)
+    expect(photo.y).toBeLessThan(name.y + name.height)
+    expect(name.y).toBeLessThan(photo.y + photo.height)
+  } else {
+    expect(photo.y + photo.height, 'the photo is above the name').toBeLessThanOrEqual(name.y)
+  }
+}
+
+/** A temporary court with one photo (uploaded through the admin page), shown beside the banner, then removed. */
+async function checkHalfWidth(page: Page, alt: string) {
+  const service = serviceClient()
+  const name = `${E2E_PREFIX} Banner Neighbour ${Date.now()}`
+  const { data: court, error } = await service.from('courts')
+    .insert({ venue_id: await venueId(), name, sport: 'tennis', default_hourly_rate: 500, is_active: false }).select('id').single()
+  if (error) throw error
+  await page.goto(`/admin/courts/${court.id}`)
+  await page.getByLabel('Add photos').setInputFiles({ name: 'one.png', mimeType: 'image/png', buffer: PNG })
+  await expect(page.getByRole('img', { name: `Photo 1 of ${name}` })).toBeVisible()
+  try {
+    await service.from('courts').update({ is_active: true }).eq('id', court.id).throwOnError()
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto('/')
+    const main = (await page.getByRole('main').boundingBox())!
+    const banner = page.getByRole('button', { name: `View full screen: ${alt}`, exact: true })
+    const neighbour = page.getByRole('button', { name: `View full screen: Photo of ${name}`, exact: true })
+    await expect(neighbour).toBeVisible()
+    const left = (await banner.boundingBox())!
+    const right = (await neighbour.boundingBox())!
+    expect(left.width / main.width).toBeGreaterThan(0.4)
+    expect(left.width / main.width).toBeLessThan(0.65)
+    expect(right.x, 'the court photo is beside the banner').toBeGreaterThanOrEqual(left.x + left.width)
+    expect(right.y).toBeLessThan(left.y + left.height)
+  } finally {
+    await service.from('courts').update({ is_active: false }).eq('id', court.id).throwOnError()
+    await page.goto(`/admin/courts/${court.id}`)
+    await page.getByRole('button', { name: 'Remove photo 1' }).click()
+    await expect(page.getByRole('img', { name: `Photo 1 of ${name}` })).toHaveCount(0)
+  }
 }
 
 // H14: keep last, after this file's own cleanup hooks.

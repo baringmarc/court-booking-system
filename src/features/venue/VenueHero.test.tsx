@@ -1,7 +1,7 @@
-// T11.24: the address and quick facts in the home page hero.
+// T11.24: the address under the venue's name (T57.3 removed the quick facts that sat beside it).
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { QuickFacts, VenueAddress } from './VenueInfo'
+import { VenueAddress } from './VenueInfo'
 
 const MAPS = 'https://maps.app.goo.gl/E2eAyalaTriangle'
 
@@ -37,48 +37,5 @@ describe('VenueAddress', () => {
     render(<VenueAddress address={long} mapsUrl="" />)
     const el = screen.getByText((_, n) => n?.textContent === long && n.classList.contains('pre-line'))
     expect(el).toBeInTheDocument()
-  })
-})
-
-describe('QuickFacts', () => {
-  it('several courts and the slot length', () => {
-    render(<QuickFacts courtCount={3} slotMinutes={60} />)
-    const list = screen.getByRole('list', { name: 'Quick facts' })
-    const items = screen.getAllByRole('listitem')
-    expect(list).toBeInTheDocument()
-    expect(items.map((i) => i.textContent?.trim())).toEqual(['3 courts', '60-min slots'])
-  })
-
-  it('one court is singular', () => {
-    render(<QuickFacts courtCount={1} slotMinutes={30} />)
-    expect(screen.getByText('1 court')).toBeInTheDocument()
-    expect(screen.getByText('30-min slots')).toBeInTheDocument()
-  })
-
-  it('no courts: only the slot length', () => {
-    render(<QuickFacts courtCount={0} slotMinutes={60} />)
-    expect(screen.getAllByRole('listitem')).toHaveLength(1)
-    expect(screen.getByText('60-min slots')).toBeInTheDocument()
-    expect(screen.queryByText(/court/)).not.toBeInTheDocument()
-  })
-
-  it('courts unknown: only the slot length', () => {
-    render(<QuickFacts slotMinutes={60} />)
-    expect(screen.getAllByRole('listitem')).toHaveLength(1)
-  })
-
-  it('slot length unknown: only the courts', () => {
-    render(<QuickFacts courtCount={2} />)
-    expect(screen.getAllByRole('listitem').map((i) => i.textContent?.trim())).toEqual(['2 courts'])
-  })
-
-  it('nothing known renders nothing', () => {
-    const { container } = render(<QuickFacts />)
-    expect(container).toBeEmptyDOMElement()
-  })
-
-  it('each fact has an icon', () => {
-    render(<QuickFacts courtCount={3} slotMinutes={60} />)
-    for (const li of screen.getAllByRole('listitem')) expect(li.querySelector('svg')).not.toBeNull()
   })
 })

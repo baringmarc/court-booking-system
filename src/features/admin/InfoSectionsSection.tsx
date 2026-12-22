@@ -11,7 +11,7 @@ import { useSettingsDirty } from './settingsDraft'
 const TITLE_MAX = 80
 const BODY_MAX = 5000
 
-/** Admin-defined info sections (T9.11h): add, edit, delete and reorder. Players see them on the home page. */
+/** Admin-defined info sections (T9.11h): add, edit, delete and reorder. Players see them on the venue page. */
 export function InfoSectionsSection() {
   const sections = useInfoSections()
   const save = useSaveInfoSection()

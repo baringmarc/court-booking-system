@@ -73,8 +73,17 @@ async function runFlow(page: Page, alt: string) {
   const overflow = await page.evaluate<number>('document.documentElement.scrollWidth - document.documentElement.clientWidth')
   expect(overflow, 'scrolls sideways').toBeLessThanOrEqual(0)
 
+  // The public venue page with a logo set (T57.3): the header image loads and nothing scrolls sideways.
+  await page.goto('/')
+  await expect(page.getByRole('heading', { level: 2, name: 'Book a court', exact: true })).toBeVisible()
+  const headerLogo = page.locator('header.site-header img')
+  await expect(headerLogo).toBeVisible()
+  await expect.poll(() => headerLogo.evaluate((el) => (el as unknown as { naturalWidth: number }).naturalWidth)).toBeGreaterThan(0)
+  expect(await page.evaluate<number>('document.documentElement.scrollWidth - document.documentElement.clientWidth'), '/ scrolls sideways')
+    .toBeLessThanOrEqual(0)
+
   // Replace leaves exactly one stored file
-  await page.reload()
+  await page.goto('/admin/settings/appearance')
   await page.getByRole('form', { name: 'Logo' }).getByLabel('Replace image').setInputFiles({ name: 'logo2.png', mimeType: 'image/png', buffer: PNG })
   await page.getByRole('form', { name: 'Logo' }).getByRole('button', { name: 'Save logo' }).click()
   // Exact match: "You have unsaved changes." is also a status and contains "saved".
