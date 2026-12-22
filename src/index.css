@@ -534,15 +534,19 @@ button.day:focus-visible, .slot:focus-visible { outline: 2px solid var(--accent)
 .slot-grid thead th:first-child { left: 0; z-index: 2; }
 /* T57.4: free slots under the court's name. The line is always there, so the header keeps its height. */
 .slot-count { display: block; min-height: 1.3em; font-size: 0.75rem; font-weight: 500; line-height: 1.3; color: var(--muted); white-space: nowrap; }
-/* A 1px width with nowrap: the time column is only as wide as its text, and the courts share the rest (T57.4). */
-.slot-grid tbody th { position: sticky; left: 0; width: 1px; line-height: 1.25; background: var(--surface); padding: 0 6px; font-weight: 500; color: var(--muted); text-align: right; white-space: nowrap; }
+/* The time column (T57.4b): full-size text with room around it, at every width; the courts share the rest (a 1px width
+   with nowrap keeps it to its text) and scroll sideways under it when they don't fit. */
+.slot-grid tbody th { position: sticky; left: 0; width: 1px; line-height: 1.25; background: var(--surface); padding: 0 14px 0 8px; font-weight: 500; color: var(--muted); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Its edge, one unbroken line across the 4px gaps between rows. */
+.slot-grid tbody th::after { content: ''; position: absolute; top: -2px; bottom: -2px; right: 2px; width: 1px; background: var(--border); }
 .slot-grid td { padding: 0; }
 .slot-grid .slot-next-day { display: block; font-size: 0.75rem; }
 .slot-grid .slot-none { text-align: center; color: var(--muted); }
 /* A merged block (T10.5): the button fills every row and court it spans. A cell height lets 100% resolve. */
 .slot-grid td.slot-span { height: 1px; }
 /* Rows keep a free slot's height even when a merged block is the only cell in them. */
-.slot-grid tbody th { height: 44px; }
+.slot-grid tbody th { height: 52px; }
+.slot-grid .slot { min-height: 52px; }
 .slot-span .slot { height: 100%; }
 .slot-range { display: block; font-size: 0.75rem; font-weight: 400; }
 /* T47.4: when courts overflow to the right, the region's right edge fades and a short cue sits above it, until the
@@ -553,12 +557,14 @@ button.day:focus-visible, .slot:focus-visible { outline: 2px solid var(--accent)
 .slot-grid-fade::after { content: ''; position: absolute; top: 1px; right: 1px; bottom: 1px; width: 32px; pointer-events: none; border-radius: 0 7px 7px 0; background: linear-gradient(to right, transparent, var(--surface)); z-index: 2; }
 .slot-grid-cue { margin: 0 0 6px; text-align: right; font-size: 0.8rem; color: var(--muted); }
 .slot-grid-cue::after { content: ' \2192'; }
-/* The end time sits on a smaller second line, so the time column takes little room and more of the courts show. */
-.slot-grid .slot-time { white-space: nowrap; color: var(--text); font-weight: 700; }
-.slot-grid .slot-time-end { display: block; font-size: 0.75rem; font-weight: 500; color: var(--muted); }
-@media (max-width: 480px) {
-  .slot-grid tbody th { padding: 0 4px; font-size: 0.75rem; line-height: 1.2; }
-  .slot-grid .slot-time-end { font-size: 0.7rem; }
+/* The start time is the largest text in its row. On a phone the end time sits under it, which leaves room for a third
+   court; from 641px there is room for one line, with the starts in a column of their own so the dashes line up. */
+.slot-grid .slot-time { white-space: nowrap; font-size: 1.0625rem; color: var(--text); font-weight: 700; }
+.slot-grid .slot-time-end { display: block; font-size: 0.8125rem; font-weight: 500; color: var(--muted); }
+@media (min-width: 641px) {
+  .slot-grid tbody th { padding: 0 18px 0 12px; text-align: left; }
+  .slot-grid .slot-time:not(.slot-time-end) { display: inline-block; min-width: 3.1em; text-align: right; }
+  .slot-grid .slot-time-end { display: inline; font-size: 0.9375rem; }
 }
 .slot {
   width: 100%; min-width: 64px; min-height: 44px; font: inherit; font-weight: 700;
@@ -967,15 +973,14 @@ fieldset.field legend { padding: 0; margin-bottom: 6px; }
 .grow { flex: 1 1 200px; }
 /* Venue info for players (T9.11i). */
 .venue-block { margin-top: 24px; }
-/* Amenities under the venue's name (T57.3): each icon on its own tile. */
-.amenities { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
-.amenity-tiles { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 12px 28px; }
-.amenity-tile { display: flex; align-items: center; gap: 10px; font-size: 0.95rem; line-height: 1.25; }
-.amenity-mark { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--tint-sage); }
-@media (max-width: 640px) {
-  .amenity-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; }
-  .amenity-tile { flex-direction: column; gap: 6px; text-align: center; font-size: 0.82rem; overflow-wrap: anywhere; }
+/* Amenities under the venue's name (T57.4b): soft pills, each icon in a small tinted circle. The heading is for screen readers. */
+.amenities { margin-top: 16px; }
+.amenity-chips { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 0; }
+.amenity-chip {
+  display: inline-flex; align-items: center; gap: 9px; min-width: 0; padding: 5px 15px 5px 5px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--surface); font-size: 0.925rem; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere;
 }
+.amenity-chip .amenity-icon { box-sizing: border-box; width: 30px; height: 30px; padding: 6px; border-radius: 50%; background: var(--tint-sage); }
 .venue-address { display: flex; gap: 8px; align-items: flex-start; margin: 0; }
 /* The address as a link to Google Maps (T11.9): text color with an ink underline, a 44px tap target. */
 a.venue-address { color: var(--text); text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px; min-height: 44px; align-items: center; }

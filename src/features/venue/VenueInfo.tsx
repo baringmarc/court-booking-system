@@ -23,9 +23,9 @@ export function AmenityList({ rows }: { rows: Amenity[] }) {
   return (
     <section className="amenities" aria-labelledby="amenities-title">
       <h2 id="amenities-title" className="sr-only">Amenities</h2>
-      <ul className="amenity-tiles">
+      <ul className="amenity-chips">
         {shownAmenities(rows).map(({ id, label, icon: Icon }) => (
-          <li key={id} className="amenity-tile"><span className="amenity-mark"><Icon className="amenity-icon" aria-hidden="true" /></span>{label}</li>
+          <li key={id} className="amenity-chip"><Icon className="amenity-icon" aria-hidden="true" />{label}</li>
         ))}
       </ul>
     </section>

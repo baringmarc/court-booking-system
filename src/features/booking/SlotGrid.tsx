@@ -150,7 +150,7 @@ export function SlotGrid({ courts, times, slotsByCourt, selection, onToggle, onO
                 return (
                   <tr key={time}>
                     <th scope="row">
-                      {/* The end sits on a second line, so the time column stays narrow (T47.4 on phones, T57.4 everywhere). */}
+                      {/* On a phone the end sits on a second line, so more courts show; from 641px it follows the start (T57.4b). */}
                       <span className="slot-time">{hour(time)}</span>
                       {end && <>{' '}<span className="slot-time slot-time-end">– {hour(end)}</span></>}
                       {nextDay && <>{' '}<span className="slot-next-day">(next day)</span></>}

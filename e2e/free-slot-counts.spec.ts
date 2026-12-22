@@ -83,25 +83,21 @@ test('nothing moves when the counts arrive, or on the first tap', async ({ page 
   expect((await inBook(grid(page))).y, 'the first tap moved the grid').toBe(unpicked.y)
 })
 
-test('the time column is narrow with the end under the start, and today’s dot is in the top corner', async ({ page }) => {
+test('the time column takes one line on a PC and two on a phone, and today’s dot is in the top corner', async ({ page }, testInfo) => {
   await page.goto(`/book?date=${await openDay()}&sport=badminton`)
   const row = grid(page).getByRole('rowheader').first()
   const start = (await row.locator('.slot-time:not(.slot-time-end)').boundingBox())!
   const end = (await row.locator('.slot-time-end').boundingBox())!
-  expect(end.y, 'the end time sits under the start').toBeGreaterThanOrEqual(start.y + start.height - 1)
+  if (testInfo.project.name === 'phone') {
+    expect(end.y, 'the end time sits under the start').toBeGreaterThanOrEqual(start.y + start.height - 1)
+    // The courts need the room (T57.4b).
+    expect((await row.boundingBox())!.width, 'time column on a phone').toBeLessThanOrEqual(80)
+  } else {
+    expect(end.x, 'the end time follows the start').toBeGreaterThanOrEqual(start.x + start.width - 1)
+    expect(end.y, 'on the same line').toBeLessThan(start.y + start.height)
+    expect((await row.boundingBox())!.width, 'time column on a PC').toBeLessThanOrEqual(150)
+  }
   await expect(row).toHaveAccessibleName(/^\d{1,2}(:\d{2})? [AP]M – \d{1,2}(:\d{2})? [AP]M$/)
-
-  // As wide as its text, plus its padding.
-  const spare = await page.evaluate<number>(`(() => {
-    const cells = [...document.querySelectorAll('.slot-grid tbody th')]
-    const widest = Math.max(...cells.flatMap((th) => [...th.querySelectorAll('span')].map((s) => {
-      const range = document.createRange()
-      range.selectNodeContents(s)
-      return range.getBoundingClientRect().width
-    })))
-    return cells[0].getBoundingClientRect().width - widest
-  })()`)
-  expect(spare, 'spare width in the time column').toBeLessThanOrEqual(16)
 
   const dot = await page.evaluate<{ top: number; right: number; bottom: number; left: number }>(`(() => {
     const style = getComputedStyle(document.querySelector('.date-tile.is-today'), '::after')
@@ -110,6 +106,24 @@ test('the time column is narrow with the end under the start, and today’s dot 
   expect(dot.top, 'the dot is near the top').toBeLessThan(dot.bottom)
   expect(dot.right, 'the dot is near the right edge').toBeLessThan(dot.left)
   expect(await overflow(page), '/book scrolls sideways').toBeLessThanOrEqual(0)
+})
+
+// T57.4b: the times are the row's labels, so they stay readable on a phone too, and in sight when the courts scroll sideways.
+test('the times in the grid are easy to read and stay in place when the courts scroll sideways', async ({ page }) => {
+  await page.goto(`/book?date=${await openDay()}&sport=badminton`)
+  const row = grid(page).getByRole('rowheader').first()
+  const size = async (selector: string) => {
+    await expect(row.locator(selector)).toBeVisible()
+    return page.evaluate<number>(`parseFloat(getComputedStyle(document.querySelector('.slot-grid tbody th ${selector}')).fontSize)`)
+  }
+  expect(await size('.slot-time:not(.slot-time-end)'), 'start time').toBeGreaterThanOrEqual(16)
+  expect(await size('.slot-time-end'), 'end time').toBeGreaterThanOrEqual(13)
+
+  await page.addStyleTag({ content: '.slot-grid { min-width: 1600px; }' })
+  const before = (await row.boundingBox())!
+  await page.getByRole('region', { name: 'Court times' }).evaluate((el) => { el.scrollLeft = 200 })
+  const after = (await row.boundingBox())!
+  expect(Math.abs(after.x - before.x), 'the time column stays at the left edge').toBeLessThanOrEqual(5)
 })
 
 // H14: keep last.
