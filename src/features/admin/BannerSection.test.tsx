@@ -112,12 +112,34 @@ describe('BannerSection', () => {
     expect(saveBanner).not.toHaveBeenCalled()
   })
 
-  it('shows the current banner in both crops and replaces the image, keeping the stored alt', async () => {
+  it('says the banner is shown first among the photos at the top of the booking site (T57.3)', () => {
+    renderSection(settings())
+    expect(screen.getByRole('heading', { name: 'Home page banner' })).toBeInTheDocument()
+    expect(screen.getByText(
+      'Optional. Shown first among the photos at the top of your booking site; without one, a court photo takes its place.',
+    )).toBeInTheDocument()
+  })
+
+  it('the file hint says the image is cropped to about 3:2, with no 3:1 or 2:1 (T57.3)', () => {
+    renderSection(settings())
+    const input = screen.getByLabelText('Banner image')
+    expect(input).toHaveAccessibleDescription(/cropped to about 3:2/)
+    expect(input).not.toHaveAccessibleDescription(/3:1|2:1/)
+  })
+
+  it('a set banner has one preview, captioned "How players see it (about 3:2)" (T57.3)', () => {
+    renderSection(settings(OLD, 'Courts at dusk'))
+    expect(screen.getAllByRole('img')).toHaveLength(1)
+    expect(screen.queryByRole('presentation')).not.toBeInTheDocument()
+    expect(screen.getByText('How players see it (about 3:2)')).toBeInTheDocument()
+    expect(screen.queryByText('Desktop (3:1)')).not.toBeInTheDocument()
+    expect(screen.queryByText('Phone (2:1)')).not.toBeInTheDocument()
+  })
+
+  it('shows the current banner and replaces the image, keeping the stored alt', async () => {
     vi.mocked(saveBanner).mockResolvedValue(settings(NEW, 'Courts at dusk'))
     renderSection(settings(OLD, 'Courts at dusk'))
-    // The phone crop repeats the image with empty alt, so only one image is announced.
     expect(screen.getByRole('img', { name: 'Courts at dusk' })).toHaveAttribute('src', `https://cdn.test/${OLD}`)
-    expect(screen.getAllByRole('presentation')).toHaveLength(1)
     expect(screen.queryByLabelText(/alt text/i)).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Replace image (optional)')).not.toBeInTheDocument()
     await userEvent.upload(screen.getByLabelText('Replace image'), image('image/png'))

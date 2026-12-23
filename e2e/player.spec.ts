@@ -66,10 +66,9 @@ test.describe('selection bar total', () => {
       new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', maximumFractionDigits: Number.isInteger(amount) ? 0 : 2 }).format(amount)
     const bar = page.getByRole('region', { name: 'Your selection' })
     await expect(bar).toBeVisible()
-    await expect(bar).toContainText(`Court ${peso(price)} + booking fee ${peso(FEE)} = ${peso(price + FEE)}`)
-    const amounts = (await bar.innerText()).match(/₱[\d,]+(?:\.\d+)?/g) ?? []
-    const barTotal = amounts.at(-1)!
-    expect(barTotal).toBe(peso(price + FEE))
+    await expect(bar).toContainText(`includes ${peso(FEE)} booking fee`)
+    const barTotal = peso(price + FEE)
+    await expect(bar.getByText(barTotal, { exact: true })).toBeVisible()
 
     const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
     expect(axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([])

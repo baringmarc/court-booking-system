@@ -86,21 +86,41 @@ test.describe('multi-court checkout', () => {
 
   test('a guest books Badminton 1 and Badminton 2 at different times in one checkout with one booking fee', async ({ page }) => {
     await openBoard(page, venueDate(10))
+    const bar = page.getByRole('region', { name: 'Your selection' })
+    const chips = bar.getByRole('list', { name: 'Selected times', exact: true }).getByRole('listitem')
     const first = await pick(page, freeSlots(page, 'Badminton 1').first())
+    await expect(bar).toContainText(`includes ${peso(FEE)} booking fee`)
+    const oneRunHeight = (await bar.boundingBox())!.height
     const second = await pick(page, freeSlots(page, 'Badminton 2').last())
     const courtTotal = slotPrice(first) + slotPrice(second)
 
-    const bar = page.getByRole('region', { name: 'Your selection' })
-    await expect(bar).toContainText('2 times · 2 courts')
-    await expect(bar).toContainText(`Court ${peso(courtTotal)} + booking fee ${peso(FEE)} = ${peso(courtTotal + FEE)}`)
-    // T47.3: the times are collapsed behind a toggle until opened.
-    await expect(bar.getByRole('list', { name: 'Selected times' })).toHaveCount(0)
-    await bar.getByRole('button', { name: 'Show times', exact: true }).click()
-    await expect(bar.getByRole('button', { name: 'Hide times', exact: true })).toHaveAttribute('aria-expanded', 'true')
-    await expect(bar.getByRole('list', { name: 'Selected times' }).getByRole('listitem')).toHaveCount(2)
-    await bar.getByRole('button', { name: 'Hide times', exact: true }).click()
-    await expect(bar.getByRole('list', { name: 'Selected times' })).toHaveCount(0)
-    await expectCleanAndFits(page, '/book with two runs')
+    await expect(chips).toHaveCount(2)
+    await expect(bar).toContainText('2 hours')
+    await expect(bar.getByText(peso(courtTotal + FEE), { exact: true })).toBeVisible()
+    await expect(bar.getByRole('button', { name: /times$/ })).toHaveCount(0)
+
+    // T57.3: more chips scroll sideways, so the floating bar keeps its height and stays on screen.
+    const third = await pick(page, freeSlots(page, 'Badminton 3').first())
+    const fourth = await pick(page, freeSlots(page, 'Badminton 4').last())
+    await expect(chips).toHaveCount(4)
+    const box = (await bar.boundingBox())!
+    expect(Math.abs(box.height - oneRunHeight), 'the bar keeps its height').toBeLessThanOrEqual(2)
+    expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height)
+    await expectCleanAndFits(page, '/book with four runs')
+
+    // Each chip removes its own run ("Badminton 3, 10 AM–11 AM").
+    for (const name of [third, fourth]) {
+      const label = name.split(', ₱')[0].replace(' – ', '–')
+      await bar.getByRole('button', { name: `Remove ${label}`, exact: true }).click()
+    }
+    await expect(chips).toHaveCount(2)
+    await expect(page.getByRole('button', { name: third, exact: true })).toHaveAttribute('aria-pressed', 'false')
+
+    // Clear drops the rest, and picking them again brings the bar back.
+    await bar.getByRole('button', { name: 'Clear', exact: true }).click()
+    await expect(bar).toHaveCount(0)
+    for (const name of [first, second]) await page.getByRole('button', { name, exact: true }).click()
+    await expect(chips).toHaveCount(2)
 
     await bar.getByRole('button', { name: 'Continue' }).click()
     await expect(page.getByRole('heading', { name: 'Checkout' })).toBeVisible()
@@ -129,7 +149,7 @@ test.describe('multi-court checkout', () => {
     await pick(page, freeSlots(page, 'Badminton 3').last())
 
     const bar = page.getByRole('region', { name: 'Your selection' })
-    await expect(bar).toContainText('2 times · 1 court')
+    await expect(bar.getByRole('list', { name: 'Selected times', exact: true }).getByRole('listitem')).toHaveCount(2)
     await bar.getByRole('button', { name: 'Continue' }).click()
     await expect(page.getByRole('heading', { name: 'Checkout' })).toBeVisible()
     const items = page.getByRole('list', { name: 'Courts and times' }).getByRole('listitem')
@@ -158,7 +178,7 @@ test.describe('multi-court checkout', () => {
     const elsewhere = await pick(page, freeSlots(page, 'Badminton 1').last())
 
     const bar = page.getByRole('region', { name: 'Your selection' })
-    await expect(bar).toContainText('2 times · 2 courts')
+    await expect(bar.getByRole('list', { name: 'Selected times', exact: true }).getByRole('listitem')).toHaveCount(2)
     await expect(bar).toContainText('3 hours')
     await bar.getByRole('button', { name: 'Continue' }).click()
     await expect(page.getByRole('heading', { name: 'Checkout' })).toBeVisible()

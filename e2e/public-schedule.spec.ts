@@ -38,7 +38,8 @@ test('custom-only day, gaps, touching boundaries and overnight checkout', async 
     // Tap-to-pick (T33.3, SPEC §10 2026-11-25): both stay picked, but touching periods never merge into one booking.
     await expect(eight).toHaveAttribute('aria-pressed', 'true')
     await expect(seven).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByRole('region', { name: 'Your selection' }).locator('strong').first()).toHaveText('2 times · 1 court')
+    const chosen = page.getByRole('region', { name: 'Your selection' }).getByRole('list', { name: 'Selected times', exact: true })
+    await expect(chosen.getByRole('listitem')).toHaveCount(2)
     // Tapping them again removes them, so the overnight hour below is checked out on its own.
     await seven.click()
     await eight.click()

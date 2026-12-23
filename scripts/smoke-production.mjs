@@ -31,7 +31,7 @@ if (!LINKS_ONLY) {
   try {
     // Start at / and navigate inside the app, so this part works even before the rewrite is live.
     await page.goto(BASE + '/')
-    await page.getByRole('link', { name: 'Book now' }).click()
+    await page.getByRole('link', { name: 'Book', exact: true }).click()
     // Step forward with "Next day": both the old date input page and the M10 DatePicker (T10.3) have it.
     // The app's own "today" is the operating day, so read the date it landed on from the URL.
     for (let i = 0; i < DAYS_AHEAD; i++) await page.getByRole('button', { name: 'Next day' }).click()

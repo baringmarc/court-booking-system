@@ -3,14 +3,19 @@ import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { DateStrip } from './DateStrip'
+import { useStripDays } from './useStripDays'
 
 // 2026-10-27 is a Tuesday; Sundays (0) are closed in these tests. A 30-day window.
 const TODAY = '2026-10-27'
 const LAST = '2026-11-26'
 
-function Harness({ start = TODAY, last = LAST, onChange = () => {} }: { start?: string; last?: string; onChange?: (d: string) => void }) {
+type HarnessProps = { start?: string; last?: string; onChange?: (d: string) => void; freeSlots?: Map<string, number> }
+
+function Harness({ start = TODAY, last = LAST, onChange = () => {}, freeSlots }: HarnessProps) {
   const [value, setValue] = useState(start)
-  return <DateStrip value={value} today={TODAY} lastDay={last} closedDays={[0]} onChange={(d) => { setValue(d); onChange(d) }} />
+  const days = useStripDays(value, TODAY, last)
+  return <DateStrip value={value} today={TODAY} lastDay={last} closedDays={[0]} days={days} freeSlots={freeSlots}
+    onChange={(d) => { setValue(d); onChange(d) }} />
 }
 
 const tiles = () => within(screen.getByRole('group', { name: 'Date' })).getAllByRole('button', { pressed: undefined })
@@ -108,5 +113,38 @@ describe('DateStrip', () => {
     expect(screen.getByText('Friday, November 20, 2026')).toBeInTheDocument()
     expect(tileNames()[9]).toContain('Friday, November 20')
     expect(screen.getByRole('button', { name: 'Friday, November 20' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  // T57.4: each day's free slots under its date, read out after its name. November 1 is a closed Sunday.
+  const counts = new Map([['2026-10-27', 12], ['2026-10-28', 0], ['2026-10-29', 1], ['2026-11-01', 0]])
+  const line = (name: string) => screen.getByRole('button', { name }).querySelector('.date-tile-count')
+
+  it('shows many, Full at 0 and 1 slot under the date, and ends each name with it, after today', () => {
+    render(<Harness freeSlots={counts} />)
+    expect(line('Tuesday, October 27, today, 12 slots')).toHaveTextContent(/^12 slots$/)
+    expect(line('Wednesday, October 28, full')).toHaveTextContent(/^Full$/)
+    expect(line('Thursday, October 29, 1 slot')).toHaveTextContent(/^1 slot$/)
+    expect(line('Thursday, October 29, 1 slot')).toHaveAttribute('aria-hidden', 'true')
+  })
+
+  it('keeps an empty count line on a day with no count, and on a closed day even when one is given', () => {
+    render(<Harness freeSlots={counts} />)
+    for (const name of ['Friday, October 30', 'Sunday, November 1, closed']) {
+      const count = line(name)
+      expect(count, name).not.toBeNull()
+      expect(count, name).toHaveAttribute('aria-hidden', 'true')
+      expect(count?.textContent, name).toBe('')
+    }
+  })
+
+  it('with no counts at all the names are as before and every tile keeps the line', () => {
+    render(<Harness />)
+    expect(screen.getByRole('button', { name: 'Tuesday, October 27, today' })).toBeInTheDocument()
+    expect(tiles().map((t) => t.querySelector('.date-tile-count')?.textContent)).toEqual(Array(10).fill(''))
+  })
+
+  it('shows exactly the days it is given', () => {
+    render(<DateStrip value="2026-10-29" today={TODAY} lastDay={LAST} closedDays={[]} days={['2026-10-29', '2026-10-30']} onChange={() => {}} />)
+    expect(tiles()).toHaveLength(2)
   })
 })

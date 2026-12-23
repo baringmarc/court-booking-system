@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, Link, MemoryRouter, RouterProvider, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -7,7 +7,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { authState } from '../test/authState'
 import { AuthContext } from '../features/auth/AuthContext'
 import { Layout } from './Layout'
-import { fetchVenueSettings } from '../features/catalog/api'
+import { fetchVenueSettings, type VenueSettings } from '../features/catalog/api'
+import { mediaUrl } from '../features/catalog/media'
 
 // The footer reads the venue's social links (T9.11i); none here. The header and footer show the venue's name.
 vi.mock('../features/venue/api', async (importOriginal) => ({
@@ -84,6 +85,49 @@ describe('Layout without the venue name (T11.4)', () => {
     await vi.waitFor(() => expect(fetchVenueSettings).toHaveBeenCalled())
     expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/')
     expect(within(screen.getByRole('contentinfo')).getByText(`© ${new Date().getFullYear()}`)).toBeInTheDocument()
+  })
+})
+
+describe('Layout venue logo (T57.1)', () => {
+  const LOGO = 'v1/logo/11111111-1111-1111-1111-111111111111.webp'
+  const withLogo = (logo_path: string | null) =>
+    vi.mocked(fetchVenueSettings).mockResolvedValueOnce({ name: 'Rally Point', logo_path } as VenueSettings)
+  const homeLink = () =>
+    within(screen.getByRole('banner')).findByRole('link', { name: 'Rally Point' })
+
+  it("shows the venue's logo before its name, decorative, inside the home link", async () => {
+    withLogo(LOGO)
+    renderLayout()
+    const link = await homeLink()
+    const logo = link.querySelector('img')
+    expect(logo).not.toBeNull()
+    expect(logo).toHaveAttribute('alt', '')
+    expect(logo).toHaveAttribute('src', mediaUrl(LOGO))
+    // Before the name: the link starts with the image, then the text.
+    expect(link.firstElementChild).toBe(logo)
+    expect(link).toHaveTextContent('Rally Point')
+    expect(link).toHaveAccessibleName('Rally Point')
+    expect(link).toHaveAttribute('href', '/')
+  })
+
+  it('shows the name alone when the venue has no logo', async () => {
+    withLogo(null)
+    renderLayout()
+    const link = await homeLink()
+    expect(link.querySelector('img')).toBeNull()
+    expect(link).toHaveTextContent('Rally Point')
+  })
+
+  it('falls back to the name alone when the logo fails to load', async () => {
+    withLogo(LOGO)
+    renderLayout()
+    const link = await homeLink()
+    const logo = link.querySelector('img')
+    expect(logo).not.toBeNull()
+    fireEvent.error(logo!)
+    expect(link.querySelector('img')).toBeNull()
+    expect(link).toHaveTextContent('Rally Point')
+    expect(link).toHaveAccessibleName('Rally Point')
   })
 })
 

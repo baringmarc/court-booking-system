@@ -1,8 +1,9 @@
-import { Clock, LayoutGrid, MapPin } from 'lucide-react'
-import { useEffect } from 'react'
+import { MapPin } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { SocialIcon } from '../../components/BrandIcons'
 import { SimpleMarkdown } from '../../components/SimpleMarkdown'
+import { useArrival } from '../../components/useArrival'
 import { shownAmenities } from './amenities'
 import type { Amenity, InfoSection, SocialLink } from './api'
 import { useAmenities, useInfoSections, useSocialLinks } from './hooks'
@@ -20,8 +21,8 @@ export function AmenityChips() {
 
 export function AmenityList({ rows }: { rows: Amenity[] }) {
   return (
-    <section className="venue-block" aria-labelledby="amenities-title">
-      <h2 id="amenities-title">Amenities</h2>
+    <section className="amenities" aria-labelledby="amenities-title">
+      <h2 id="amenities-title" className="sr-only">Amenities</h2>
       <ul className="amenity-chips">
         {shownAmenities(rows).map(({ id, label, icon: Icon }) => (
           <li key={id} className="amenity-chip"><Icon className="amenity-icon" aria-hidden="true" />{label}</li>
@@ -32,7 +33,7 @@ export function AmenityList({ rows }: { rows: Amenity[] }) {
 }
 
 /** The address with a pin, as a link to the venue's Google Maps page when it has one (new tab). Nothing without an
-    address: it's what players read. Shown in the home hero (T11.24) and the booking page's Location card. */
+    address: it's what players read. Shown under the venue's name (T57.3) and on the booking page's Location card. */
 export function VenueAddress({ address, mapsUrl }: { address: string; mapsUrl: string }) {
   const text = address.trim()
   if (!text) return null
@@ -55,22 +56,6 @@ export function VenueLocation({ address, mapsUrl }: { address: string; mapsUrl: 
       <h2 id="location-title" className="card-head">Location</h2>
       <VenueAddress address={address} mapsUrl={mapsUrl} />
     </section>
-  )
-}
-
-/** The hero's quick facts (T11.24): how many courts and how long a slot is, each only once known. */
-export function QuickFacts({ courtCount, slotMinutes }: { courtCount?: number; slotMinutes?: number }) {
-  const facts = [
-    courtCount ? { key: 'courts', icon: LayoutGrid, text: `${courtCount} ${courtCount === 1 ? 'court' : 'courts'}` } : null,
-    slotMinutes ? { key: 'slots', icon: Clock, text: `${slotMinutes}-min slots` } : null,
-  ].filter((f) => f !== null)
-  if (facts.length === 0) return null
-  return (
-    <ul className="quick-facts" aria-label="Quick facts">
-      {facts.map(({ key, icon: Icon, text }) => (
-        <li key={key}><Icon className="amenity-icon" aria-hidden="true" />{text}</li>
-      ))}
-    </ul>
   )
 }
 
@@ -105,29 +90,27 @@ export function StayConnected() {
   )
 }
 
-export function InfoSections() {
-  const sections = useInfoSections()
-  return sections.data && sections.data.length > 0 ? <InfoSectionList sections={sections.data} /> : null
+/** "Good to know": the venue's opening hours, when given, then its own sections. Nothing when there's neither. */
+export function InfoSections({ hours }: { hours?: ReactNode }) {
+  const sections = useInfoSections().data ?? []
+  return sections.length > 0 || hours ? <InfoSectionList sections={sections} hours={hours} /> : null
 }
 
-/** Expandable panels at the bottom of the home page. A link to "#info-<id>" opens that panel and scrolls to it. */
-export function InfoSectionList({ sections }: { sections: InfoSection[] }) {
-  const { hash } = useLocation()
+/** Expandable panels at the bottom of the venue page. A link to "#info-<id>" opens that panel and scrolls to it. */
+function InfoSectionList({ sections, hours }: { sections: InfoSection[]; hours?: ReactNode }) {
+  const { hash, key } = useLocation()
   const target = hash.slice(1)
-
-  useEffect(() => {
-    if (!target.startsWith('info-')) return
-    const scroll = () => document.getElementById(target)?.scrollIntoView({ block: 'start' })
-    scroll()
-    // A cold load (a new tab from checkout): photos above can still push it down, so again once the page has loaded.
-    if (document.readyState === 'complete') return
-    window.addEventListener('load', scroll, { once: true })
-    return () => window.removeEventListener('load', scroll)
-  }, [target])
+  useArrival(target.startsWith('info-') ? target : null, key)
 
   return (
     <section className="venue-block stack info-list" aria-labelledby="info-title">
       <h2 id="info-title">Good to know</h2>
+      {hours && (
+        <details className="card info-panel">
+          <summary>Opening hours</summary>
+          <div className="info-body">{hours}</div>
+        </details>
+      )}
       {sections.map((s) => {
         const anchor = infoSectionAnchor(s.id)
         return (

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { dayWord, daysBetween, fullDate, monthLabel, stripDays, stripSize, stripStart, tileParts, weekdayOf } from './stripWindow'
+import {
+  dayWord, daysBetween, fullDate, monthLabel, slotCountText, stripDays, stripSize, stripStart, tileParts, weekdayOf,
+} from './stripWindow'
 
 const today = '2026-10-27' // a Tuesday
 const lastDay = '2026-11-26' // a 30-day window
@@ -65,5 +67,14 @@ describe('labels', () => {
     expect(weekdayOf('2026-10-30')).toBe(5)
     expect(weekdayOf('2026-11-01')).toBe(0)
     expect(daysBetween('2026-10-27', '2026-11-26')).toBe(30)
+  })
+})
+
+describe('slotCountText (T57.4)', () => {
+  it('says "12 slots", "1 slot" or "Full" at 0', () => {
+    expect(slotCountText(12)).toBe('12 slots')
+    expect(slotCountText(2)).toBe('2 slots')
+    expect(slotCountText(1)).toBe('1 slot')
+    expect(slotCountText(0)).toBe('Full')
   })
 })

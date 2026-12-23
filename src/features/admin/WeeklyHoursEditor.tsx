@@ -279,12 +279,12 @@ function Editor({ schedule, courts, slots, priceCourt, onPriceCourt, save, onSav
   let saveBar: ReactNode = null
   if (dirty) {
     saveBar = (
-      <section ref={bar} className="selection-bar save-bar" aria-label="Unsaved changes" tabIndex={-1}>
-        <p className="selection-text">
+      <section ref={bar} className="save-bar" aria-label="Unsaved changes" tabIndex={-1}>
+        <p className="save-bar-text">
           <strong>{count} unsaved {count === 1 ? 'change' : 'changes'}</strong>
           {save.isPending && <span className="muted small" role="status">Saving…</span>}
         </p>
-        <div className="selection-actions">
+        <div className="save-bar-actions">
           <button ref={discardButton} type="button" className="btn btn-outline" disabled={save.isPending} onClick={() => setConfirmDiscard(true)}>
             Discard
           </button>

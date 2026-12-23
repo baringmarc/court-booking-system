@@ -1,5 +1,5 @@
 import { DAY_SHORT, DISPLAY_DAY_ORDER, formatHour } from '../../lib/format'
-import { addDays, todayInZone, zonedLocalToISO } from '../../lib/time'
+import { addDays, hourInZone, todayInZone, zonedLocalToISO } from '../../lib/time'
 import type { PublicSchedulePeriod } from './api'
 
 // Calendar helpers for operating dates (SPEC §5.2). The hours themselves come from the effective schedule
@@ -27,6 +27,28 @@ export function spansLabel(spans: { open: number; end: number }[]) {
   if (spans.length === 0) return 'Closed'
   if (spans.length === 1 && spans[0].end - spans[0].open === 24) return 'Open 24 hours'
   return spans.map(({ open, end }) => `${formatHour(open)} – ${formatHour(end)}${end > 24 ? ' (next day)' : ''}`).join(', ')
+}
+
+/**
+ * The venue page's one open/closed line (T57.3), from the public schedule: "Open now until 10 PM" (the last court to
+ * close, on through hours that follow without a gap) or "Closed now. Opens tomorrow at 6 AM". Null when nothing lies ahead.
+ */
+export function openLine(periods: PublicSchedulePeriod[], timeZone: string, now: Date): string | null {
+  const spans = periods.map((p) => ({ start: Date.parse(p.period_start), end: Date.parse(p.period_end) })).sort((a, b) => a.start - b.start)
+  const hourAt = (ms: number) => formatHour(hourInZone(new Date(ms).toISOString(), timeZone))
+
+  let until = now.getTime()
+  for (const { start, end } of spans) if (start <= until && end > until) until = end
+  // Open around the clock: an hour days away would say nothing.
+  if (until - now.getTime() > 24 * 3_600_000) return 'Open now'
+  if (until > now.getTime()) return `Open now until ${hourAt(until)}`
+
+  const next = spans.find((s) => s.start > now.getTime())
+  if (!next) return null
+  const today = todayInZone(timeZone, now)
+  const day = todayInZone(timeZone, new Date(next.start))
+  const when = day === today ? '' : day === addDays(today, 1) ? 'tomorrow ' : `${DAY_SHORT[dowOf(day)]} `
+  return `Closed now. Opens ${when}at ${hourAt(next.start)}`
 }
 
 /**

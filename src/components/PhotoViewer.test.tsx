@@ -88,6 +88,17 @@ describe('PhotoViewer', () => {
     expect(screen.getByText("This photo couldn't be loaded.")).toBeInTheDocument()
   })
 
+  it('shows the caption of the photo on screen as text, and none where a photo has none (T57.3)', async () => {
+    const captioned = [{ ...photos[0], caption: 'Court 1' }, { ...photos[1], caption: 'Court 2' }, photos[2]]
+    render(<PhotoViewer photos={captioned} start={0} label="Photos of Claudex Courts" onClose={vi.fn()} />)
+    expect(screen.getByText('Court 1')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Next photo' }))
+    expect(screen.getByText('Court 2')).toBeInTheDocument()
+    expect(screen.queryByText('Court 1')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Next photo' }))
+    expect(screen.queryByText(/^Court \d$/)).not.toBeInTheDocument()
+  })
+
   it('draws its arrows as chevron icons, not text characters', () => {
     renderViewer(1)
     for (const name of ['Previous photo', 'Next photo']) {

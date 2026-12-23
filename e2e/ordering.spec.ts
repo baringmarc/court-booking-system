@@ -51,7 +51,7 @@ test('an admin drags a court above another and players see the new order on /boo
 
   // Players see it.
   await page.goto(`/book?date=${venueDate(15)}&sport=pickleball`)
-  await expect(page.getByRole('columnheader', { name: /^Pickleball/ })).toHaveText(['Pickleball 2', 'Pickleball 1'])
+  await expect(page.getByRole('columnheader', { name: /^Pickleball/ })).toHaveText([/^Pickleball 2/, /^Pickleball 1/])
 
   // Back again with the keyboard: Space picks up, the arrow key moves, Space drops (saved on the drop).
   await page.goto('/admin/courts')

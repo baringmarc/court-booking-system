@@ -5,12 +5,11 @@ import { MyBookingsPage } from '../features/account/MyBookingsPage'
 import { LoginPage } from '../features/auth/LoginPage'
 import { SignupPage } from '../features/auth/SignupPage'
 import { RedirectIfAuthed, RequireAuth } from '../features/auth/RouteGuards'
-import { BookPage } from '../features/booking/BookPage'
 import { BookingPage } from '../features/booking/BookingPage'
 import { CheckoutPage } from '../features/booking/CheckoutPage'
 import { VenueOpenGate } from '../features/venue/VenueProvider'
-import { HomePage } from './HomePage'
 import { NotFoundPage } from './NotFoundPage'
+import { VenuePage } from './VenuePage'
 
 // Routes follow SPEC.md §7.
 // Admin pages are lazy-loaded so players never download them.
@@ -19,8 +18,9 @@ export const router = createBrowserRouter([
     element: <VenueOpenGate><Layout /></VenueOpenGate>,
     hydrateFallbackElement: <PageLoader />,
     children: [
-      { path: '/', element: <HomePage /> },
-      { path: '/book', element: <BookPage /> },
+      // One page at two addresses (T57.3): /book opens it at the booking part.
+      { path: '/', element: <VenuePage /> },
+      { path: '/book', element: <VenuePage /> },
       { path: '/book/checkout', element: <CheckoutPage /> },
       { path: '/booking/:ref', element: <BookingPage /> },
       { path: '/login', element: <RedirectIfAuthed><LoginPage /></RedirectIfAuthed> },

@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest'
 // The stylesheet's source text. vitest.config.ts lets index.css through Vite (Vitest stubs CSS as empty otherwise).
 import css from '../index.css?raw'
+import { contrast, mix } from './contrast'
 import { themeChecks, type Tokens } from './themeChecks'
 import { DEFAULT_THEME, THEME_PRESETS, THEME_SWATCHES } from './themes'
 // The T11.6 migration, so the TypeScript keys can't drift from the check constraint.
@@ -48,7 +49,7 @@ describe('shipped theme (src/index.css)', () => {
     // themeChecks copies these weights; if one changes in index.css, update themeChecks to match.
     for (const formula of [
       'color-mix(in srgb, var(--open-play) 26%, var(--surface))', // open-play slot
-      'color-mix(in srgb, var(--text) 16%, var(--surface))', // booked slot
+      'color-mix(in srgb, var(--text) 8%, var(--surface))', // booked slot
       'color-mix(in srgb, var(--accent) 8%, var(--surface))', // free slot
       'color-mix(in srgb, var(--danger) 85%, black)', // danger button hover
       'color-mix(in srgb, var(--danger) 12%, transparent)', // cancelled badge
@@ -64,6 +65,22 @@ describe('shipped theme (src/index.css)', () => {
       expect(failing.map((c) => `${c.label}: ${c.ratio.toFixed(2)} < ${c.min}`)).toEqual([])
     })
   }
+
+  // T57.4: booked cells are a paler fill with muted text; past cells lose their border.
+  it('measures booked-slot text as muted text on the 8% text mix, minimum 4.5', () => {
+    for (const tokens of [light, dark]) {
+      const booked = themeChecks(tokens).find((c) => c.label === 'Booked-slot text')
+      expect(booked?.min).toBe(4.5)
+      expect(booked?.ratio).toBeCloseTo(contrast(tokens.muted, mix(tokens.text, tokens.surface, 0.08)), 5)
+    }
+  })
+
+  it('draws booked cells in muted text and past cells without a border', () => {
+    expect(css).toMatch(/\.slot-booked\s*{[^}]*[\s;{]color:\s*var\(--muted\)/)
+    const past = css.match(/\.slot-past\s*{([^}]*)}/)?.[1] ?? ''
+    expect(past).not.toContain('dashed')
+    expect(past).toMatch(/border(-color|-style|-width)?:\s*(0|none|transparent)/)
+  })
 
   it('declares the default preset on :root, with no attribute block of its own', () => {
     expect(css).not.toContain(`[data-theme='${DEFAULT_THEME}']`)

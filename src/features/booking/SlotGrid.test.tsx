@@ -33,6 +33,26 @@ describe('SlotGrid', () => {
     expect(screen.getByRole('button', { name: 'Badminton 1, 10 AM – 11 AM, ₱350' })).toBeEnabled()
   })
 
+  // T57.5: the booking page puts a note at the end of the key's row.
+  it('shows keyNote beside the slot key, not as one of its items', () => {
+    render(
+      <SlotGrid courts={courts} times={times} slotsByCourt={slotsByCourt} selection={[]} onToggle={vi.fn()}
+        timeZone="Asia/Manila" currency="PHP" keyNote="Prices are per hour" />,
+    )
+    const note = screen.getByText('Prices are per hour')
+    const key = screen.getByRole('list', { name: 'Slot key' })
+    expect(note.tagName).toBe('P')
+    expect(note).toHaveClass('slot-key-note')
+    expect(key).not.toContainElement(note)
+    expect(note.parentElement).toContainElement(key)
+    for (const item of within(key).getAllByRole('listitem')) expect(item).not.toHaveTextContent('Prices are per hour')
+  })
+
+  it('has no key note unless one is given', () => {
+    renderGrid()
+    expect(document.querySelector('.slot-key-note')).toBeNull()
+  })
+
   it('gives each legend swatch the same status class as its grid cells', () => {
     renderGrid()
     const key = screen.getByRole('list', { name: 'Slot key' })
@@ -159,16 +179,83 @@ describe('SlotGrid', () => {
     }
   })
 
-  it('shows a legend with every status above the grid', () => {
+  // T57.4: the key lists only the states on screen; Selected comes last and its space is held until there is a pick.
+  const keyItems = () => within(screen.getByRole('list', { name: 'Slot key' })).queryAllByRole('listitem')
+  const keyWords = () => keyItems().map((li) => li.textContent?.replace('✓', ''))
+  const keySwatches = () => keyItems().map((li) => li.querySelector('.slot-swatch')?.className)
+
+  it('shows a legend above the grid with only the states on screen', () => {
     renderGrid()
     const legend = screen.getByRole('list', { name: 'Slot key' })
-    const items = within(legend).getAllByRole('listitem')
-    expect(items.map((li) => li.textContent?.replace('✓', ''))).toEqual(['Available', 'Selected', 'Booked', 'Closed', 'Open play', 'Past'])
-    expect(items.map((li) => li.querySelector('.slot-swatch')?.className)).toEqual([
-      'slot-swatch slot-free', 'slot-swatch slot-selected', 'slot-swatch slot-booked', 'slot-swatch slot-blackout',
-      'slot-swatch slot-open_play', 'slot-swatch slot-past',
+    expect(keyWords()).toEqual(['Available', 'Booked', 'Closed', 'Past'])
+    expect(keySwatches()).toEqual([
+      'slot-swatch slot-free', 'slot-swatch slot-booked', 'slot-swatch slot-blackout', 'slot-swatch slot-past',
     ])
     expect(legend.compareDocumentPosition(screen.getByRole('table'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  it('lists every state on screen in order: Available, Booked, Closed, Open play, Past, Promo, Selected', () => {
+    const all = new Map<string, Slot[]>([
+      ['A', [{ ...row('A', 0, 'free'), promo_label: 'Happy hour' }, row('A', 1, 'booked'), row('A', 2, 'free')]],
+      ['B', [row('B', 0, 'past'), row('B', 1, 'blackout'), { ...row('B', 2, 'open_play'), open_play_session_id: 'S1' }]],
+    ])
+    render(<SlotGrid courts={courts} times={times} slotsByCourt={all} selection={[{ courtId: 'A', start: times[2] }]}
+      onToggle={vi.fn()} timeZone="Asia/Manila" currency="PHP" />)
+    expect(keyWords()).toEqual(['Available', 'Booked', 'Closed', 'Open play', 'Past', 'Promo', 'Selected'])
+    expect(keySwatches()).toEqual([
+      'slot-swatch slot-free', 'slot-swatch slot-booked', 'slot-swatch slot-blackout', 'slot-swatch slot-open_play',
+      'slot-swatch slot-past', 'slot-swatch slot-free slot-promo-free', 'slot-swatch slot-selected',
+    ])
+    expect(screen.getByRole('list', { name: 'Slot key' }).querySelector('li[aria-hidden="true"]')).toBeNull()
+  })
+
+  it('holds a hidden last place for Selected while nothing is picked, and fills it on a pick', () => {
+    const props = { courts, times, slotsByCourt, onToggle: vi.fn(), timeZone: 'Asia/Manila', currency: 'PHP' }
+    const { rerender } = render(<SlotGrid {...props} selection={[]} />)
+    const legend = screen.getByRole('list', { name: 'Slot key' })
+    expect(keyWords()).not.toContain('Selected')
+    expect(legend.lastElementChild).toHaveAttribute('aria-hidden', 'true')
+    const places = legend.children.length
+    rerender(<SlotGrid {...props} selection={[{ courtId: 'A', start: times[0] }]} />)
+    expect(keyWords()).toEqual(['Available', 'Booked', 'Closed', 'Past', 'Selected'])
+    expect(legend.children).toHaveLength(places)
+    expect(legend.querySelector('li[aria-hidden="true"]')).toBeNull()
+  })
+
+  it('drops Available and Promo when the only free cell is picked', () => {
+    const one = new Map<string, Slot[]>([['A', [{ ...row('A', 0, 'free'), promo_label: 'Happy hour' }]], ['B', [row('B', 0, 'booked')]]])
+    render(<SlotGrid courts={courts} times={[times[0]]} slotsByCourt={one} selection={[{ courtId: 'A', start: times[0] }]}
+      onToggle={vi.fn()} timeZone="Asia/Manila" currency="PHP" />)
+    expect(keyWords()).toEqual(['Booked', 'Selected'])
+  })
+
+  it('leaves out states that only a court not shown has', () => {
+    const others = new Map(slotsByCourt)
+    others.set('Z', [{ ...row('Z', 0, 'free'), promo_label: 'Happy hour' }, { ...row('Z', 1, 'open_play'), open_play_session_id: 'S1' }])
+    render(<SlotGrid courts={courts} times={times} slotsByCourt={others} selection={[]}
+      onToggle={vi.fn()} timeZone="Asia/Manila" currency="PHP" />)
+    expect(keyWords()).toEqual(['Available', 'Booked', 'Closed', 'Past'])
+  })
+
+  // T57.4: the free count under each court's name.
+  const headers = () => screen.getAllByRole('columnheader').slice(1)
+  const countLines = () => headers().map((th) => th.querySelector('.slot-count')?.textContent)
+
+  it('counts each court’s free slots under its name, picked ones included', () => {
+    renderGrid(vi.fn(), [{ courtId: 'A', start: times[0] }])
+    expect(countLines()).toEqual(['2 slots', '1 slot'])
+    expect(headers()[0]).toHaveAccessibleName('Badminton 1 2 slots')
+    expect(headers()[1]).toHaveAccessibleName('Badminton 2 1 slot')
+  })
+
+  it('says Full under a court with slots but none free, and nothing under a court with no slots that day', () => {
+    const three = [...courts, court('C', 'Badminton 3')]
+    const map = new Map<string, Slot[]>([['A', [row('A', 0, 'booked'), row('A', 1, 'past'), row('A', 2, 'blackout')]], ['B', [row('B', 0, 'free')]]])
+    render(<SlotGrid courts={three} times={times} slotsByCourt={map} selection={[]}
+      onToggle={vi.fn()} timeZone="Asia/Manila" currency="PHP" />)
+    expect(countLines()).toEqual(['Full', '1 slot', ''])
+    expect(headers()[0]).toHaveAccessibleName('Badminton 1 Full')
+    expect(headers()[2]).toHaveAccessibleName('Badminton 3')
   })
 
   describe('merged blocks (T10.5)', () => {
@@ -301,6 +388,8 @@ describe('SlotGrid promo slots (T19.3)', () => {
         onToggle={vi.fn()} timeZone="Asia/Manila" currency="PHP" />,
     )
     expect(screen.getByRole('button', { name: /promo: Happy hour/ })).not.toHaveClass('slot-promo-free')
+    // T57.4: no cell looks like a free promo now, so the key leaves it out.
+    expect(within(screen.getByRole('list', { name: 'Slot key' })).queryByText('Promo')).not.toBeInTheDocument()
   })
 
   it('leaves Promo out of the key on a day without promo slots', () => {

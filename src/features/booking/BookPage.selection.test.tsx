@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   fetchCourts, fetchPublicSchedule, fetchVenueSettings, type CourtWithPhotos, type PublicSchedulePeriod, type VenueSettings,
 } from '../catalog/api'
-import { addDays, formatDateLabel, todayInZone } from '../../lib/time'
+import { addDays, todayInZone } from '../../lib/time'
 import { fetchAvailability, fetchPlatformFee, type Slot } from './api'
 import { BookPage } from './BookPage'
 import { toCheckoutSearch, toRunsSearch } from './checkoutParams'
@@ -21,7 +21,9 @@ vi.mock('../catalog/api', async (importOriginal) => ({
   fetchPublicSchedule: vi.fn(),
   fetchVenueSettings: vi.fn(),
 }))
-vi.mock('./api', async (importOriginal) => ({ ...(await importOriginal<object>()), fetchAvailability: vi.fn(), fetchPlatformFee: vi.fn() }))
+vi.mock('./api', async (importOriginal) => ({
+  ...(await importOriginal<object>()), fetchAvailability: vi.fn(), fetchPlatformFee: vi.fn(), fetchFreeSlotCounts: vi.fn(async () => []),
+}))
 
 const TZ = 'Asia/Manila'
 const mk = (id: string, name: string, sport: string) =>
@@ -52,6 +54,15 @@ const slotName = (court: string, h: number, suffix = '₱350') => `${court}, ${h
 const slotButton = (court: string, h: number) => screen.getByRole('button', { name: slotName(court, h) })
 const pressed = (court: string, h: number) => slotButton(court, h).getAttribute('aria-pressed')
 const bar = () => screen.getByRole('region', { name: 'Your selection' })
+const rows = () => within(within(bar()).getByRole('list', { name: 'Selected times' })).getAllByRole('listitem')
+/** The bar lists exactly these runs, in order, each "<court>, <range>" with its own Remove button (T57.3). */
+function expectRuns(labels: string[]) {
+  const items = rows()
+  expect(items).toHaveLength(labels.length)
+  labels.forEach((label, i) => expect(within(items[i]).getByRole('button', { name: `Remove ${label}` })).toBeInTheDocument())
+}
+const sportButton = async (sport: string) =>
+  within(await screen.findByRole('group', { name: 'Sport' })).getByRole('button', { name: new RegExp(`^${sport}`) })
 
 let client: QueryClient
 const today = todayInZone(TZ)
@@ -96,10 +107,17 @@ async function tap(court: string, h: number) {
 }
 
 describe('BookPage tap-to-pick (T33.3)', () => {
-  it('shows the new hint line under the date', async () => {
+  // T57.5: the hint line under the date is gone; only "Prices are per hour" stays, beside the slot key.
+  it('has no hint line, and says "Prices are per hour" once, next to the slot key and outside its list', async () => {
     renderPage()
     await screen.findByRole('button', { name: slotName('Badminton 1', 10) })
-    expect(screen.getByText(`${formatDateLabel(today, TZ)} · Tap a time to select it, and tap more times on any court to add them. Prices are per hour.`)).toBeInTheDocument()
+    expect(screen.queryByText(/Tap a time to select it/)).not.toBeInTheDocument()
+    expect(screen.getAllByText(/Prices are per hour/)).toHaveLength(1)
+    const note = screen.getByText('Prices are per hour')
+    const key = screen.getByRole('list', { name: 'Slot key' })
+    expect(note).toHaveClass('slot-key-note')
+    expect(key).not.toContainElement(note)
+    expect(note.parentElement).toContainElement(key)
   })
 
   it('taps on two courts select both slots and the bar lists two times on two courts', async () => {
@@ -108,11 +126,7 @@ describe('BookPage tap-to-pick (T33.3)', () => {
     await tap('Badminton 2', 12)
     expect(pressed('Badminton 1', 10)).toBe('true')
     expect(pressed('Badminton 2', 12)).toBe('true')
-    expect(bar().querySelector('strong')).toHaveTextContent(/^2 times · 2 courts$/)
-    await userEvent.click(within(bar()).getByRole('button', { name: 'Show times', expanded: false }))
-    const items = within(within(bar()).getByRole('list', { name: 'Selected times' })).getAllByRole('listitem')
-    expect(items[0]).toHaveTextContent('Badminton 1, 10 AM–11 AM')
-    expect(items[1]).toHaveTextContent('Badminton 2, 12 PM–1 PM')
+    expectRuns(['Badminton 1, 10 AM–11 AM', 'Badminton 2, 12 PM–1 PM'])
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
@@ -124,16 +138,15 @@ describe('BookPage tap-to-pick (T33.3)', () => {
     expect(pressed('Badminton 1', 11)).toBe('false')
     expect(pressed('Badminton 1', 12)).toBe('false')
     expect(pressed('Badminton 1', 13)).toBe('true')
-    expect(bar().querySelector('strong')).toHaveTextContent(/^2 times · 1 court$/)
+    expectRuns(['Badminton 1, 10 AM–11 AM', 'Badminton 1, 1 PM–2 PM'])
   })
 
-  it('touching taps on one court merge into one run: the bar looks like a single booking', async () => {
+  it('touching taps on one court merge into one run: one item in the bar', async () => {
     renderPage()
     await tap('Badminton 1', 10)
     await tap('Badminton 1', 11)
-    expect(bar().querySelector('strong')).toHaveTextContent(/^Badminton 1$/)
-    expect(bar()).toHaveTextContent('10 AM–12 PM · 2 hours')
-    expect(within(bar()).queryByRole('list', { name: 'Selected times' })).not.toBeInTheDocument()
+    expectRuns(['Badminton 1, 10 AM–12 PM'])
+    expect(bar()).toHaveTextContent('2 hours')
   })
 
   it('tapping a picked slot removes it, and a middle slot splits its run in two', async () => {
@@ -143,7 +156,7 @@ describe('BookPage tap-to-pick (T33.3)', () => {
     await tap('Badminton 1', 12)
     await tap('Badminton 1', 11)
     expect(pressed('Badminton 1', 11)).toBe('false')
-    expect(bar().querySelector('strong')).toHaveTextContent(/^2 times · 1 court$/)
+    expectRuns(['Badminton 1, 10 AM–11 AM', 'Badminton 1, 12 PM–1 PM'])
     await tap('Badminton 1', 10)
     await tap('Badminton 1', 12)
     expect(screen.queryByRole('region', { name: 'Your selection' })).not.toBeInTheDocument()
@@ -153,12 +166,13 @@ describe('BookPage tap-to-pick (T33.3)', () => {
     renderPage()
     await tap('Badminton 1', 10)
     await tap('Badminton 2', 12)
-    expect(within(bar()).queryByRole('button', { name: /^Remove/ })).not.toBeInTheDocument()
-    await userEvent.click(within(bar()).getByRole('button', { name: 'Show times' }))
     await userEvent.click(within(bar()).getByRole('button', { name: 'Remove Badminton 1, 10 AM–11 AM' }))
     expect(pressed('Badminton 1', 10)).toBe('false')
     expect(pressed('Badminton 2', 12)).toBe('true')
-    expect(bar().querySelector('strong')).toHaveTextContent(/^Badminton 2$/)
+    expectRuns(['Badminton 2, 12 PM–1 PM'])
+    // The last one has its own Remove too: the bar goes with it.
+    await userEvent.click(within(bar()).getByRole('button', { name: 'Remove Badminton 2, 12 PM–1 PM' }))
+    expect(screen.queryByRole('region', { name: 'Your selection' })).not.toBeInTheDocument()
   })
 
   it('Clear drops every pick', async () => {
@@ -188,14 +202,12 @@ describe('BookPage date and sport changes (T33.3)', () => {
   it('switching the sport tab keeps the selection: the bar still lists picks on the other sport, and more can be added', async () => {
     renderPage()
     await tap('Badminton 1', 10)
-    await userEvent.click(within(await screen.findByRole('group', { name: 'Sport' })).getByRole('button', { name: 'Pickleball' }))
+    await userEvent.click(await sportButton('Pickleball'))
     await tap('Pickleball 1', 12)
-    expect(bar().querySelector('strong')).toHaveTextContent(/^2 times · 2 courts$/)
-    await userEvent.click(within(bar()).getByRole('button', { name: 'Show times' }))
-    expect(within(bar()).getByRole('button', { name: 'Remove Badminton 1, 10 AM–11 AM' })).toBeInTheDocument()
-    await userEvent.click(within(screen.getByRole('group', { name: 'Sport' })).getByRole('button', { name: 'Badminton' }))
+    expectRuns(['Badminton 1, 10 AM–11 AM', 'Pickleball 1, 12 PM–1 PM'])
+    await userEvent.click(await sportButton('Badminton'))
     expect(await screen.findByRole('button', { name: slotName('Badminton 1', 10) })).toHaveAttribute('aria-pressed', 'true')
-    expect(bar().querySelector('strong')).toHaveTextContent(/^2 times · 2 courts$/)
+    expectRuns(['Badminton 1, 10 AM–11 AM', 'Pickleball 1, 12 PM–1 PM'])
   })
 })
 
@@ -219,7 +231,7 @@ describe('BookPage run cap (T33.3)', () => {
     expect(alert).toHaveTextContent(TOO_MANY_RUNS_MESSAGE)
     expect(alert).toHaveTextContent('You can book up to 6 separate times in one checkout.')
     expect(pressed('Badminton 1', 20)).toBe('false')
-    expect(bar().querySelector('strong')).toHaveTextContent(/^6 times · 1 court$/)
+    expect(rows()).toHaveLength(6)
     // A tap that extends an existing run is allowed at 6 runs, and clears the alert.
     await tap('Badminton 1', 19)
     expect(pressed('Badminton 1', 19)).toBe('true')
@@ -232,7 +244,7 @@ describe('BookPage run cap (T33.3)', () => {
     await tap('Badminton 1', 9)
     expect(pressed('Badminton 1', 9)).toBe('true')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    expect(bar().querySelector('strong')).toHaveTextContent(/^5 times · 1 court$/)
+    expect(rows()).toHaveLength(5)
   })
 
   it('removing a middle slot that would make a 7th run is refused with the same alert', async () => {
@@ -254,7 +266,7 @@ describe('BookPage run cap (T33.3)', () => {
     await tap('Badminton 2', 15)
     expect(screen.getByRole('alert')).toHaveTextContent(TOO_MANY_RUNS_MESSAGE)
     expect(pressed('Badminton 2', 15)).toBe('false')
-    expect(bar().querySelector('strong')).toHaveTextContent(/^6 times · 2 courts$/)
+    expect(rows()).toHaveLength(6)
   })
 
   it('Clear removes the alert', async () => {
@@ -294,7 +306,7 @@ describe('BookPage slots taken while picking (T33.3)', () => {
     expect(alert).toHaveTextContent('Badminton 2 at 1 PM is no longer available. Please choose again.')
     expect(await screen.findByRole('button', { name: slotName('Badminton 2', 13, 'Booked') })).toBeDisabled()
     expect(pressed('Badminton 1', 12)).toBe('true')
-    expect(bar().querySelector('strong')).toHaveTextContent(/^Badminton 1$/)
+    expectRuns(['Badminton 1, 12 PM–1 PM'])
   })
 
   it('names several taken picks joined with "and", with "are"', async () => {
@@ -318,7 +330,7 @@ describe('BookPage slots taken while picking (T33.3)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Badminton 1 at 12 PM is no longer available. Please choose again.')
     expect(pressed('Badminton 1', 10)).toBe('true')
     expect(pressed('Badminton 1', 11)).toBe('true')
-    expect(bar()).toHaveTextContent('10 AM–12 PM · 2 hours')
+    expectRuns(['Badminton 1, 10 AM–12 PM'])
   })
 })
 

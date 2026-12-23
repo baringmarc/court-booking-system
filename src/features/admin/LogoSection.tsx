@@ -9,7 +9,7 @@ import { cropSquareImage } from './imageResize'
 import { useSettingsDirty } from './settingsDraft'
 import { ACCEPTED_IMAGE_TYPES, checkImageFile, LOGO_SIZE, MAX_UPLOAD_BYTES } from './mediaInput'
 
-/** The venue's square logo, shown on its live stacks (T29.6, SPEC §7). */
+/** The venue's square logo, shown in the public header (T57.1) and on its live stacks (T29.6, SPEC §7). */
 export function LogoSection({ settings }: { settings: VenueSettings }) {
   const setDirty = useSettingsDirty('logo')
   const save = useSaveLogo(settings)
@@ -31,7 +31,7 @@ export function LogoSection({ settings }: { settings: VenueSettings }) {
   return (
     <section className="card stack" aria-labelledby="logo-heading">
       <h2 id="logo-heading">Venue logo</h2>
-      <p className="muted small">Optional. Shown on your venue's live stacks, the Paddle Stack boards players follow on their phones.</p>
+      <p className="muted small">Optional. Shown beside your venue's name on your booking site, and on your venue's live stacks, the Paddle Stack boards players follow on their phones.</p>
       {settings.logo_path && (
         <img className="logo-preview" src={mediaUrl(settings.logo_path)} alt={`${settings.name.trim()} logo`} width={128} height={128} />
       )}
@@ -46,7 +46,7 @@ export function LogoSection({ settings }: { settings: VenueSettings }) {
         <SaveStatus isSuccess={save.isSuccess || remove.isSuccess} error={save.error ?? remove.error} />
       </div>
       {confirming && (
-        <ConfirmDialog id="remove-logo" title="Remove the logo?" body="Live stacks will show the venue's name without a logo."
+        <ConfirmDialog id="remove-logo" title="Remove the logo?" body="Your booking site and live stacks will show the venue's name without a logo."
           stay="Keep logo" confirm="Remove it" onStay={() => setConfirming(false)} onConfirm={confirmRemove} />
       )}
     </section>

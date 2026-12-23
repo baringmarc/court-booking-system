@@ -188,22 +188,22 @@ try {
   await button('Publish venue').click()
   await expect(region('Set up your venue')).toHaveCount(0)
   // A signed-out player's view, on a phone.
-  const guest = await browser.newContext({ viewport: { width: 390, height: 1400 }, deviceScaleFactor: 2, colorScheme: 'light', timezoneId: 'Asia/Manila' })
+  const guest = await browser.newContext({ viewport: { width: 390, height: 1800 }, deviceScaleFactor: 2, colorScheme: 'light', timezoneId: 'Asia/Manila' })
   const player = await guest.newPage()
-  await player.goto(`${base}/book`)
-  // The court details start collapsed (T27.6), so wait for the grid's slots instead of a court tile.
+  // From the top of the venue page: /book opens scrolled to the times (T57.3), and the clips below start at y 0.
+  await player.goto(`${base}/`)
   await expect(player.getByRole('button', { name: /^Garden Court 1, / }).first()).toBeVisible()
   // Show next Monday: every hour still ahead, the lunch break and the ₱500 evening rate.
   const dow = new Date(venueDate(0) + 'T12:00:00Z').getUTCDay()
   for (let i = 0; i < ((8 - dow) % 7 || 7); i++) await player.getByRole('button', { name: 'Next day' }).click()
   await expect(player.getByText(/₱500/).first()).toBeVisible()
   await player.waitForTimeout(800)
-  const grid = await player.getByText(/Tap a time to select it/).boundingBox()
+  const grid = await player.getByText('Prices are per hour', { exact: true }).boundingBox()
   const jpeg = { type: 'jpeg', quality: 74, animations: 'disabled' }
   await player.screenshot({ ...jpeg, path: dir + 'public-top.jpg', clip: { x: 0, y: 0, width: 390, height: grid.y - 8 } })
   // Down to the grid's last row, not the site footer under it, so the narrow image prints as large as it can.
   const rows = await player.getByRole('region', { name: 'Court times' }).boundingBox()
-  await player.screenshot({ ...jpeg, path: dir + 'public-grid.jpg', clip: { x: 0, y: grid.y - 8, width: 390, height: Math.min(940, 1400 - grid.y, rows.y + rows.height + 12 - grid.y) } })
+  await player.screenshot({ ...jpeg, path: dir + 'public-grid.jpg', clip: { x: 0, y: grid.y - 8, width: 390, height: Math.min(940, 1800 - grid.y, rows.y + rows.height + 12 - grid.y) } })
   console.log('Captured public-top, public-grid')
   await guest.close()
 

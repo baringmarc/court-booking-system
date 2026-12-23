@@ -71,6 +71,6 @@ Flat geometric shapes (quarter circles, rings, arches, leaf and star cut-outs) i
 
 ## Venue theme presets (M20)
 
-A venue's "Website colors" preset (`plotline`, `court-green`, `ocean`, `plum`, `sunset`, `slate`, `midnight`) owns the **full role-token palette**: page, cards, fields, text and muted tone, borders, both heading bands, badge and highlight tones, the footer band, hero shapes, open-play hue, shadow and the `theme-color` meta, in light and dark (`src/index.css`, values in RESEARCH "Milestone 20"). `midnight` is dark in both modes. `plotline` is the default and the brand reference.
+A venue's "Website colors" preset (`plotline`, `court-green`, `ocean`, `plum`, `sunset`, `slate`, `midnight`) owns the **full role-token palette**: page, cards, fields, text and muted tone, borders, both heading bands, badge and highlight tones, the footer band, hero shapes (tokens only: no page draws them since T57.3), open-play hue, shadow and the `theme-color` meta, in light and dark (`src/index.css`, values in RESEARCH "Milestone 20"). `midnight` is dark in both modes. `plotline` is the default and the brand reference.
 
 What stays Plotline's on every preset: Fraunces and DM Sans, the logo and wordmark, the brand shapes, the shared `--danger`, and the "Powered by Plotline" footer. No custom colors. Every palette must pass the WCAG AA pairs in `src/lib/theme.test.ts`.

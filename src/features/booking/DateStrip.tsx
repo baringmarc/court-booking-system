@@ -2,7 +2,7 @@ import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { CalendarDialog } from '../../components/DatePicker'
 import { addDays } from '../../lib/time'
-import { dayWord, fullDate, monthLabel, stripDays, stripStart, tileParts, weekdayOf } from './stripWindow'
+import { dayWord, fullDate, monthLabel, slotCountText, tileParts, weekdayOf } from './stripWindow'
 
 type Props = {
   /** The chosen day, "YYYY-MM-DD" in the venue's calendar. */
@@ -14,21 +14,23 @@ type Props = {
   lastDay: string
   /** Days of the week (0 = Sunday) the venue is closed. */
   closedDays: number[]
+  /** The days shown, from useStripDays. */
+  days: string[]
+  /** Free slots by day for the chosen sport (T57.4). A day without an entry shows no count. */
+  freeSlots?: Map<string, number>
+  /** Today's last slot has started: with none free, today reads "Closed" instead of "Full" (T57.4a). */
+  todayOver?: boolean
 }
 
 /**
  * The /book day picker (T11.4a): a heading with the day, previous/next chevrons one day at a time (T23.1), "Jump to date" (the calendar), and a
- * strip of up to 10 days that slides to keep the chosen day in view.
+ * strip of up to 10 days that slides to keep the chosen day in view, each with its free slots under it (T57.4).
  */
-export function DateStrip({ value, onChange, today, lastDay, closedDays }: Props) {
+export function DateStrip({ value, onChange, today, lastDay, closedDays, days, freeSlots, todayOver = false }: Props) {
   const [jumping, setJumping] = useState(false)
-  // Where the strip started last time, so it moves only as far as it must (stored information from a previous render).
-  const [start, setStart] = useState(() => stripStart(today, value, today, lastDay))
-  const shownStart = stripStart(start, value, today, lastDay)
-  if (shownStart !== start) setStart(shownStart)
-  const days = stripDays(shownStart, today, lastDay)
   const stripRef = useRef<HTMLDivElement>(null)
   const labelId = useId()
+  const firstDay = days[0]
 
   // On a phone the strip scrolls sideways: keep the chosen tile in view (inside the strip only).
   useEffect(() => {
@@ -39,7 +41,7 @@ export function DateStrip({ value, onChange, today, lastDay, closedDays }: Props
     if (left < strip.scrollLeft || left + tile.offsetWidth > strip.scrollLeft + strip.clientWidth) {
       strip.scrollTo?.({ left: left - (strip.clientWidth - tile.offsetWidth) / 2 })
     }
-  }, [value, shownStart])
+  }, [value, firstDay])
 
   return (
     <div className="date-strip card" role="group" aria-labelledby={labelId}>
@@ -66,12 +68,16 @@ export function DateStrip({ value, onChange, today, lastDay, closedDays }: Props
         {days.map((d) => {
           const { weekday, day, name } = tileParts(d)
           const closed = closedDays.includes(weekdayOf(d))
+          const free = closed ? undefined : freeSlots?.get(d)
+          const count = free === undefined ? '' : slotCountText(free, d === today && todayOver)
           return (
             <button key={d} type="button" className={`date-tile${d === today ? ' is-today' : ''}`} aria-pressed={d === value}
               disabled={closed} onClick={() => onChange(d)}>
               <span className="date-tile-weekday" aria-hidden="true">{weekday}</span>
               <span className="date-tile-day" aria-hidden="true">{day}</span>
-              <span className="sr-only">{name}{d === today ? ', today' : ''}{closed ? ', closed' : ''}</span>
+              {/* Always there, so the tiles keep their height when the counts arrive. */}
+              <span className="date-tile-count" aria-hidden="true">{count}</span>
+              <span className="sr-only">{name}{d === today ? ', today' : ''}{closed ? ', closed' : ''}{count && `, ${count.toLowerCase()}`}</span>
             </button>
           )
         })}

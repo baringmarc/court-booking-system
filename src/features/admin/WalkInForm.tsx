@@ -94,7 +94,7 @@ export function WalkInForm({ courts, slotsByCourt, now, timeZone, currency, pend
   return (
     <form className="stack" onSubmit={handleSubmit} noValidate aria-label="Walk-in booking">
       <SlotGrid courts={courts} times={times} slotsByCourt={gridSlots} selection={active} onToggle={toggle}
-        timeZone={timeZone} currency={currency} date={date} isNow={isNow} />
+        timeZone={timeZone} currency={currency} date={date} isNow={isNow} now={now} />
       {runs.length > 0 && (
         <div className="walkin-runs">
           <ul className="walkin-run-list" aria-label="Walk-in times">

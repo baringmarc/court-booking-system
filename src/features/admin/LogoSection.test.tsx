@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../lib/queryClient'
@@ -51,6 +51,20 @@ describe('LogoSection', () => {
     expect(screen.getByLabelText('Logo image')).toBeInTheDocument()
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Remove logo' })).not.toBeInTheDocument()
+  })
+
+  it("says the logo shows beside the venue's name on the booking site and on live stacks (T57.1)", () => {
+    renderSection(settings())
+    expect(screen.getByText(
+      "Optional. Shown beside your venue's name on your booking site, and on your venue's live stacks, the Paddle Stack boards players follow on their phones.",
+    )).toBeInTheDocument()
+  })
+
+  it('warns that removing the logo leaves the booking site and live stacks with the name alone (T57.1)', async () => {
+    renderSection(settings(OLD))
+    await userEvent.click(screen.getByRole('button', { name: 'Remove logo' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Remove the logo?' })
+    expect(within(dialog).getByText("Your booking site and live stacks will show the venue's name without a logo.")).toBeInTheDocument()
   })
 
   it('sets a logo: crops to 512 px and saves the cropped image', async () => {

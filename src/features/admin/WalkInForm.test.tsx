@@ -44,6 +44,12 @@ describe('WalkInForm grid', () => {
     expect(screen.queryByLabelText('Court', { exact: true })).not.toBeInTheDocument()
   })
 
+  // T57.5: the price note belongs to the booking page's grid only.
+  it('has no "Prices are per hour" note by its slot key', () => {
+    renderForm()
+    expect(screen.queryByText(/Prices are per hour/)).not.toBeInTheDocument()
+  })
+
   it('offers the hour in progress (labelled now) and later free hours; ended and booked hours are disabled', () => {
     renderForm()
     expect(within(grid()).getByRole('button', { name: A10 })).toBeEnabled()

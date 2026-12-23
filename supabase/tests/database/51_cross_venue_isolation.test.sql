@@ -551,8 +551,9 @@ select is_empty(
          'reorder_courts', 'reorder_info_sections', 'reorder_payment_accounts', 'set_operating_hours', 'get_earnings',
          'create_open_play', 'update_open_play', 'delete_open_play', 'save_court_promo', 'delete_court_promo', 'update_refund',
          -- public by design: they take a court or a slug and only ever act on that venue's own published data
-         -- (create_booking_group takes courts and refuses courts of two venues: 92_booking_groups)
-         'create_booking', 'create_booking_group', 'get_availability', 'get_public_schedule',
+         -- (create_booking_group takes courts and refuses courts of two venues: 92_booking_groups;
+         -- get_free_slot_counts takes a slug and never counts another venue's courts: 101_free_slot_counts)
+         'create_booking', 'create_booking_group', 'get_availability', 'get_public_schedule', 'get_free_slot_counts',
          -- by secret token or by the caller's own account: no venue id to cross
          'get_guest_booking', 'claim_guest_bookings', 'get_own_booking_refund',
          -- live stacks by code (and secret): no venue id to cross; create_venue_live_stack refuses staff of another venue (86_live_stacks)

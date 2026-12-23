@@ -22,7 +22,7 @@ function bannerAlt(settings: VenueSettings) {
   return `${settings.name.trim().slice(0, ALT_MAX - suffix.length).trim()}${suffix}`.trim()
 }
 
-/** The optional home page banner: just an image; its alt text is set automatically (SPEC §7). */
+/** The optional banner, first among the venue page's photos (T57.3): just an image; its alt text is set automatically (SPEC §7). */
 export function BannerSection({ settings }: { settings: VenueSettings }) {
   const setDirty = useSettingsDirty('banner')
   const save = useSaveBanner(settings)
@@ -42,20 +42,13 @@ export function BannerSection({ settings }: { settings: VenueSettings }) {
     <section className="card stack" aria-labelledby="banner-heading">
       <h2 id="banner-heading">Home page banner</h2>
       <p className="muted small">
-        Optional. Shown on the home page just below the header; nothing is shown when there's no banner.
+        Optional. Shown first among the photos at the top of your booking site; without one, a court photo takes its place.
       </p>
       {settings.banner_path && settings.banner_alt && (
-        <div className="banner-previews">
-          <figure>
-            <img className="banner-preview banner-preview-wide" src={mediaUrl(settings.banner_path)} alt={settings.banner_alt} width={1200} height={400} />
-            <figcaption className="muted small">Desktop (3:1)</figcaption>
-          </figure>
-          <figure>
-            {/* Same image, phone crop; decorative so screen readers hear the alt text once. */}
-            <img className="banner-preview banner-preview-narrow" src={mediaUrl(settings.banner_path)} alt="" width={600} height={300} />
-            <figcaption className="muted small">Phone (2:1)</figcaption>
-          </figure>
-        </div>
+        <figure className="banner-preview">
+          <img src={mediaUrl(settings.banner_path)} alt={settings.banner_alt} width={600} height={400} />
+          <figcaption className="muted small">How players see it (about 3:2)</figcaption>
+        </figure>
       )}
       {/* Remount after each save or remove so the form starts from what's stored. */}
       <BannerForm
@@ -129,7 +122,7 @@ function BannerForm({ settings, busy, saving, onSave }: FormProps) {
           onChange={handleFile} />
         <p id="banner-file-hint" className="muted small">
           A landscape JPG, PNG or WEBP of at least 1600 × 600, up to 15 MB. It's resized to {BANNER_MAX_WIDTH} px wide and
-          cropped to 3:1 on desktop and 2:1 on phones.
+          cropped to about 3:2.
         </p>
         {errors.file && <p id="banner-file-error" className="form-error" role="alert">{errors.file}</p>}
       </div>

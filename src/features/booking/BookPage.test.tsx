@@ -17,7 +17,9 @@ vi.mock('../catalog/api', async (importOriginal) => ({
   fetchPublicSchedule: vi.fn(),
   fetchVenueSettings: vi.fn(),
 }))
-vi.mock('./api', async (importOriginal) => ({ ...(await importOriginal<object>()), fetchAvailability: vi.fn() }))
+vi.mock('./api', async (importOriginal) => ({
+  ...(await importOriginal<object>()), fetchAvailability: vi.fn(), fetchFreeSlotCounts: vi.fn(async () => []),
+}))
 
 const court = { id: 'A', name: 'Badminton 1', sport: 'badminton', description: 'Wooden floor, good lights.', is_active: true, court_photos: [] }
 
@@ -86,14 +88,10 @@ describe('BookPage court details', () => {
     vi.mocked(fetchAvailability).mockResolvedValue([])
   })
 
-  // T27.6 replaced T9.11f's open default: collapsed, and players can open it.
-  it('starts with "About the … courts" collapsed, and players can open it', async () => {
+  // T57.3 replaced the collapsed "About the … courts" panel: the description is on the page without opening anything.
+  it('shows the court description without opening anything', async () => {
     renderPage()
-    const summary = await screen.findByText('About the badminton courts')
-    const details = summary.closest('details')!
-    expect(details).not.toHaveAttribute('open')
-    await userEvent.click(summary)
-    expect(details).toHaveAttribute('open')
-    expect(screen.getByText('Wooden floor, good lights.')).toBeVisible()
+    expect(await screen.findByText('Wooden floor, good lights.')).toBeVisible()
+    expect(screen.queryByText('About the badminton courts')).not.toBeInTheDocument()
   })
 })

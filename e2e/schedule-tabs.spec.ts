@@ -142,6 +142,25 @@ test('the sticky save bar never covers the last control, on either tab', async (
   expect(await overflow(page)).toBeLessThanOrEqual(0)
 })
 
+// T57.3's review: the player's selection bar was restyled, and this bar shared its class.
+test('the save bar stays inside the page column, with its buttons apart on the right', async ({ page }) => {
+  await openSchedule(page)
+  await saturdayCloses(page).selectOption({ label: '9 PM' })
+  await expect(bar(page)).toBeVisible()
+  const discard = (await bar(page).getByRole('button', { name: 'Discard', exact: true }).boundingBox())!
+  const review = (await bar(page).getByRole('button', { name: 'Review & save', exact: true }).boundingBox())!
+  for (const end of ['0', 'document.documentElement.scrollHeight']) {
+    await page.evaluate(`window.scrollTo(0, ${end})`)
+    const strip = (await bar(page).boundingBox())!
+    const main = (await page.getByRole('main').boundingBox())!
+    expect(strip.x, 'left edge inside main').toBeGreaterThanOrEqual(main.x)
+    expect(strip.x + strip.width, 'right edge inside main').toBeLessThanOrEqual(main.x + main.width)
+    expect(strip.y + strip.height, 'takes its own room at the end of the page').toBeLessThanOrEqual(main.y + main.height)
+    expect(strip.x + strip.width - (review.x + review.width), 'buttons on the right').toBeLessThan(24)
+  }
+  expect(review.x - (discard.x + discard.width), 'gap between the buttons').toBeGreaterThanOrEqual(4)
+})
+
 test('axe is clean in both color schemes on every tab, with the bar and the dialog open', async ({ page }) => {
   await openSchedule(page)
   expect(await axeBothSchemes(page), 'clean Opening hours').toEqual([])
