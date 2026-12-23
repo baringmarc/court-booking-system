@@ -297,6 +297,17 @@ h3 { font-size: 1.05rem; margin: 0; }
 .venue-book { display: flex; flex-direction: column; gap: 14px; scroll-margin-top: 12px; }
 .venue-book h2:first-child, .info-list > h2 { margin: 0; font-size: 1.5rem; }
 .venue-lead { margin: -8px 0 0; color: var(--muted); }
+/* The next open play session (T57.5), in the footer band's colours. */
+.open-play-band {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px;
+  padding: 16px 20px; border-radius: 18px; background: var(--band-bg); color: var(--band-text);
+}
+.open-play-band-text { min-width: 0; overflow-wrap: anywhere; }
+.open-play-band h2 { margin: 0; font-size: 1.25rem; color: var(--band-text); }
+.open-play-band p { margin: 4px 0 0; color: var(--band-muted); }
+.open-play-band-btn, .open-play-band-btn:hover { background: transparent; border-color: var(--band-text); color: var(--band-text); }
+.open-play-band-btn:hover { background: var(--band-chip); }
+.open-play-band-btn:focus-visible { outline-color: var(--band-text); }
 
 /* The photos lay themselves out by how many show. Wide: the first fills half the width, the rest tile beside it, and one
    photo alone sits beside the name. Phone: one row that swipes, edge to edge, with the name's panel lapping over it. */
@@ -516,13 +527,15 @@ select:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2
 .sport-option:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .sport-option-name { display: block; font-size: 1.05rem; font-weight: 700; }
 .sport-option-meta { display: block; font-size: 0.875rem; color: var(--muted); }
+/* "Next free today: 6 AM" (T57.5). Empty, it keeps its line while today loads. */
+.sport-option-next { display: block; min-height: 1.35em; font-size: 0.875rem; font-weight: 600; color: var(--accent); }
 @media (max-width: 640px) {
   .sport-picker { display: flex; gap: 8px; overflow-x: auto; padding: 2px; margin: -2px; scrollbar-width: none; }
   .sport-picker::-webkit-scrollbar { display: none; }
   .sport-option { flex: 0 0 auto; min-height: 56px; padding: 6px 12px; }
+  .sport-option-next { font-size: 0.8125rem; } /* narrow enough that the next sport shows at the edge */
 }
-.book-notes > * { margin: 0; }
-.court-notes { list-style: none; padding: 0; margin: 0 0 2px; font-size: 0.95rem; }
+.court-notes { list-style: none; padding: 0; margin: 0; font-size: 0.9375rem; color: var(--muted); }
 
 /* Booking grid */
 button.day { font: inherit; font-size: 0.875rem; background: transparent; color: var(--text); }
@@ -534,11 +547,15 @@ button.day:focus-visible, .slot:focus-visible { outline: 2px solid var(--accent)
 .slot-grid thead th:first-child { left: 0; z-index: 2; }
 /* T57.4: free slots under the court's name. The line is always there, so the header keeps its height. */
 .slot-count { display: block; min-height: 1.3em; font-size: 0.75rem; font-weight: 500; line-height: 1.3; color: var(--muted); white-space: nowrap; }
-/* The time column (T57.4b): full-size text with room around it, at every width; the courts share the rest (a 1px width
-   with nowrap keeps it to its text) and scroll sideways under it when they don't fit. */
-.slot-grid tbody th { position: sticky; left: 0; width: 1px; line-height: 1.25; background: var(--surface); padding: 0 14px 0 8px; font-weight: 500; color: var(--muted); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-/* Its edge, one unbroken line across the 4px gaps between rows. */
-.slot-grid tbody th::after { content: ''; position: absolute; top: -2px; bottom: -2px; right: 2px; width: 1px; background: var(--border); }
+/* The time column (T57.4b, T57.5): the row's labels, on a cream ground of their own (not green, which means free) at every
+   width; the courts share the rest (a 1px width with nowrap keeps it to its text) and scroll sideways under it. */
+.slot-grid { --slot-time-bg: color-mix(in srgb, var(--bg) 70%, var(--surface)); }
+.slot-grid tbody th { position: sticky; left: 0; width: 1px; line-height: 1.25; padding: 0 12px 0 10px; font-weight: 500; color: var(--muted); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* The shadows carry the ground across the 4px gaps around each cell. */
+.slot-grid tbody th, .slot-grid thead th:first-child {
+  background: var(--slot-time-bg);
+  box-shadow: -4px 0 var(--slot-time-bg), 0 -4px var(--slot-time-bg), -4px -4px var(--slot-time-bg), 0 4px var(--slot-time-bg), -4px 4px var(--slot-time-bg);
+}
 .slot-grid td { padding: 0; }
 .slot-grid .slot-next-day { display: block; font-size: 0.75rem; }
 .slot-grid .slot-none { text-align: center; color: var(--muted); }
@@ -555,23 +572,20 @@ button.day:focus-visible, .slot:focus-visible { outline: 2px solid var(--accent)
 /* The grid sits on the card colour, so its quieter booked cells show against it and the headers don't look like patches (T57.4). */
 .slot-grid-wrap .table-scroll { background: var(--surface); }
 .slot-grid-fade::after { content: ''; position: absolute; top: 1px; right: 1px; bottom: 1px; width: 32px; pointer-events: none; border-radius: 0 7px 7px 0; background: linear-gradient(to right, transparent, var(--surface)); z-index: 2; }
-.slot-grid-cue { margin: 0 0 6px; text-align: right; font-size: 0.8rem; color: var(--muted); }
+.slot-grid-cue { margin: 0 0 0 auto; }
 .slot-grid-cue::after { content: ' \2192'; }
-/* The start time is the largest text in its row. On a phone the end time sits under it, which leaves room for a third
-   court; from 641px there is room for one line, with the starts in a column of their own so the dashes line up. */
-.slot-grid .slot-time { white-space: nowrap; font-size: 1.0625rem; color: var(--text); font-weight: 700; }
-.slot-grid .slot-time-end { display: block; font-size: 0.8125rem; font-weight: 500; color: var(--muted); }
-@media (min-width: 641px) {
-  .slot-grid tbody th { padding: 0 18px 0 12px; text-align: left; }
-  .slot-grid .slot-time:not(.slot-time-end) { display: inline-block; min-width: 3.1em; text-align: right; }
-  .slot-grid .slot-time-end { display: inline; font-size: 0.9375rem; }
-}
+/* The start time is the largest text in its row, with the end under it. */
+.slot-grid .slot-time { display: block; white-space: nowrap; font-size: 1rem; color: var(--text); font-weight: 700; }
+.slot-grid .slot-time-end { font-size: 0.8125rem; font-weight: 500; color: var(--muted); }
 .slot {
   width: 100%; min-width: 64px; min-height: 44px; font: inherit; font-weight: 700;
   border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer;
 }
 .slot:disabled { cursor: not-allowed; font-weight: 500; }
-.slot-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 0; margin: 0 0 10px; font-size: 0.875rem; color: var(--muted); }
+/* The key, then a short note and the swipe cue: at the end of its row, or sharing a second one on a phone (T57.5). */
+.slot-key { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; margin: 0 0 10px; font-size: 0.875rem; color: var(--muted); }
+.slot-key-note { margin: 0; }
+.slot-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 0; margin: 0; }
 .slot-legend li { display: flex; align-items: center; gap: 6px; }
 .slot-legend .slot-key-held { visibility: hidden; }
 .slot-swatch {

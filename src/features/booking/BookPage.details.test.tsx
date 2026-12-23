@@ -49,6 +49,12 @@ function renderPage(courts: CourtWithPhotos[]) {
 const grid = () => screen.findByRole('region', { name: 'Court times' })
 const isBefore = (a: Element, b: Element) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
 
+/** T57.5: descriptions sit under the sport buttons (or the payment sentence), above the dates. */
+function expectBetween(after: Element, notes: Element) {
+  expect(isBefore(after, notes), 'after what is above it').toBe(true)
+  expect(isBefore(notes, screen.getByRole('group', { name: 'Date' })), 'before the dates').toBe(true)
+}
+
 describe('BookPage court descriptions (T57.3)', () => {
   beforeEach(() => {
     vi.mocked(fetchVenueSettings).mockResolvedValue({ timezone: 'Asia/Manila', currency: 'PHP', booking_window_days: 30 } as VenueSettings)
@@ -79,6 +85,38 @@ describe('BookPage court descriptions (T57.3)', () => {
     }
     expect(container).toHaveTextContent(/Tennis 1\s*[:—–·-]?\s*Clay surface\./)
     expect(container).toHaveTextContent(/Tennis 2\s*[:—–·-]?\s*Hard court\./)
+  })
+
+  it('a shared description is a quiet line under the sport buttons, above the dates; the old notes block is gone', async () => {
+    const { container } = renderPage([mk('A', 'Tennis 1', 'tennis', 'Clay surface.'), mk('C', 'Badminton 1', 'badminton', 'Wooden floor.')])
+    await grid()
+    const notes = screen.getByText('Clay surface.')
+    expect(notes.tagName).toBe('P')
+    expect(notes).toHaveClass('court-notes')
+    expectBetween(screen.getByRole('group', { name: 'Sport' }), notes)
+    expect(container.querySelector('.book-notes')).toBeNull()
+    expect(screen.queryByText(/Tap a time to select it/)).not.toBeInTheDocument()
+  })
+
+  it('different descriptions are a list, one line per court, under the sport buttons', async () => {
+    const { container } = renderPage([
+      mk('A', 'Tennis 1', 'tennis', 'Clay surface.'), mk('B', 'Tennis 2', 'tennis', 'Hard court.'),
+      mk('C', 'Badminton 1', 'badminton', 'Wooden floor.'),
+    ])
+    await grid()
+    const notes = container.querySelector<HTMLElement>('ul.court-notes')!
+    expect(notes).not.toBeNull()
+    expect(notes.querySelectorAll('li')).toHaveLength(2)
+    expectBetween(screen.getByRole('group', { name: 'Sport' }), notes)
+  })
+
+  it('one sport: the description is under the payment sentence, above the dates', async () => {
+    const { container } = renderPage([mk('A', 'Tennis 1', 'tennis', 'Clay surface.')])
+    await grid()
+    expect(screen.queryByRole('group', { name: 'Sport' })).not.toBeInTheDocument()
+    const notes = screen.getByText('Clay surface.')
+    expect(notes).toHaveClass('court-notes')
+    expectBetween(container.querySelector('.venue-lead')!, notes)
   })
 
   it('BookPage has no h1 of its own: the venue page names the page', async () => {

@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigationType } from 'react-router-dom'
 import { useArrival } from '../components/useArrival'
 import { BookPage } from '../features/booking/BookPage'
-import { paymentMethodsPhrase } from '../features/booking/paymentMethods'
 import { useNow } from '../features/booking/useNow'
 import { useCourts, usePublicSchedule, useVenueSettings } from '../features/catalog/hooks'
 import { openLine } from '../features/catalog/hours'
@@ -60,15 +59,7 @@ export function VenuePage() {
         </div>
       </div>
 
-      <section id="book" className="venue-book" aria-labelledby="book-title">
-        <h2 id="book-title">Book a court</h2>
-        {settings && (
-          <p className="venue-lead">
-            {`Pick a court and a time, then pay ${paymentMethodsPhrase(settings.online_payments_enabled === true)}.`}
-          </p>
-        )}
-        <BookPage />
-      </section>
+      <BookPage />
 
       <InfoSections hours={<OpeningHours />} />
     </div>

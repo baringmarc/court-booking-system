@@ -1,17 +1,21 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ErrorMessage } from '../../components/ErrorMessage'
 import { PageLoader } from '../../components/PageLoader'
 import { formatHour, formatMoney } from '../../lib/format'
-import { addDays, formatDateLabel, hourInZone, todayInZone } from '../../lib/time'
+import { addDays, hourInZone, todayInZone } from '../../lib/time'
 import { SPORT_LABELS, type CourtWithPhotos, type PublicSchedulePeriod, type Sport, type VenueSettings } from '../catalog/api'
+import { isAfterMidnight } from '../catalog/hours'
 import { sportsOf } from '../catalog/sportOrder'
 import { useCourts, usePublicSchedule, useVenueSettings } from '../catalog/hooks'
 import { useUpcomingOpenPlay } from '../openPlay/hooks'
+import { OpenPlayBand } from '../openPlay/OpenPlayBand'
 import { OpenPlayDialog } from '../openPlay/OpenPlayDialog'
 import { joinNames } from './blocks'
 import { toRunsSearch } from './checkoutParams'
 import { useAvailability, useFreeSlotCounts, usePlatformFee } from './hooks'
+import { nextFreeBySport } from './nextFree'
+import { paymentMethodsPhrase } from './paymentMethods'
 import {
   reconcileSelection, removeRun, selectionRuns, summarizeSelection, toggleSlot, TOO_MANY_RUNS_MESSAGE, type Selection, type Slot,
 } from './selection'
@@ -21,18 +25,36 @@ import { DateStrip } from './DateStrip'
 import { useNow } from './useNow'
 import { useStripDays } from './useStripDays'
 
-/** The booking part of the venue page (T57.3), under its "Book a court" heading: sport, day, times and the selection. */
+/**
+ * The booking on the venue page (T57.3): the "Book a court" part (sport, day, times and the selection), then the open play
+ * band (T57.5). /book opens scrolled to `section#book`, so it is there while things load, too.
+ */
 export function BookPage() {
   const settings = useVenueSettings()
   const courts = useCourts()
   const hours = usePublicSchedule()
 
-  if (settings.isPending || courts.isPending || hours.isPending) return <PageLoader />
-  if (settings.isError) return <ErrorMessage error={settings.error} onRetry={() => settings.refetch()} />
-  if (courts.isError) return <ErrorMessage error={courts.error} onRetry={() => courts.refetch()} />
-  if (courts.data.length === 0) return <p className="muted">No courts are open for booking right now.</p>
-  if (hours.isError) return <ErrorMessage error={hours.error} onRetry={() => hours.refetch()} />
+  const part = (content: ReactNode) => <BookSection settings={settings.data}>{content}</BookSection>
+  if (settings.isPending || courts.isPending || hours.isPending) return part(<PageLoader />)
+  if (settings.isError) return part(<ErrorMessage error={settings.error} onRetry={() => settings.refetch()} />)
+  if (courts.isError) return part(<ErrorMessage error={courts.error} onRetry={() => courts.refetch()} />)
+  if (courts.data.length === 0) return part(<p className="muted">No courts are open for booking right now.</p>)
+  if (hours.isError) return part(<ErrorMessage error={hours.error} onRetry={() => hours.refetch()} />)
   return <BookingBoard settings={settings.data} courts={courts.data} hours={hours.data} />
+}
+
+function BookSection({ settings, children }: { settings: VenueSettings | undefined; children: ReactNode }) {
+  return (
+    <section id="book" className="venue-book" aria-labelledby="book-title">
+      <h2 id="book-title">Book a court</h2>
+      {settings && (
+        <p className="venue-lead">
+          {`Pick a court and a time, then pay ${paymentMethodsPhrase(settings.online_payments_enabled === true)}.`}
+        </p>
+      )}
+      {children}
+    </section>
+  )
 }
 
 /** The chosen sport's court descriptions: once when its courts share one, otherwise each after its court's name. */
@@ -78,6 +100,7 @@ function BookingBoard({ settings, courts, hours }: { settings: VenueSettings; co
   const sportCourts = courts.filter((c) => c.sport === sport)
 
   const availability = useAvailability(date)
+  const todaySlots = useAvailability(today)
   const stripDays = useStripDays(date, today, lastDay)
   const counts = useFreeSlotCounts(stripDays[0], stripDays[stripDays.length - 1], availability.dataUpdatedAt)
   // A day this sport's courts have no hours is 0 in the counts, but the grid says "closed" there, not full.
@@ -88,8 +111,10 @@ function BookingBoard({ settings, courts, hours }: { settings: VenueSettings; co
   const now = useNow(30_000)
   const todayOver = sportHours.filter((h) => h.operating_date === today).every((h) => Date.parse(h.period_end) - 3_600_000 <= now.getTime())
   const platformFee = usePlatformFee()
-  // Session details are only fetched once the day has open play slots.
-  const openPlay = useUpcomingOpenPlay({ enabled: !!availability.data?.some((s) => s.status === 'open_play') })
+  const openPlay = useUpcomingOpenPlay()
+  // A failed refresh keeps the last data, but "Next free today" and the band hide after any error rather than show it.
+  const nextFree = nextFreeBySport(todaySlots.isError ? [] : todaySlots.data ?? [], courts, now)
+  const upcomingSessions = openPlay.isError ? undefined : openPlay.data
 
   const slotsByCourt = useMemo(() => {
     const map = new Map<string, Slot[]>()
@@ -142,89 +167,98 @@ function BookingBoard({ settings, courts, hours }: { settings: VenueSettings; co
   }
 
   return (
-    <div ref={board} className="stack">
-      {sports.length > 1 && (
-        <div className="sport-picker" role="group" aria-label="Sport">
-          {sports.map((s) => {
-            const own = courts.filter((c) => c.sport === s)
-            const from = formatMoney(Math.min(...own.map((c) => c.default_hourly_rate)), settings.currency)
-            return (
-              <button key={s} type="button" className="sport-option" aria-pressed={s === sport} onClick={() => update({ sport: s })}>
-                <span className="sport-option-name">{SPORT_LABELS[s]}</span>{' '}
-                <span className="sport-option-meta">{`${own.length} ${own.length === 1 ? 'court' : 'courts'}, from ${from}`}</span>
-              </button>
-            )
-          })}
+    <>
+      <BookSection settings={settings}>
+        <div ref={board} className="stack">
+          {sports.length > 1 && (
+            <div className="sport-picker" role="group" aria-label="Sport">
+              {sports.map((s) => {
+                const own = courts.filter((c) => c.sport === s)
+                const from = formatMoney(Math.min(...own.map((c) => c.default_hourly_rate)), settings.currency)
+                const next = nextFree.get(s)
+                return (
+                  <button key={s} type="button" className="sport-option" aria-pressed={s === sport} onClick={() => update({ sport: s })}>
+                    <span className="sport-option-name">{SPORT_LABELS[s]}</span>{' '}
+                    <span className="sport-option-meta">{`${own.length} ${own.length === 1 ? 'court' : 'courts'}, from ${from}`}</span>{' '}
+                    {/* Its space is kept during today's first load, so the page doesn't move when it arrives (not isPending: that
+                        comes back on each retry after a failed load). */}
+                    {next ? (
+                      <span className="sport-option-next">
+                        {`Next free today: ${formatHour(hourInZone(next, tz))}${isAfterMidnight(next, today, tz) ? ' (next day)' : ''}`}
+                      </span>
+                    ) : !todaySlots.isFetched && <span className="sport-option-next" aria-hidden="true" />}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+
+          <CourtNotes courts={sportCourts} />
+          <DateStrip value={date} today={today} lastDay={lastDay} closedDays={Array.from({ length: 7 }, (_, d) => d).filter((d) => !hours.some((h) => new Date(`${h.operating_date}T12:00:00Z`).getUTCDay() === d))}
+            days={stripDays} freeSlots={freeSlots} todayOver={todayOver} onChange={(d) => update({ date: clampDate(d, today, lastDay) })} />
+          {reconciled.dropped.length > 0 && (
+            <div className="alert alert-error" role="alert">
+              <p>{`${droppedNames} ${reconciled.dropped.length === 1 ? 'is' : 'are'} no longer available. Please choose again.`}</p>
+            </div>
+          )}
+          {refused && (
+            <div className="alert alert-error" role="alert">
+              <p>{TOO_MANY_RUNS_MESSAGE}</p>
+            </div>
+          )}
+
+          {availability.isPending ? (
+            <PageLoader />
+          ) : availability.isError ? (
+            <ErrorMessage error={availability.error} onRetry={() => availability.refetch()} />
+          ) : times.length === 0 ? (
+            <p className="muted">We're closed on this day. Please pick another date.</p>
+          ) : (
+            <SlotGrid
+              courts={sportCourts}
+              times={times}
+              slotsByCourt={slotsByCourt}
+              selection={activeSelection}
+              onToggle={handleToggle}
+              onOpenPlay={setOpenPlayId}
+              timeZone={tz}
+              currency={settings.currency}
+              date={date}
+              now={now}
+              keyNote="Prices are per hour"
+            />
+          )}
+
+          {openPlayId && (
+            <OpenPlayDialog
+              sessionId={openPlayId}
+              sessions={openPlay}
+              courtName={(id) => courts.find((c) => c.id === id)?.name}
+              timeZone={tz}
+              onClose={() => setOpenPlayId(null)}
+            />
+          )}
+
+          {summary && !availability.isError && (
+            <SelectionBar
+              summary={summary}
+              courtName={courtName}
+              date={todayInZone(tz, new Date(summary.runs[0].start))}
+              timeZone={tz}
+              currency={settings.currency}
+              fee={platformFee.data ?? null}
+              onRemoveRun={(run) => {
+                const picked = selectionRuns(activeSelection, slotsByCourt).find((r) => r.courtId === run.courtId && r.starts[0] === run.start)
+                if (picked) dropFromBar(removeRun(activeSelection, picked))
+              }}
+              onClear={() => dropFromBar([])}
+              onContinue={handleContinue}
+            />
+          )}
         </div>
-      )}
-
-      <DateStrip value={date} today={today} lastDay={lastDay} closedDays={Array.from({ length: 7 }, (_, d) => d).filter((d) => !hours.some((h) => new Date(`${h.operating_date}T12:00:00Z`).getUTCDay() === d))}
-        days={stripDays} freeSlots={freeSlots} todayOver={todayOver} onChange={(d) => update({ date: clampDate(d, today, lastDay) })} />
-      <div className="book-notes">
-        <CourtNotes courts={sportCourts} />
-        <p className="muted small">
-          {formatDateLabel(date, tz)} · Tap a time to select it, and tap more times on any court to add them. Prices are per hour.
-        </p>
-      </div>
-
-      {reconciled.dropped.length > 0 && (
-        <div className="alert alert-error" role="alert">
-          <p>{`${droppedNames} ${reconciled.dropped.length === 1 ? 'is' : 'are'} no longer available. Please choose again.`}</p>
-        </div>
-      )}
-      {refused && (
-        <div className="alert alert-error" role="alert">
-          <p>{TOO_MANY_RUNS_MESSAGE}</p>
-        </div>
-      )}
-
-      {availability.isPending ? (
-        <PageLoader />
-      ) : availability.isError ? (
-        <ErrorMessage error={availability.error} onRetry={() => availability.refetch()} />
-      ) : times.length === 0 ? (
-        <p className="muted">We're closed on this day. Please pick another date.</p>
-      ) : (
-        <SlotGrid
-          courts={sportCourts}
-          times={times}
-          slotsByCourt={slotsByCourt}
-          selection={activeSelection}
-          onToggle={handleToggle}
-          onOpenPlay={setOpenPlayId}
-          timeZone={tz}
-          currency={settings.currency}
-          date={date}
-          now={now}
-        />
-      )}
-
-      {openPlayId && (
-        <OpenPlayDialog
-          sessionId={openPlayId}
-          sessions={openPlay}
-          courtName={(id) => courts.find((c) => c.id === id)?.name}
-          timeZone={tz}
-          onClose={() => setOpenPlayId(null)}
-        />
-      )}
-
-      {summary && !availability.isError && (
-        <SelectionBar
-          summary={summary}
-          courtName={courtName}
-          date={todayInZone(tz, new Date(summary.runs[0].start))}
-          timeZone={tz}
-          currency={settings.currency}
-          fee={platformFee.data ?? null}
-          onRemoveRun={(run) => {
-            const picked = selectionRuns(activeSelection, slotsByCourt).find((r) => r.courtId === run.courtId && r.starts[0] === run.start)
-            if (picked) dropFromBar(removeRun(activeSelection, picked))
-          }}
-          onClear={() => dropFromBar([])}
-          onContinue={handleContinue}
-        />
-      )}
-    </div>
+      </BookSection>
+      <OpenPlayBand sessions={upcomingSessions} courtName={(id) => courts.find((c) => c.id === id)?.name} timeZone={tz} now={now}
+        onDetails={setOpenPlayId} />
+    </>
   )
 }

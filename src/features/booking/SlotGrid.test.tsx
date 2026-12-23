@@ -33,6 +33,26 @@ describe('SlotGrid', () => {
     expect(screen.getByRole('button', { name: 'Badminton 1, 10 AM – 11 AM, ₱350' })).toBeEnabled()
   })
 
+  // T57.5: the booking page puts a note at the end of the key's row.
+  it('shows keyNote beside the slot key, not as one of its items', () => {
+    render(
+      <SlotGrid courts={courts} times={times} slotsByCourt={slotsByCourt} selection={[]} onToggle={vi.fn()}
+        timeZone="Asia/Manila" currency="PHP" keyNote="Prices are per hour" />,
+    )
+    const note = screen.getByText('Prices are per hour')
+    const key = screen.getByRole('list', { name: 'Slot key' })
+    expect(note.tagName).toBe('P')
+    expect(note).toHaveClass('slot-key-note')
+    expect(key).not.toContainElement(note)
+    expect(note.parentElement).toContainElement(key)
+    for (const item of within(key).getAllByRole('listitem')) expect(item).not.toHaveTextContent('Prices are per hour')
+  })
+
+  it('has no key note unless one is given', () => {
+    renderGrid()
+    expect(document.querySelector('.slot-key-note')).toBeNull()
+  })
+
   it('gives each legend swatch the same status class as its grid cells', () => {
     renderGrid()
     const key = screen.getByRole('list', { name: 'Slot key' })

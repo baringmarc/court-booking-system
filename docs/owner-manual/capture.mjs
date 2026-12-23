@@ -198,7 +198,7 @@ try {
   for (let i = 0; i < ((8 - dow) % 7 || 7); i++) await player.getByRole('button', { name: 'Next day' }).click()
   await expect(player.getByText(/₱500/).first()).toBeVisible()
   await player.waitForTimeout(800)
-  const grid = await player.getByText(/Tap a time to select it/).boundingBox()
+  const grid = await player.getByText('Prices are per hour', { exact: true }).boundingBox()
   const jpeg = { type: 'jpeg', quality: 74, animations: 'disabled' }
   await player.screenshot({ ...jpeg, path: dir + 'public-top.jpg', clip: { x: 0, y: 0, width: 390, height: grid.y - 8 } })
   // Down to the grid's last row, not the site footer under it, so the narrow image prints as large as it can.

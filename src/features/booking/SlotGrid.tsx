@@ -39,6 +39,8 @@ type Props = {
   isNow?: (slot: Slot) => boolean
   /** The current time: a court with none free whose last slot has started reads "Closed", not "Full" (T57.4a). */
   now?: Date
+  /** A short note at the end of the key's row (T57.5). */
+  keyNote?: string
 }
 
 /**
@@ -46,7 +48,7 @@ type Props = {
  * disabled. The hours of one booking, open play session or blackout are one cell (T10.5), spanning neighbouring
  * courts when they share it exactly; free slots stay one per hour.
  */
-export function SlotGrid({ courts, times, slotsByCourt, selection, onToggle, onOpenPlay, timeZone, currency, date, isNow, now }: Props) {
+export function SlotGrid({ courts, times, slotsByCourt, selection, onToggle, onOpenPlay, timeZone, currency, date, isNow, now, keyNote }: Props) {
   const slotAt = (row: number, col: number) => slotsByCourt.get(courts[col].id)?.find((s) => s.slot_start === times[row])
   const grid = groupBlocks(times.length, courts.length, (row, col) => slotAt(row, col)?.block_key ?? null)
   const hour = (iso: string) => formatHour(hourInZone(iso, timeZone))
@@ -111,27 +113,30 @@ export function SlotGrid({ courts, times, slotsByCourt, selection, onToggle, onO
 
   return (
     <div>
-      <ul className="slot-legend" aria-label="Slot key">
-        {LEGEND.filter((look) => looks.has(look)).map((look) => (
-          <li key={look}>
-            <span className={`slot-swatch slot-${look}`} aria-hidden="true" />
-            {SLOT_LOOK_LABEL[look]}
+      <div className="slot-key">
+        <ul className="slot-legend" aria-label="Slot key">
+          {LEGEND.filter((look) => looks.has(look)).map((look) => (
+            <li key={look}>
+              <span className={`slot-swatch slot-${look}`} aria-hidden="true" />
+              {SLOT_LOOK_LABEL[look]}
+            </li>
+          ))}
+          {hasPromo && (
+            <li>
+              <span className="slot-swatch slot-free slot-promo-free" aria-hidden="true" />
+              Promo
+            </li>
+          )}
+          {/* Last, and its space is kept while nothing is picked, so the first tap can't wrap the key and move the grid. */}
+          <li className={hasPick ? undefined : 'slot-key-held'} aria-hidden={hasPick ? undefined : true}>
+            <span className="slot-swatch slot-selected" aria-hidden="true">✓</span>
+            {SLOT_LOOK_LABEL.selected}
           </li>
-        ))}
-        {hasPromo && (
-          <li>
-            <span className="slot-swatch slot-free slot-promo-free" aria-hidden="true" />
-            Promo
-          </li>
-        )}
-        {/* Last, and its space is kept while nothing is picked, so the first tap can't wrap the key and move the grid. */}
-        <li className={hasPick ? undefined : 'slot-key-held'} aria-hidden={hasPick ? undefined : true}>
-          <span className="slot-swatch slot-selected" aria-hidden="true">✓</span>
-          {SLOT_LOOK_LABEL.selected}
-        </li>
-      </ul>
+        </ul>
+        {keyNote && <p className="slot-key-note">{keyNote}</p>}
+        {moreRight && <p className="slot-grid-cue">Swipe for more courts</p>}
+      </div>
       {/* Keyboard-reachable even when every slot is past or taken (axe scrollable-region-focusable, T27.6), like DayView. */}
-      {moreRight && <p className="slot-grid-cue">Swipe for more courts</p>}
       <div className={moreRight ? 'slot-grid-wrap slot-grid-fade' : 'slot-grid-wrap'}>
         <div ref={regionRef} className="table-scroll" tabIndex={0} role="region" aria-label="Court times" onScroll={measure}>
           <table className="slot-grid">
@@ -150,7 +155,7 @@ export function SlotGrid({ courts, times, slotsByCourt, selection, onToggle, onO
                 return (
                   <tr key={time}>
                     <th scope="row">
-                      {/* On a phone the end sits on a second line, so more courts show; from 641px it follows the start (T57.4b). */}
+                      {/* The end sits under the start, so the column stays narrow and every time lines up (T57.5). */}
                       <span className="slot-time">{hour(time)}</span>
                       {end && <>{' '}<span className="slot-time slot-time-end">– {hour(end)}</span></>}
                       {nextDay && <>{' '}<span className="slot-next-day">(next day)</span></>}

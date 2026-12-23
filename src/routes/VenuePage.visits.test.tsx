@@ -10,7 +10,12 @@ import { VenuePage } from './VenuePage'
 vi.mock('../features/booking/BookPage', () => ({
   BookPage: function FakeBookPage() {
     const [, setParams] = useSearchParams()
-    return <button type="button" onClick={() => setParams({ date: '2026-12-24' }, { replace: true })}>Pick a day</button>
+    // T57.5: BookPage renders section#book (it puts its own parts around it), so the stand-in does too.
+    return (
+      <section id="book">
+        <button type="button" onClick={() => setParams({ date: '2026-12-24' }, { replace: true })}>Pick a day</button>
+      </section>
+    )
   },
 }))
 vi.mock('../features/catalog/api', async (importOriginal) => ({

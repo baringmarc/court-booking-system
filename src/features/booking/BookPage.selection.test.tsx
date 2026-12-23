@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   fetchCourts, fetchPublicSchedule, fetchVenueSettings, type CourtWithPhotos, type PublicSchedulePeriod, type VenueSettings,
 } from '../catalog/api'
-import { addDays, formatDateLabel, todayInZone } from '../../lib/time'
+import { addDays, todayInZone } from '../../lib/time'
 import { fetchAvailability, fetchPlatformFee, type Slot } from './api'
 import { BookPage } from './BookPage'
 import { toCheckoutSearch, toRunsSearch } from './checkoutParams'
@@ -107,10 +107,17 @@ async function tap(court: string, h: number) {
 }
 
 describe('BookPage tap-to-pick (T33.3)', () => {
-  it('shows the new hint line under the date', async () => {
+  // T57.5: the hint line under the date is gone; only "Prices are per hour" stays, beside the slot key.
+  it('has no hint line, and says "Prices are per hour" once, next to the slot key and outside its list', async () => {
     renderPage()
     await screen.findByRole('button', { name: slotName('Badminton 1', 10) })
-    expect(screen.getByText(`${formatDateLabel(today, TZ)} · Tap a time to select it, and tap more times on any court to add them. Prices are per hour.`)).toBeInTheDocument()
+    expect(screen.queryByText(/Tap a time to select it/)).not.toBeInTheDocument()
+    expect(screen.getAllByText(/Prices are per hour/)).toHaveLength(1)
+    const note = screen.getByText('Prices are per hour')
+    const key = screen.getByRole('list', { name: 'Slot key' })
+    expect(note).toHaveClass('slot-key-note')
+    expect(key).not.toContainElement(note)
+    expect(note.parentElement).toContainElement(key)
   })
 
   it('taps on two courts select both slots and the bar lists two times on two courts', async () => {

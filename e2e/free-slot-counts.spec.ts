@@ -1,8 +1,11 @@
 // T57.4: the free slots under each day and under each court's name agree with the grid, nothing moves when they arrive or
 // on the first tap, and the refined grid fits 360px. Reads only: no bookings, so nothing to clean up.
+import { createClient } from '@supabase/supabase-js'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { guardLeaks } from './support/leaks.ts'
 import { axeBothSchemes, serviceClient, venueDate } from './support/helpers.ts'
+import { localSupabase } from './support/local.ts'
+import type { Database } from '../src/lib/database.types.ts'
 
 const overflow = (page: Page) => page.evaluate<number>('document.documentElement.scrollWidth - document.documentElement.clientWidth')
 const COUNT = /^(\d+ slots?|Full)$/
@@ -68,6 +71,8 @@ test('nothing moves when the counts arrive, or on the first tap', async ({ page 
   await expect(grid(page).getByRole('rowheader').first()).toBeVisible()
   await expect.poll(() => asked, { message: 'the counts are asked for' }).toBeGreaterThan(0)
   await expect(chosen(page).locator('.date-tile-count')).toHaveText('')
+  // Today's read (the sport buttons' "Next free today", T57.5) is not held: let it settle before measuring.
+  await expect(page.locator('.sport-option-next[aria-hidden="true"]')).toHaveCount(0)
   const before = { grid: await inBook(grid(page)), tile: await inBook(chosen(page)) }
 
   release()
@@ -83,20 +88,70 @@ test('nothing moves when the counts arrive, or on the first tap', async ({ page 
   expect((await inBook(grid(page))).y, 'the first tap moved the grid').toBe(unpicked.y)
 })
 
-test('the time column takes one line on a PC and two on a phone, and today’s dot is in the top corner', async ({ page }, testInfo) => {
+test('the space for “Next free today” is kept while today loads, so nothing moves when it arrives', async ({ page }) => {
+  const { url, publishableKey } = localSupabase()
+  const anon = createClient<Database>(url, publishableKey, { auth: { persistSession: false, autoRefreshToken: false } })
+  const { data: periods } = await anon.rpc('get_public_schedule', { p_venue_slug: 'claudex-courts' }).limit(1000).throwOnError()
+  const today = periods!.map((p) => p.booking_start).sort()[0]
+
+  let free: boolean | null = null // whether the held answer has a free start in any sport
+  let release = () => {}
+  const held = new Promise<void>((resolve) => { release = resolve })
+  await page.route('**/rest/v1/rpc/get_availability*', async (route) => {
+    if (route.request().postDataJSON()?.p_date !== today) return route.continue()
+    const response = await route.fetch()
+    const slots = (await response.json()) as { status: string; slot_start: string }[]
+    free = slots.some((s) => s.status === 'free' && Date.parse(s.slot_start) > Date.now())
+    await held
+    await route.fulfill({ response })
+  })
+
+  // Another day than today, so the grid loads while today's read is held.
+  await page.goto(`/book?date=${await openDay()}&sport=badminton`)
+  await expect(grid(page).getByRole('rowheader').first()).toBeVisible()
+  await expect(chosen(page).locator('.date-tile-count')).toHaveText(COUNT)
+  await expect.poll(() => free, { message: 'today’s read is held' }).not.toBeNull()
+  const picker = page.getByRole('group', { name: 'Sport', exact: true })
+  const sport = picker.getByRole('button', { name: /^Badminton/ })
+  await expect(sport.locator('.sport-option-next[aria-hidden="true"]')).toHaveCount(1)
+  const measure = async () => ({ button: (await inBook(sport)).height, grid: (await inBook(grid(page))).y })
+  const before = await measure()
+
+  release()
+  // With nothing free in any sport the space goes by design: nothing to compare then.
+  if (free) {
+    await expect(picker.locator('.sport-option-next').filter({ hasText: 'Next free today' }).first()).toBeVisible()
+    expect(await measure()).toEqual(before)
+  } else {
+    await expect(picker.locator('.sport-option-next')).toHaveCount(0)
+  }
+})
+
+test('the time column is two right-aligned lines and narrow, and today’s dot is in the top corner', async ({ page }, testInfo) => {
   await page.goto(`/book?date=${await openDay()}&sport=badminton`)
   const row = grid(page).getByRole('rowheader').first()
-  const start = (await row.locator('.slot-time:not(.slot-time-end)').boundingBox())!
-  const end = (await row.locator('.slot-time-end').boundingBox())!
-  if (testInfo.project.name === 'phone') {
-    expect(end.y, 'the end time sits under the start').toBeGreaterThanOrEqual(start.y + start.height - 1)
-    // The courts need the room (T57.4b).
-    expect((await row.boundingBox())!.width, 'time column on a phone').toBeLessThanOrEqual(80)
-  } else {
-    expect(end.x, 'the end time follows the start').toBeGreaterThanOrEqual(start.x + start.width - 1)
-    expect(end.y, 'on the same line').toBeLessThan(start.y + start.height)
-    expect((await row.boundingBox())!.width, 'time column on a PC').toBeLessThanOrEqual(150)
-  }
+  await expect(row.locator('.slot-time-end')).toBeVisible()
+  // Where the text itself sits, not the spans' boxes: a box can fill the column while its text stays on the left.
+  const [start, end] = await page.evaluate<{ top: number; bottom: number; right: number }[]>(`(() => {
+    const cell = document.querySelector('.slot-grid tbody th')
+    return ['.slot-time:not(.slot-time-end)', '.slot-time-end'].map((selector) => {
+      const range = document.createRange()
+      range.selectNodeContents(cell.querySelector(selector))
+      const box = range.getBoundingClientRect()
+      return { top: box.top, bottom: box.bottom, right: box.right }
+    })
+  })()`)
+  expect(end.top, 'the end time sits under the start').toBeGreaterThanOrEqual(start.bottom - 1)
+  expect(Math.abs(end.right - start.right), 'both times are right-aligned').toBeLessThanOrEqual(1)
+  expect((await row.boundingBox())!.width, `time column on a ${testInfo.project.name === 'phone' ? 'phone' : 'PC'}`)
+    .toBeLessThanOrEqual(testInfo.project.name === 'phone' ? 80 : 100)
+  // Its own background, apart from the courts'.
+  const paint = await page.evaluate<{ time: string; table: string }>(`(() => ({
+    time: getComputedStyle(document.querySelector('.slot-grid tbody th')).backgroundColor,
+    table: getComputedStyle(document.querySelector('.slot-grid').closest('.table-scroll')).backgroundColor,
+  }))()`)
+  expect(paint.time, 'the time column has a background').not.toBe('rgba(0, 0, 0, 0)')
+  expect(paint.time, 'the time column stands apart from the table').not.toBe(paint.table)
   await expect(row).toHaveAccessibleName(/^\d{1,2}(:\d{2})? [AP]M – \d{1,2}(:\d{2})? [AP]M$/)
 
   const dot = await page.evaluate<{ top: number; right: number; bottom: number; left: number }>(`(() => {
