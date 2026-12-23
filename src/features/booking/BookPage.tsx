@@ -106,7 +106,8 @@ function BookingBoard({ settings, courts, hours }: { settings: VenueSettings; co
   // A day this sport's courts have no hours is 0 in the counts, but the grid says "closed" there, not full.
   const sportHours = hours.filter((h) => courts.some((c) => c.sport === sport && c.id === h.court_id))
   const openDays = new Set(sportHours.map((h) => h.operating_date))
-  const freeSlots = new Map((counts.data ?? []).filter((c) => c.sport === sport && openDays.has(c.operating_date)).map((c) => [c.operating_date, c.free_slots]))
+  // A failed refresh keeps the last data: no counts rather than old ones, as for "Next free today" and the band below.
+  const freeSlots = new Map((counts.isError ? [] : counts.data ?? []).filter((c) => c.sport === sport && openDays.has(c.operating_date)).map((c) => [c.operating_date, c.free_slots]))
   // Today's last slot of this sport starts an hour before its courts' hours end (T57.4a).
   const now = useNow(30_000)
   const todayOver = sportHours.filter((h) => h.operating_date === today).every((h) => Date.parse(h.period_end) - 3_600_000 <= now.getTime())
@@ -114,7 +115,8 @@ function BookingBoard({ settings, courts, hours }: { settings: VenueSettings; co
   const openPlay = useUpcomingOpenPlay()
   // A failed refresh keeps the last data, but "Next free today" and the band hide after any error rather than show it.
   const nextFree = nextFreeBySport(todaySlots.isError ? [] : todaySlots.data ?? [], courts, now)
-  const upcomingSessions = openPlay.isError ? undefined : openPlay.data
+  // Each session's courts in the venue's order, as in the grid; the database returns them in any order.
+  const sessions = openPlay.data?.map((s) => ({ ...s, court_ids: courts.map((c) => c.id).filter((id) => s.court_ids.includes(id)) }))
 
   const slotsByCourt = useMemo(() => {
     const map = new Map<string, Slot[]>()
@@ -232,7 +234,7 @@ function BookingBoard({ settings, courts, hours }: { settings: VenueSettings; co
           {openPlayId && (
             <OpenPlayDialog
               sessionId={openPlayId}
-              sessions={openPlay}
+              sessions={{ isPending: openPlay.isPending, isError: openPlay.isError, error: openPlay.error, data: sessions, refetch: openPlay.refetch }}
               courtName={(id) => courts.find((c) => c.id === id)?.name}
               timeZone={tz}
               onClose={() => setOpenPlayId(null)}
@@ -257,7 +259,7 @@ function BookingBoard({ settings, courts, hours }: { settings: VenueSettings; co
           )}
         </div>
       </BookSection>
-      <OpenPlayBand sessions={upcomingSessions} courtName={(id) => courts.find((c) => c.id === id)?.name} timeZone={tz} now={now}
+      <OpenPlayBand sessions={openPlay.isError ? undefined : sessions} courtName={(id) => courts.find((c) => c.id === id)?.name} timeZone={tz} now={now}
         onDetails={setOpenPlayId} />
     </>
   )

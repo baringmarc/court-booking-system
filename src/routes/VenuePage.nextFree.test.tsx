@@ -1,7 +1,7 @@
 // T57.5: where the open play band sits on the venue page: between the booking part and Good to know. Nothing of "Next free
 // today" stands above "Book a court" any more. The clock is pinned: Tuesday 2026-12-22, 10 AM in Asia/Manila.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { fetchAvailability, fetchPlatformFee } from '../features/booking/api'
@@ -75,4 +75,28 @@ it.each(['/', '/book'])('%s: "Book a court", then the open play band, then Good 
   await screen.findByRole('region', { name: 'Court times' })
   expect(screen.queryByRole('region', { name: 'Next free today' })).not.toBeInTheDocument()
   expect(screen.queryByRole('heading', { name: 'Next free today' })).not.toBeInTheDocument()
+})
+
+it('the band and its dialog name the courts in the venue’s order, whatever order the session has them in', async () => {
+  const named = (id: string, name: string) => ({ ...court, id, name }) as unknown as CourtWithPhotos
+  vi.mocked(fetchCourts).mockResolvedValue([named('A', 'Badminton 1'), named('B', 'Badminton 2'), named('C', 'Badminton 3')])
+  vi.mocked(fetchUpcomingOpenPlay).mockResolvedValue([{
+    id: 'S1', title: 'Saturday open play', details: '', links: [],
+    starts_at: at('2026-12-26', 18), ends_at: at('2026-12-26', 21), court_ids: ['C', 'gone', 'A'],
+  }])
+  const showModal = HTMLDialogElement.prototype.showModal
+  HTMLDialogElement.prototype.showModal = function () { this.open = true }
+  try {
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={['/']}><VenuePage /></MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const band = await screen.findByRole('region', { name: 'Saturday open play' })
+    expect(band).toHaveTextContent('· Badminton 1 and Badminton 3')
+    fireEvent.click(within(band).getByRole('button', { name: 'See details' }))
+    expect(await screen.findByRole('dialog', { name: 'Saturday open play' })).toHaveTextContent('Badminton 1, Badminton 3')
+  } finally {
+    HTMLDialogElement.prototype.showModal = showModal
+  }
 })

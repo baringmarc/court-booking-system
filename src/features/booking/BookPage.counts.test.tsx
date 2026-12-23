@@ -151,6 +151,22 @@ describe('BookPage free slot counts (T57.4)', () => {
     expect(await grid()).toBeInTheDocument()
   })
 
+  it('a failed refresh takes the old counts away, with no message; the next good read brings them back', async () => {
+    renderPage()
+    await findTile('Tuesday, December 22, today, 12 slots')
+    const refreshCounts = () => act(() => client.refetchQueries({ queryKey: bookingKeys.freeSlotCounts('2026-12-22', '2026-12-31'), exact: true }))
+
+    vi.mocked(fetchFreeSlotCounts).mockRejectedValue(new Error('boom'))
+    await refreshCounts()
+    await waitFor(() => expect(countLines()).toEqual(Array(10).fill('')))
+    expect(tile('Tuesday, December 22, today')).toBeEnabled()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+    vi.mocked(fetchFreeSlotCounts).mockImplementation(async (from: string, to: string) => countRows(from, to))
+    await refreshCounts()
+    expect(await findTile('Tuesday, December 22, today, 12 slots')).toBeInTheDocument()
+  })
+
   it('a closed day stays closed with no count', async () => {
     // Sunday December 27 has no hours on any court (nor do the later Sundays).
     vi.mocked(fetchPublicSchedule).mockResolvedValue(schedule((_, date) => new Date(`${date}T12:00Z`).getUTCDay() === 0))
